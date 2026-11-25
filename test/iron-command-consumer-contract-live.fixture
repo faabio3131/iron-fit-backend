@@ -1,3 +1,5 @@
+import { advanceIronPlanChange, type IronPlanChangePorts } from "@/application/billing/iron-plan-change";
+import { quoteIronPlanChange } from "@/application/billing/iron-plan-change-quote";
 import { describe, expect, it } from "vitest";
 import { randomUUID, createHmac } from "node:crypto";
 import { pool } from "@/infrastructure/db/client";
@@ -178,6 +180,66 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
     expect((await requestGrant("invalid-ci-token",created.gymId)).status).toBe(401);
     const queue=await pool.query("SELECT status,count(*)::int AS n FROM fmcc_iron_ai_credit_outbox WHERE order_id IN ($1,$2) GROUP BY status",[firstCredit.invoiceId,secondCredit.invoiceId]);
     expect(queue.rows).toEqual([{status:"delivered",n:4}]);
+    // Drive the plan-change use case with synthetic provider observations, a real
+    // Command invoice/payment and real Nest plan transitions on the disposable gym.
+    const currentPlan = (await connector.snapshot(context,source)).subscriptions.find(
+      row => row.external_id === created.subscriptionId && row.tenant_id === created.gymId);
+    expect(currentPlan?.status).toBe("ACTIVE");
+    const gov = new IronCommercialConnector(ref => ref === IRON_COMMERCIAL_SECRET_REF ? token :
+      process.env.FMCC_IRON_PLAN_GOVERNANCE_TOKEN, transport, () => [allowedVirtualOrigin], () => tenant);
+    const growthCode = "IRON_CI_GROWTH_" + marker.toUpperCase();
+    await gov.governPlan(context,source,"createPlan",undefined,undefined,{code:growthCode,name:"Growth QA"});
+    const targetPlan = (await gov.governanceCatalog(context,source)).plans.find(p=>p.code===growthCode)!;
+    await gov.governPlan(context,source,"createVersion",targetPlan.id,1,{version:1});
+    await gov.governPlan(context,source,"setEntitlement",targetPlan.id,1,{featureKey:"ai.workout_monthly_max",limitValue:125});
+    await gov.governPlan(context,source,"publishVersion",targetPlan.id,1);
+    const mid = "2026-11-16T12:00:00.000Z", due = "2026-12-01T12:00:00.000Z";
+    const change = {gymId:created.gymId,changeId:randomUUID(),sourceSubscriptionId:created.subscriptionId,
+      targetSubscriptionId:randomUUID(),quote:quoteIronPlanChange(
+        {planCode:currentPlan!.plan_code,amountMinor:14700,interval:"monthly"},
+        {planCode:growthCode,amountMinor:29700,interval:"monthly"},{nextPaymentAt:due,observedAt:mid})};
+    const invId = randomUUID(), payId = randomUUID();
+    const dbSub = (await pool.query("SELECT id FROM fmcc_billing_subscription WHERE tenant_id=$1 AND product_id=$2 AND customer_id=$3",
+      [ciTenant,productId,customerId])).rows[0].id;
+    let firstChargeScheduled = false;
+    const grantReplay: boolean[] = [];
+    const ports: IronPlanChangePorts = {
+      bindChange: async c => { expect(c).toEqual(change); },
+      readAuthorization: async () => ({gymId:created.gymId,targetSubscriptionId:change.targetSubscriptionId,reference:"qa-consent",
+        amountMinor:29700,currency:"BRL",interval:"monthly",firstChargeAt:due,acceptedAt:mid}),
+      differenceInvoice: async (c,allowCreate) => {
+        if (allowCreate) await pool.query("INSERT INTO fmcc_billing_invoice(id,tenant_id,product_id,customer_id,subscription_id,gateway_account_id,amount_minor,status) VALUES($1,$2,$3,$4,$5,$6,$7,'pending') ON CONFLICT(id) DO NOTHING",
+          [invId,ciTenant,productId,customerId,dbSub,gatewayId,c.quote.amountDueNowMinor]);
+        const row=(await pool.query("SELECT amount_minor,currency FROM fmcc_billing_invoice WHERE id=$1 AND tenant_id=$2 AND product_id=$3 AND customer_id=$4",
+          [invId,ciTenant,productId,customerId])).rows[0];
+        return row ? {id:invId,gymId:created.gymId,changeId:c.changeId,amountMinor:Number(row.amount_minor),currency:row.currency} : null;
+      },
+      readPayment: async inv => {
+        const row=(await pool.query("SELECT p.external_payment_id FROM fmcc_billing_provider_payment p JOIN fmcc_billing_invoice i ON i.id=p.invoice_id AND i.tenant_id=p.tenant_id AND i.gateway_account_id=p.gateway_account_id WHERE i.id=$1 AND i.tenant_id=$2 AND i.customer_id=$3 AND i.status='paid' AND p.status='received'",
+          [inv.id,ciTenant,customerId])).rows[0];
+        return row ? {id:row.external_payment_id,gymId:inv.gymId,invoiceId:inv.id,amountMinor:inv.amountMinor,currency:inv.currency,status:"paid",paidAt:mid} : null;
+      },
+      applyLicense: async (c,paymentId) => {
+        expect(paymentId).toBe(payId);
+        const result = await connector.subscriptionCommand(context,source,{action:"subscription.plan.transition",gymId:c.gymId,
+          expectedSubscriptionId:created.subscriptionId,commercialStatus:"active",planCode:growthCode,planVersion:1,
+          transitionKind:"UPGRADE",reason:"QA verified difference invoice "+invId},"iron-change-"+c.changeId);
+        grantReplay.push(result.idempotent === true);
+      },
+      replaceRenewal: async () => { firstChargeScheduled=true; },
+      readTargetRenewal: async () => firstChargeScheduled ? {gymId:created.gymId,subscriptionId:change.targetSubscriptionId,
+        paymentId:"qa-first-renewal",amountMinor:29700,currency:"BRL",periodStart:due,paidAt:due} : null,
+    };
+    expect(await advanceIronPlanChange(change,ports,new Date(mid))).toBe("awaiting_difference");
+    expect(grantReplay).toEqual([]);
+    await pool.query("INSERT INTO fmcc_billing_provider_payment(tenant_id,invoice_id,gateway_account_id,external_payment_id,status) VALUES($1,$2,$3,$4,'received')",
+      [ciTenant,invId,gatewayId,payId]);
+    await pool.query("UPDATE fmcc_billing_invoice SET status='paid' WHERE id=$1 AND tenant_id=$2",[invId,ciTenant]);
+    expect(await advanceIronPlanChange(change,ports,new Date(mid))).toBe("renewal_scheduled");
+    expect(await advanceIronPlanChange(change,ports,new Date(due))).toBe("completed");
+    expect(grantReplay).toEqual([false,true]);
+    const activeAfter = (await connector.snapshot(context,source)).subscriptions.filter(row=>row.tenant_id===created.gymId && row.status==="ACTIVE");
+    expect(activeAfter.map(row=>row.plan_code)).toEqual([growthCode]);
     console.log(JSON.stringify({event:"iron_cross_repo_credit_outbox_certification",realCommandLedger:true,
       realIronHttp:true,paidReplay:true,refundedGrantRevoked:true,refundBeforeGrant:true,lateGrantDenied:true,
       productionCakto:false}));

@@ -421,7 +421,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: faabio3131/FM-CONTROL-CENTER
-          ref: 06ea95859ee24072ba3e780f7bddff44d0c54c86
+          ref: 1dc54faad58a822c2091d00e8b4c5c5d312efe06
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
