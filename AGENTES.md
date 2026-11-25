@@ -87,3 +87,9 @@ CIs do checkpoint anterior: backend `074e808c` #44443728841 SUCCESS; app `e9ae99
 ### CURRENT 19/11/2026 — P3 integrado; saldo P6/O23
 - Backend #280 MERGED main `e1eed40a7f1f01ea5780fea6d879e860ca5e1aee`, CI pré-merge #44614759434 SUCCESS; pós-merge #44625606531 em execução no checkpoint. App #133 MERGED main `73c1a263632135fd4a41a924001e011931e67023`, CI pré-merge #44614672989 SUCCESS; pós-merge #44625645098 em execução no checkpoint. Árvores dos dois merges iguais às candidatas certificadas.
 - Gate A1 real HTTPS/PostgreSQL/Vault, CI #44616492708 SUCCESS 81/81 no HEAD `93a4528756296fa1cc3d2d032a9cd6474b7623f3`; contexto upstream IRON em fixture, certificados sintéticos, sem homologação externa. NFCore #562 e12d18b9795b9e231f44b52012a31e37be2cc73e CI/Gov/Completude SUCCESS, segue Draft sem revisão independente. App #132 reconciliada HEAD `ecf54b2a5e9d5bd3a909f16f0c581a9c146bb290` preserva código; aceite visual O23 específico pendente. Reconciliar #277 com main sem descartar P6 nem gates; nova CI no novo HEAD. Cakto adiada; sem promoção/deploy nesta etapa.
+
+
+### 25/11/2026 — composição interna em certificação
+IF-R-01 #284 e IF-P0-07 #285 têm CI individual aprovada; IF-P1-02 #286 exercita NFCore e8ded78f e app ef9c9943. Esta candidata reúne as três árvores para validação integrada. HOMOLOG observada em cb60115d/fd6c9bc. Release, ativação Cakto e emissão fiscal oficial seguem abertas.
+
+IF-P0-05 — regra do proprietário: cobrar a diferença integral entre planos do mesmo ciclo, sem proporcionalidade temporal. Start mensal R$147 → Growth mensal R$297: R$150 mesmo na metade do ciclo; vigência após confirmação de pagamento. Downgrade somente na renovação. Command #229 implementa a cotação; fatura diferencial, aplicação da troca e conciliação financeira seguem pendentes. IF-P0-06: correções dos caminhos de contratação em site-ironfit-core#8 e fm-site-novo#31. Preservar os 14 WPs acima. Evidência operacional na issue #243.

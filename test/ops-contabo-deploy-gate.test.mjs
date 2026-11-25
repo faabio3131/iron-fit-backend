@@ -81,3 +81,34 @@ test('four-tier readback uses the container Node runtime rather than requiring h
   assert.match(publisher, /printf '%s' "\$AFTER" \| docker compose exec -T api node -e/);
   assert.doesNotMatch(publisher, /\| node -e/);
 });
+
+for (const restoreStatus of [0, 1]) {
+  test('rollback with database restore status ' + restoreStatus, () => {
+    const functions = script.slice(script.indexOf('recovery_failed(){'), script.indexOf('if [ $CHB = 1 ]; then log "build api"'));
+    const run = bash(`
+      dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; cd "$dir" || exit 90
+      OLDENV=old; touch old; BKFILE=backup; FAILED=failed; NB=new; NA=new; MIGRATED=1; CHB=0; CHA=0; BACKEND_SHA=old
+      log(){ echo "$*"; }
+      docker(){ if [ "$1" = compose ]; then echo "$*" >> calls; else echo image; fi; }
+      db_restore(){ return ${restoreStatus}; }
+      curl(){ echo '{"buildSha":"old"}'; }
+      ${functions}
+      (rollback test); rc=$?; cat calls; test ! -f .recovery-required || echo BLOCKED; exit "$rc"
+    `);
+    assert.equal(run.status, restoreStatus ? 6 : 1);
+    if (restoreStatus) {
+      assert.match(run.stdout, /BLOCKED/);
+      assert.doesNotMatch(run.stdout, /compose up|ROLLBACK concluido/);
+    } else {
+      assert.match(run.stdout, /compose up -d api web/);
+      assert.match(run.stdout, /ROLLBACK concluido/);
+      assert.doesNotMatch(run.stdout, /BLOCKED/);
+    }
+  });
+}
+test('checkout with unexpected HEAD stops before build', () => {
+  const stage = script.slice(script.indexOf('for pair in "backend:$NB"'), script.indexOf('OLDENV=$(mktemp)'));
+  const run = bash(`NB=new; NA=new; git(){ if [[ "$*" == *rev-parse* ]]; then echo old; fi; }; ${stage}\necho BUILD_STARTED`);
+  assert.equal(run.status, 2);
+  assert.doesNotMatch(run.stdout, /BUILD_STARTED/);
+});
