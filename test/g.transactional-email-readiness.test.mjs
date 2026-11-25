@@ -137,7 +137,7 @@ test('G dispatches PASSWORD_RESET through one canonical GLOBAL e-mail connection
 
   const result = await fx.service.dispatchDue();
 
-  assert.deepEqual(result, { scanned: 1, delivered: 1 });
+  assert.deepEqual(result, { scanned: 1, accepted: 1 });
   assert.equal(fx.captured.dispatches.length, 1);
 
   const dispatch = fx.captured.dispatches[0];
@@ -149,7 +149,7 @@ test('G dispatches PASSWORD_RESET through one canonical GLOBAL e-mail connection
   assert.equal(dispatch.credential.toJSON(), '[REDACTED]');
 
   const completed = fx.captured.writes.find(
-    ({ data }) => data.deliveryStatus === 'DELIVERED',
+    ({ data }) => data.deliveryStatus === 'ACCEPTED',
   );
   assert.ok(completed);
   assert.equal(completed.data.deliveryCiphertext, null);
@@ -173,7 +173,7 @@ test('G sends EMAIL_CHANGE only to the target e-mail, not the current account e-
 
   const result = await fx.service.dispatchDue();
 
-  assert.equal(result.delivered, 1);
+  assert.equal(result.accepted, 1);
   assert.equal(fx.captured.dispatches[0].recipient, 'new-owner@example.com');
   assert.match(fx.captured.dispatches[0].subject, /alteracao/i);
 });
@@ -198,7 +198,7 @@ test('G fails closed when more than one GLOBAL e-mail connection is eligible and
 
   const result = await fx.service.dispatchDue();
 
-  assert.deepEqual(result, { scanned: 1, delivered: 0 });
+  assert.deepEqual(result, { scanned: 1, accepted: 0 });
   assert.equal(fx.captured.dispatches.length, 0);
   const retry = fx.captured.writes.find(
     ({ data }) =>
@@ -232,4 +232,18 @@ test('G source keeps provider secrets out of PostgreSQL and leaves real provider
   assert.match(serviceSource, /email\.transactional/);
   assert.match(docs, /BLOCKED_EXTERNAL/);
   assert.match(docs, /SPF\/DKIM\/DMARC/);
+});
+
+test('receipt readback distinguishes acceptance, delivery and bounce and rejects a different message', async () => {
+  const { ResendEmailAdapter } = require('../dist/src/modules/transactional-email/resend-email.adapter.js');
+  const adapter = new ResendEmailAdapter({});
+  const credential = { reveal: () => 'test-only' };
+  const previousFetch = globalThis.fetch;
+  try {
+    for (const [event, status] of [['sent', null], ['delivered', 'DELIVERED'], ['bounced', 'BOUNCED'], ['failed', 'FAILED']]) {
+      globalThis.fetch = async () => Response.json({ id: 'message-a', last_event: event });
+      assert.equal(await adapter.receipt('message-a', credential), status);
+    }
+    await assert.rejects(adapter.receipt('message-b', credential), /EMAIL_RECEIPT_MISMATCH/);
+  } finally { globalThis.fetch = previousFetch; }
 });
