@@ -300,7 +300,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: faabio3131/iron-fit-app
-          ref: ecf54b2a5e9d5bd3a909f16f0c581a9c146bb290
+          ref: ef9c9943238eb1d37d5978f79487b1a7288b18f1
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
@@ -560,7 +560,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: faabio3131/nf-core-v001
-          ref: e12d18b9795b9e231f44b52012a31e37be2cc73e
+          ref: e8ded78f3b3c5bd484b8d35b1904f0db7c61f317
           path: nfcore-a1-ci
       - uses: actions/setup-python@v5
         with:
