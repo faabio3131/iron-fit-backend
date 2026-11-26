@@ -249,7 +249,7 @@ export class IronCommercialCheckoutService {
           !['monthly','yearly'].includes(row.interval) || !optionalDate(row.renewalAt) ||
           row.effectiveOn !== (row.amountDueNowMinor > 0 ? 'DIFFERENCE_PAYMENT_CONFIRMED' : 'NEXT_RENEWAL') ||
           typeof row.termsHash !== 'string' || !/^[0-9a-f]{64}$/.test(row.termsHash) ||
-          (termsHash && (row.termsHash !== termsHash || !UUID.test(row.requestId) || row.status !== 'awaiting_authorization')))
+          (termsHash && (row.termsHash !== termsHash || !UUID.test(row.requestId) || !['awaiting_authorization', 'awaiting_difference', 'renewal_scheduled', 'awaiting_renewal', 'completed', 'expired'].includes(row.status))))
         throw new Error('invalid');
       return { targetPlanCode, amountDueNowMinor: row.amountDueNowMinor, renewalMinor: row.renewalMinor,
         interval: row.interval, effectiveOn: row.effectiveOn, renewalAt: row.renewalAt ?? null, termsHash: row.termsHash,

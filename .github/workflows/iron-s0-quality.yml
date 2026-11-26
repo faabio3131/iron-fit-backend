@@ -333,7 +333,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: faabio3131/iron-fit-app
-          ref: 0cdebdbeba75fcdecb2dfdc54150fc34f4a94571
+          ref: 2a0aef3527821022ca2ecb6297d239ac3bec3587
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
