@@ -24,6 +24,7 @@ export interface TransactionalEmailDispatchResult {
 
 export interface TransactionalEmailProviderAdapter {
   readonly providerCode: string;
+  receipt?(messageId: string, credential: IntegrationSecretValue): Promise<'DELIVERED' | 'BOUNCED' | 'FAILED' | null>;
   dispatch(
     input: TransactionalEmailDispatchInput,
   ): Promise<TransactionalEmailDispatchResult>;

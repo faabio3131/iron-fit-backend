@@ -239,3 +239,26 @@ test('receipt resend uses authenticated gym, actor and original invoice, never a
     await assert.rejects(()=>service.resendReceipt(gymId,actorId,invoiceId,requestId),e=>e.getStatus?.()===503);
   }finally{globalThis.fetch=oldFetch;restore();}
 });
+
+test('owner reviews and requests only the current gym quote, without local activation', async () => {
+  const restore = setEnv(), oldFetch = globalThis.fetch, actorId = randomUUID();
+  const service = new IronCommercialCheckoutService({tenantProductSubscription:{findFirst:async query => {
+    assert.deepEqual(query.where,{gymId});
+    return {id:subscriptionId,status:'ACTIVE'};
+  }}});
+  const termsHash='b'.repeat(64);
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url),'https://app.fmcommand.com.br/api/internal/iron/commerce/plan-change');
+    const body=JSON.parse(init.body);
+    assert.deepEqual(body,{gymId,actorId,expectedSubscriptionId:subscriptionId,targetPlanCode:'GROWTH',termsHash});
+    return Response.json({gymId,targetPlanCode:'GROWTH',amountDueNowMinor:15000,renewalMinor:29700,
+      interval:'monthly',effectiveOn:'DIFFERENCE_PAYMENT_CONFIRMED',renewalAt:'2026-12-01T00:00:00Z',
+      termsHash,status:'awaiting_authorization',requestId});
+  };
+  try {
+    const result=await service.planChange(gymId,actorId,'GROWTH',termsHash);
+    assert.equal(result.requestId,requestId);
+    globalThis.fetch=async()=>new Response(null,{status:409});
+    await assert.rejects(service.planChange(gymId,actorId,'GROWTH',termsHash),e=>e.getStatus?.()===409);
+  } finally {globalThis.fetch=oldFetch;restore();}
+});

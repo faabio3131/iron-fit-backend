@@ -223,6 +223,43 @@ export class IronCommercialCheckoutService {
     }finally{clearTimeout(timer);}
   }
 
+  async planChange(gymId: string, actorId: string, targetPlanCode: string, termsHash?: string) {
+    if (!UUID.test(gymId) || !UUID.test(actorId) || !PLAN.test(targetPlanCode) ||
+        (termsHash !== undefined && !/^[0-9a-f]{64}$/.test(termsHash)))
+      throw new BadRequestException('Dados da troca inválidos');
+    const subscription = await this.prisma.tenantProductSubscription.findFirst({
+      where: { gymId }, select: { id: true, status: true }, orderBy: { effectiveFrom: 'desc' },
+    });
+    if (subscription?.status !== TenantProductSubscriptionStatus.ACTIVE)
+      throw new ConflictException('A troca exige uma assinatura ativa');
+    const conf = this.config();
+    const url = new URL('/api/internal/iron/commerce/plan-change', conf.url);
+    try {
+      const response = await fetch(url, {
+        method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000),
+        headers: { authorization: 'Bearer ' + conf.token, 'content-type': 'application/json' },
+        body: JSON.stringify({ gymId, actorId, targetPlanCode, expectedSubscriptionId: subscription.id, termsHash }),
+      });
+      if (response.status === 409) throw new ConflictException('Condições alteradas ou troca já solicitada. Consulte novamente.');
+      if (!response.ok) throw new Error('unavailable');
+      const row = await response.json();
+      if (row?.gymId !== gymId || row.targetPlanCode !== targetPlanCode ||
+          !Number.isSafeInteger(row.amountDueNowMinor) || row.amountDueNowMinor < 0 ||
+          !Number.isSafeInteger(row.renewalMinor) || row.renewalMinor <= 0 ||
+          !['monthly','yearly'].includes(row.interval) || !optionalDate(row.renewalAt) ||
+          row.effectiveOn !== (row.amountDueNowMinor > 0 ? 'DIFFERENCE_PAYMENT_CONFIRMED' : 'NEXT_RENEWAL') ||
+          typeof row.termsHash !== 'string' || !/^[0-9a-f]{64}$/.test(row.termsHash) ||
+          (termsHash && (row.termsHash !== termsHash || !UUID.test(row.requestId) || !['awaiting_authorization', 'awaiting_difference', 'renewal_scheduled', 'awaiting_renewal', 'completed', 'expired'].includes(row.status))))
+        throw new Error('invalid');
+      return { targetPlanCode, amountDueNowMinor: row.amountDueNowMinor, renewalMinor: row.renewalMinor,
+        interval: row.interval, effectiveOn: row.effectiveOn, renewalAt: row.renewalAt ?? null, termsHash: row.termsHash,
+        ...(termsHash ? { requestId: row.requestId, status: row.status } : {}) };
+    } catch (error) {
+      if (error instanceof ConflictException) throw error;
+      throw new ServiceUnavailableException('Troca de plano temporariamente indisponível');
+    }
+  }
+
   async prepare(gymId: string | undefined, planCode: string, requestId: string) {
     if (!gymId || !UUID.test(gymId)) throw new BadRequestException('Academia ativa obrigatoria');
     if (!PLAN.test(planCode) || !UUID.test(requestId))
