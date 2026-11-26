@@ -199,7 +199,7 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
     const mid = new Date(Date.now()+60000).toISOString(), due = new Date(Date.parse(mid)+15*86400000).toISOString();
     const change = {gymId:created.gymId,changeId:randomUUID(),sourceSubscriptionId:created.subscriptionId,
       targetSubscriptionId:randomUUID(),quote:quoteIronPlanChange(
-        {planCode:currentPlan!.plan_code,amountMinor:14700,interval:"monthly"},
+        {planCode:"IRON_START_M_2026",amountMinor:14700,interval:"monthly"},
         {planCode:growthCode,amountMinor:29700,interval:"monthly"},{nextPaymentAt:due,observedAt:mid})};
     const scope = {tenantId:ciTenant,productId};
     const machineToken=randomUUID()+randomUUID();
@@ -220,22 +220,19 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
       change.changeId=result.requestId;
       change.targetSubscriptionId=(await pool.query("SELECT target_subscription_id FROM fmcc_iron_plan_change_request WHERE id=$1",[change.changeId])).rows[0].target_subscription_id;
     } finally {quoteStub.mockRestore();vi.unstubAllEnvs();}
-    const invId = randomUUID(), payId = randomUUID();
+    const invId = change.changeId, payId = randomUUID();
     const dbSub = (await pool.query("SELECT id FROM fmcc_billing_subscription WHERE tenant_id=$1 AND product_id=$2 AND customer_id=$3",
       [ciTenant,productId,customerId])).rows[0].id;
+    const original=(await pool.query("INSERT INTO fmcc_billing_invoice(tenant_id,product_id,customer_id,subscription_id,gateway_account_id,amount_minor,status) VALUES($1,$2,$3,$4,$5,14700,'paid') RETURNING id",
+      [ciTenant,productId,customerId,dbSub,gatewayId])).rows[0].id;
+    await pool.query("INSERT INTO fmcc_billing_provider_payment(tenant_id,invoice_id,gateway_account_id,external_payment_id,status) VALUES($1,$2,$3,$4,'received')",
+      [ciTenant,original,gatewayId,randomUUID()]);
     let firstChargeScheduled = false;
     const grantReplay: boolean[] = [];
-    const ports: IronPlanChangePorts = {
+    const ports: Omit<IronPlanChangePorts,"differenceInvoice"> = {
       bindChange: async c => { expect(c).toEqual(change); },
       readAuthorization: async () => ({gymId:created.gymId,targetSubscriptionId:change.targetSubscriptionId,reference:"qa-consent",
         amountMinor:29700,currency:"BRL",interval:"monthly",firstChargeAt:due,acceptedAt:mid}),
-      differenceInvoice: async (c,allowCreate) => {
-        if (allowCreate) await pool.query("INSERT INTO fmcc_billing_invoice(id,tenant_id,product_id,customer_id,subscription_id,gateway_account_id,amount_minor,status) VALUES($1,$2,$3,$4,$5,$6,$7,'pending') ON CONFLICT(id) DO NOTHING",
-          [invId,ciTenant,productId,customerId,dbSub,gatewayId,c.quote.amountDueNowMinor]);
-        const row=(await pool.query("SELECT amount_minor,currency FROM fmcc_billing_invoice WHERE id=$1 AND tenant_id=$2 AND product_id=$3 AND customer_id=$4",
-          [invId,ciTenant,productId,customerId])).rows[0];
-        return row ? {id:invId,gymId:created.gymId,changeId:c.changeId,amountMinor:Number(row.amount_minor),currency:row.currency} : null;
-      },
       readPayment: async inv => {
         const row=(await pool.query("SELECT p.external_payment_id FROM fmcc_billing_provider_payment p JOIN fmcc_billing_invoice i ON i.id=p.invoice_id AND i.tenant_id=p.tenant_id AND i.gateway_account_id=p.gateway_account_id WHERE i.id=$1 AND i.tenant_id=$2 AND i.customer_id=$3 AND i.status='paid' AND p.status='received'",
           [inv.id,ciTenant,customerId])).rows[0];
