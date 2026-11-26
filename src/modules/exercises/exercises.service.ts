@@ -1,3 +1,4 @@
+import { visibleExercise } from './visible-exercise-video';
 import { Injectable, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -18,7 +19,7 @@ export class ExercisesService {
     }
 
     try {
-      return await this.prisma.exercise.create({
+      return visibleExercise(await this.prisma.exercise.create({
         data: {
           name: dto.name,
           muscleGroup: dto.muscleGroup,
@@ -27,7 +28,7 @@ export class ExercisesService {
           videoUrl: dto.videoUrl,
           contraindications: dto.contraindications,
         } as any,
-      });
+      }));
     } catch (error) {
       // The unique DB index remains authoritative when concurrent creators
       // both pass the friendly preliminary existence check.
@@ -40,7 +41,7 @@ export class ExercisesService {
 
   async findAll(query: ExerciseQueryDto = {}) {
     const search = query.search?.trim();
-    return this.prisma.exercise.findMany({
+    const exercises = await this.prisma.exercise.findMany({
       where: {
         ...(search
           ? {
@@ -66,5 +67,6 @@ export class ExercisesService {
       },
       orderBy: { name: 'asc' },
     });
+    return exercises.map(visibleExercise);
   }
 }
