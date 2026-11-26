@@ -79,7 +79,7 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
   await new Promise((ok,fail)=>server.once('error',fail).listen(18462,'127.0.0.1',ok));
   const offers=[start,growth].map((planCode,i)=>({planCode,offerId:i?'offer_growth':'offer_start',productId:i?'qa_growth':'qa_start',
     amountMinor:i?29700:14700,interval:'month',checkoutUrl:'https://pay.cakto.com.br/'+(i?'offer_growth':'offer_start')}));
-  const command=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--webpack','-H','127.0.0.1','-p','18461'],{
+  const command=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','-H','127.0.0.1','-p','18461'],{
     stdio:['ignore','inherit','inherit'],detached:true,env:{...process.env,NODE_ENV:'development',NEXT_TELEMETRY_DISABLED:'1',
       NODE_OPTIONS:'--require='+resolve('../test/iron-commerce-loopback.cjs'),FMCC_IRON_PLAN_CHANGE_MODE:'sandbox',
       FMCC_IRON_SANDBOX_PROVIDER_TOKEN:token,FMCC_IRON_BILLING_TENANT_ID:tenantId,FMCC_IRON_PRODUCT_ID:productId,
