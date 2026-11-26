@@ -122,6 +122,11 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
     const waitStatus=name=>until(name,async()=>{const r=await status();assert.equal(r.last_error,null);return r.status===name;});
     const invoice=async()=>(await db.query('SELECT amount_minor,status FROM fmcc_billing_invoice WHERE id=$1',[id])).rows;
     assert.deepEqual(await invoice(),[]);
+    const activeContract = async () => (await db.query(
+      "SELECT plan_code,paid_through FROM fmcc_billing_subscription WHERE tenant_id=$1 AND product_id=$2 AND customer_id=$3 AND status='active'",
+      [tenantId,productId,customerId])).rows;
+    const before = await activeContract();
+    assert.deepEqual(before.map(s => s.plan_code),[downgrade ? growth : start]);
     authorized=true; clock=new Date(Date.parse(mid)+61000).toISOString();
     if (!downgrade) {
       await waitStatus('awaiting_difference');
@@ -132,6 +137,8 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
     }
     await waitStatus('renewal_scheduled');
     assert.deepEqual(await license(),[downgrade ? initialPlan : finalPlan]);
+    const scheduled = await activeContract();
+    assert.deepEqual(scheduled,[{plan_code:growth,paid_through:before[0].paid_through}]);
     if (downgrade) {
       assert.deepEqual(await invoice(),[]);
       clock=due;
@@ -144,7 +151,24 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
     await waitStatus('completed');
     assert.deepEqual((await db.query('SELECT subscription,amount FROM qa_iron_charge WHERE gym=$1',[gymId])).rows,[{subscription:request[0].target_subscription_id,amount:targetMinor}]);
     assert.deepEqual(await license(),[finalPlan]);
-    const evidence={browser:'Chromium',command:'Next.js Node instrumentation',provider:'loopback fixture',direction,beforePayment:initialPlan,
+    // Replay settlement on the Command side as well as at the provider.
+    await db.query("UPDATE fmcc_iron_plan_change_request SET status='awaiting_renewal',next_attempt_at=renewal_at WHERE id=$1",[id]);
+    await waitStatus('completed');
+    const contracts = await activeContract();
+    const canonical = await db.query(`SELECT i.amount_minor,i.currency,i.status,p.status AS payment_status,
+        i.period_end=s.paid_through AS period_matches,
+        i.period_end=(($4::timestamptz AT TIME ZONE 'UTC') + interval '1 month') AT TIME ZONE 'UTC' AS correct_cycle,
+        p.external_payment_id=q.payment::text AS payment_matches
+      FROM fmcc_billing_invoice i JOIN fmcc_billing_subscription s ON s.id=i.subscription_id
+      LEFT JOIN fmcc_billing_provider_payment p ON p.tenant_id=i.tenant_id AND p.invoice_id=i.id
+      LEFT JOIN qa_iron_charge q ON q.gym=$5 AND q.due=$4
+      WHERE i.tenant_id=$1 AND i.product_id=$2 AND i.customer_id=$3 AND i.period_end IS NOT NULL`,
+      [tenantId,productId,customerId,due,gymId]);
+    assert.deepEqual(contracts.map(s=>s.plan_code),[downgrade ? start : growth]);
+    assert.deepEqual(canonical.rows,[{amount_minor:String(targetMinor),currency:'BRL',status:'paid',payment_status:'received',
+      period_matches:true,correct_cycle:true,payment_matches:true}]);
+    const evidence={commandPlan:contracts[0].plan_code,commandRenewalInvoices:canonical.rowCount,
+      commandPaidThrough:contracts[0].paid_through,settlementReplay:'verified',browser:'Chromium',command:'Next.js Node instrumentation',provider:'loopback fixture',direction,beforePayment:initialPlan,
       invoicedDifferenceMinor:downgrade?0:15000,afterPayment:finalPlan,renewals:1,renewalAmountMinor:targetMinor,oldPlanRenewals:0,status:'completed'};
     await writeFile('../iron-owner-change-evidence/'+(downgrade?'downgrade-result.json':'result.json'),JSON.stringify(evidence,null,2));
     console.log(JSON.stringify(evidence));
