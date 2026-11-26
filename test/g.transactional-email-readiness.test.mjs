@@ -62,7 +62,7 @@ function makeRow(overrides = {}) {
   };
 }
 
-function fixture({ connections, rowOverrides = {}, providerDispatch } = {}) {
+function fixture({ connections, rowOverrides = {}, providerReceipt, providerDispatch } = {}) {
   const { config, row } = makeRow(rowOverrides);
   const captured = {
     writes: [],
@@ -103,6 +103,7 @@ function fixture({ connections, rowOverrides = {}, providerDispatch } = {}) {
   const adapters = new TransactionalEmailProviderAdapterRegistry();
   adapters.register({
     providerCode: 'fake-mail',
+    receipt: providerReceipt,
     dispatch: async (input) => {
       captured.dispatches.push(input);
       if (providerDispatch) return providerDispatch(input);
@@ -246,4 +247,19 @@ test('receipt readback distinguishes acceptance, delivery and bounce and rejects
     }
     await assert.rejects(adapter.receipt('message-b', credential), /EMAIL_RECEIPT_MISMATCH/);
   } finally { globalThis.fetch = previousFetch; }
+});
+
+test('repeated provider delivery keeps the original timestamp; late bounce supersedes it', async () => {
+  const deliveredAt = new Date(Date.now() - 3600000);
+  for (const status of ['DELIVERED','BOUNCED']) {
+    const fx=fixture({rowOverrides:{deliveryStatus:'DELIVERED', deliveredAt,
+      deliveryConnectionId:'email-global-a',deliveryProviderCode:'fake-mail',deliveryProviderMessageRef:'abc'},
+      providerReceipt:async id=>{assert.equal(id,'abc');return status;}});
+    await fx.service.reconcileReceipts();
+    const write=fx.captured.writes.at(-1);
+    assert.equal(write.where.deliveryStatus,'DELIVERED');
+    assert.equal(write.data.deliveryStatus,status);
+    assert.equal(write.data.deliveredAt,status==='DELIVERED'?deliveredAt:null);
+    assert.equal(write.data.deliveryNextAttemptAt instanceof Date,status==='DELIVERED');
+  }
 });

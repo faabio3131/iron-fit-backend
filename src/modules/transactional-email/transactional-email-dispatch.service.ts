@@ -445,16 +445,18 @@ export class TransactionalEmailDispatchService
     const now = new Date();
     const rows = await this.prisma.authActionToken.findMany({
       where: {
-        deliveryStatus: 'ACCEPTED', deliveryProviderMessageRef: { not: null },
+        deliveryStatus: { in: ['ACCEPTED', 'DELIVERED'] },
+        deliveryProviderMessageRef: { not: null }, deliveryProviderCode: { not: null },
+        deliveryConnectionId: { not: null },
         acceptedAt: { gt: new Date(now.getTime() - 48 * 3600_000) },
         OR: [{ deliveryNextAttemptAt: null }, { deliveryNextAttemptAt: { lte: now } }],
       },
-      select: { id: true, deliveryProviderCode: true, deliveryConnectionId: true, deliveryProviderMessageRef: true },
+      select: { id: true, deliveryStatus: true, deliveredAt: true, deliveryProviderCode: true, deliveryConnectionId: true, deliveryProviderMessageRef: true },
       orderBy: { deliveryNextAttemptAt: { sort: 'asc', nulls: 'first' } }, take: 10,
     });
     for (const row of rows) {
       if (!row.deliveryProviderMessageRef || !row.deliveryConnectionId || !row.deliveryProviderCode) continue;
-      const where = { id: row.id, deliveryStatus: AuthActionDeliveryStatus.ACCEPTED };
+      const where = { id: row.id, deliveryStatus: row.deliveryStatus };
       const claimed = await this.prisma.authActionToken.updateMany({
         where: { ...where, OR: [{ deliveryNextAttemptAt: null }, { deliveryNextAttemptAt: { lte: now } }] },
         data: { deliveryNextAttemptAt: new Date(now.getTime() + 5 * 60_000) },
@@ -469,8 +471,9 @@ export class TransactionalEmailDispatchService
         const status = await adapter.receipt(row.deliveryProviderMessageRef, credential);
         if (!status) continue;
         await this.prisma.authActionToken.updateMany({ where, data: {
-          deliveryStatus: status, deliveredAt: status === 'DELIVERED' ? new Date() : null,
-          deliveryNextAttemptAt: null, deliveryErrorCode: status === 'DELIVERED' ? null : 'EMAIL_PROVIDER_' + status,
+          deliveryStatus: status, deliveredAt: status === 'DELIVERED' ? (row.deliveredAt ?? now) : null,
+          deliveryNextAttemptAt: status === 'DELIVERED' ? new Date(now.getTime() + 3600_000) : null,
+          deliveryErrorCode: status === 'DELIVERED' ? null : 'EMAIL_PROVIDER_' + status,
         } });
       } catch {
         await this.prisma.authActionToken.updateMany({ where, data: { deliveryErrorCode: 'EMAIL_RECEIPT_UNAVAILABLE' } });
