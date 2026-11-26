@@ -112,3 +112,43 @@ test('checkout with unexpected HEAD stops before build', () => {
   assert.equal(run.status, 2);
   assert.doesNotMatch(run.stdout, /BUILD_STARTED/);
 });
+
+for (const fault of ['fetch-backend','fetch-app','backup','checksum','image-api','image-web','checkout','configuration']) {
+  test('pre-migration fault blocks release: '+fault, () => {
+    const from=script.indexOf('git -C src/backend fetch');
+    const to=script.indexOf('recovery_failed(){');
+    assert.ok(from>0 && to>from);
+    // Inject only the external commands. Run the actual preflight in the disposable directory.
+    const preflight=script.slice(from,to).replace('/opt/fm/ironfit/iron-backup.sh','ci_backup');
+    const cmd=`
+      set -uo pipefail
+      dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; cd "$dir" || exit 90
+      export TMPDIR="$dir"
+      CHB=1; CHA=1; BACKEND_SHA=oldb; APP_SHA=olda; NB=newb; NA=newa; BR_FETCH=main; AR_FETCH=main; FAILED=failed
+      touch backup .env; sha256sum backup > backup.sha256
+      fault=${fault}
+      log(){ :; }; scan_destructive(){ :; }
+      ci_backup(){ [ "$fault" != backup ] || return 1; echo 'OK backup itens'; }
+      git(){
+        case "$3" in
+          fetch) if [ "$2" = src/backend ]; then [ "$fault" != fetch-backend ]; else [ "$fault" != fetch-app ]; fi ;;
+          checkout) [ "$fault" != checkout ] ;;
+          rev-parse) if [ "$2" = src/backend ]; then echo newb; else echo newa; fi ;;
+          *) return 0 ;;
+        esac
+      }
+      docker(){ case "$2" in
+        ironfit-api:ensaio) [ "$fault" != image-api ];;
+        ironfit-web:ensaio) [ "$fault" != image-web ];;
+        *) return 0;;
+      esac; }
+      cp(){ [ "$fault" != configuration ] && command cp "$@"; }
+      if [ "$fault" = checksum ]; then echo damage >> backup; fi
+      ${preflight}
+      echo MIGRATION_ALLOWED
+    `;
+    const run=bash(cmd);
+    assert.equal(run.status,['backup','checksum'].includes(fault)?3:2,run.stdout+run.stderr);
+    assert.doesNotMatch(run.stdout,/MIGRATION_ALLOWED/);
+  });
+}
