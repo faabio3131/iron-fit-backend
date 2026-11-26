@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { appendFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
 
 export const BASE = process.env.B6_API_URL ?? 'http://127.0.0.1:3333/api/v1';
@@ -15,6 +16,7 @@ export async function request(path, {
   expected,
   headers = {},
 } = {}) {
+  const began = performance.now();
   const response = await fetch(BASE + path, {
     method,
     headers: {
@@ -37,6 +39,11 @@ export async function request(path, {
     ? expectedStatuses.includes(response.status)
     : response.status >= 200 && response.status < 300;
 
+  if (process.env.IRON_CI_HTTP_METRICS) {
+    appendFileSync(process.env.IRON_CI_HTTP_METRICS, JSON.stringify({
+      kind: method === 'GET' ? 'read' : 'write', ms: performance.now() - began, expected: ok,
+    }) + '\n');
+  }
   assert.ok(
     ok,
     `${method} ${path}: expected ${expected ?? '2xx'}, got ${response.status}: ${text.slice(0, 800)}`,

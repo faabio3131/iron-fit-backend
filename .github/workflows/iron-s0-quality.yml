@@ -538,7 +538,7 @@ jobs:
           NODE
 
       - name: Real communication, consent, automation and privacy mutation E2E
-        run: node --test test/iron-p-module-mutation-flows.e2e.mjs
+        run: node scripts/measure-ci-journey.mjs
 
       - name: Stop live backend
         if: always()
@@ -588,7 +588,7 @@ jobs:
           docker image inspect --format '{{index .RepoTags 0}} {{.Id}}' "iron-fit-backend-ci:$GITHUB_SHA" "iron-fit-web-ci:$GITHUB_SHA" > /tmp/iron-candidate/images.txt
           sha256sum package-lock.json iron-fit-app-macro-o-candidate/package-lock.json fm-command-commercial-ci/package-lock.json > /tmp/iron-candidate/dependencies.sha256
           sha256sum prisma/migrations/*/migration.sql fm-command-commercial-ci/drizzle/*.sql > /tmp/iron-candidate/migrations.sha256
-          cp /tmp/iron-video-inventory.json /tmp/iron-candidate/
+          cp /tmp/iron-video-inventory.json /tmp/iron-operational-journey.json /tmp/iron-candidate/
       - uses: actions/upload-artifact@v4
         with:
           name: iron-internal-candidate-${{ github.sha }}

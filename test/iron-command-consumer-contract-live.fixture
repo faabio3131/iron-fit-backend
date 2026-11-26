@@ -1,6 +1,9 @@
-import { advanceIronPlanChange, type IronPlanChangePorts } from "@/application/billing/iron-plan-change";
+import { processDueIronPlanChange } from "@/application/billing/iron-plan-change-worker";
+import { POST as ownerPlanChange } from "@/app/api/internal/iron/commerce/plan-change/route";
+import { IronCommerceProvisioning } from "@/application/billing/iron-commerce-provisioning";
+import type { IronPlanChangePorts } from "@/application/billing/iron-plan-change";
 import { quoteIronPlanChange } from "@/application/billing/iron-plan-change-quote";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { randomUUID, createHmac } from "node:crypto";
 import { pool } from "@/infrastructure/db/client";
 import { IronAiCreditBilling } from "@/application/billing/iron-ai-credit-billing";
@@ -193,11 +196,30 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
     await gov.governPlan(context,source,"createVersion",targetPlan.id,1,{version:1});
     await gov.governPlan(context,source,"setEntitlement",targetPlan.id,1,{featureKey:"ai.workout_monthly_max",limitValue:125});
     await gov.governPlan(context,source,"publishVersion",targetPlan.id,1);
-    const mid = "2026-11-16T12:00:00.000Z", due = "2026-12-01T12:00:00.000Z";
+    const mid = new Date(Date.now()+60000).toISOString(), due = new Date(Date.parse(mid)+15*86400000).toISOString();
     const change = {gymId:created.gymId,changeId:randomUUID(),sourceSubscriptionId:created.subscriptionId,
       targetSubscriptionId:randomUUID(),quote:quoteIronPlanChange(
         {planCode:currentPlan!.plan_code,amountMinor:14700,interval:"monthly"},
         {planCode:growthCode,amountMinor:29700,interval:"monthly"},{nextPaymentAt:due,observedAt:mid})};
+    const scope = {tenantId:ciTenant,productId};
+    const machineToken=randomUUID()+randomUUID();
+    const actorId=randomUUID();
+    vi.stubEnv("FMCC_IRON_BILLING_TENANT_ID",ciTenant);
+    vi.stubEnv("FMCC_IRON_PRODUCT_ID",productId);
+    vi.stubEnv("FMCC_IRON_COMMERCE_S2S_TOKEN",machineToken);
+    const quoteStub=vi.spyOn(IronCommerceProvisioning.prototype,"current").mockResolvedValue(
+      {changeQuote:change.quote} as Awaited<ReturnType<IronCommerceProvisioning["current"]>>);
+    try {
+      const submit=(termsHash?:string)=>ownerPlanChange(new Request("https://localhost/internal/iron/commerce/plan-change",{
+        method:"POST",headers:{authorization:"Bearer "+machineToken},
+        body:JSON.stringify({gymId:created.gymId,actorId,expectedSubscriptionId:created.subscriptionId,targetPlanCode:growthCode,termsHash})}));
+      const review=await (await submit()).json();
+      expect(review.amountDueNowMinor).toBe(15000);
+      const result=await (await submit(review.termsHash)).json();
+      expect(result.status).toBe("awaiting_authorization");
+      change.changeId=result.requestId;
+      change.targetSubscriptionId=(await pool.query("SELECT target_subscription_id FROM fmcc_iron_plan_change_request WHERE id=$1",[change.changeId])).rows[0].target_subscription_id;
+    } finally {quoteStub.mockRestore();vi.unstubAllEnvs();}
     const invId = randomUUID(), payId = randomUUID();
     const dbSub = (await pool.query("SELECT id FROM fmcc_billing_subscription WHERE tenant_id=$1 AND product_id=$2 AND customer_id=$3",
       [ciTenant,productId,customerId])).rows[0].id;
@@ -230,13 +252,13 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
       readTargetRenewal: async () => firstChargeScheduled ? {gymId:created.gymId,subscriptionId:change.targetSubscriptionId,
         paymentId:"qa-first-renewal",amountMinor:29700,currency:"BRL",periodStart:due,paidAt:due} : null,
     };
-    expect(await advanceIronPlanChange(change,ports,new Date(mid))).toBe("awaiting_difference");
+    expect(await processDueIronPlanChange(pool,scope,ports,new Date(mid))).toBe("awaiting_difference");
     expect(grantReplay).toEqual([]);
     await pool.query("INSERT INTO fmcc_billing_provider_payment(tenant_id,invoice_id,gateway_account_id,external_payment_id,status) VALUES($1,$2,$3,$4,'received')",
       [ciTenant,invId,gatewayId,payId]);
     await pool.query("UPDATE fmcc_billing_invoice SET status='paid' WHERE id=$1 AND tenant_id=$2",[invId,ciTenant]);
-    expect(await advanceIronPlanChange(change,ports,new Date(mid))).toBe("renewal_scheduled");
-    expect(await advanceIronPlanChange(change,ports,new Date(due))).toBe("completed");
+    expect(await processDueIronPlanChange(pool,scope,ports,new Date(Date.parse(mid)+61000))).toBe("renewal_scheduled");
+    expect(await processDueIronPlanChange(pool,scope,ports,new Date(due))).toBe("completed");
     expect(grantReplay).toEqual([false,true]);
     const activeAfter = (await connector.snapshot(context,source)).subscriptions.filter(row=>row.tenant_id===created.gymId && row.status==="ACTIVE");
     expect(activeAfter.map(row=>row.plan_code)).toEqual([growthCode]);
