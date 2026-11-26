@@ -131,6 +131,11 @@ jobs:
           mkdir -p /tmp/iron-c11-dr
           rm -f /tmp/iron-c11-dr/iron_ci.sql
           drill_start=$SECONDS
+          drill_sql() {
+            docker run --rm --network host -e PGPASSWORD=postgres postgres:18 \
+              psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$1" -c "$2"
+          }
+          drill_sql iron_ci "CREATE SCHEMA recovery_drill; CREATE TABLE recovery_drill.marker (id int PRIMARY KEY, confirmed_at timestamptz DEFAULT clock_timestamp()); INSERT INTO recovery_drill.marker(id) VALUES (1);"
 
           docker run --rm --network host \
             -e PGPASSWORD=postgres \
@@ -139,6 +144,8 @@ jobs:
             pg_dump -h 127.0.0.1 -U postgres -d iron_ci \
               --no-owner --no-privileges --format=p --file=/dr/iron_ci.sql
 
+          drill_sql iron_ci "INSERT INTO recovery_drill.marker(id) VALUES (2);"
+          outage_ms=$(date +%s%3N)
           for forbidden in '"apiKeyEnc"' '"accessTokenEnc"' '"refreshTokenEnc"' '"webhookSecretEnc"'; do
             if grep -Fq "$forbidden" /tmp/iron-c11-dr/iron_ci.sql; then
               echo "C11_DR_FAIL legacy provider credential column found in DB backup"
@@ -170,7 +177,20 @@ jobs:
             node scripts/c11-dr-restore-verify.mjs
 
           node scripts/compare-ci-restore.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "Backup, restore e verificação em banco descartável: $((SECONDS-drill_start)) segundos." >> "$GITHUB_STEP_SUMMARY"
+          restored_marker=$(drill_sql iron_c11_restore 'SELECT max(id) FROM recovery_drill.marker')
+          last_marker=$(drill_sql iron_ci 'SELECT max(id) FROM recovery_drill.marker')
+          test "$restored_marker" = 1 && test "$last_marker" = 2 || exit 1
+          last_restored_ms=$(drill_sql iron_c11_restore 'SELECT floor(extract(epoch FROM max(confirmed_at))*1000)::bigint FROM recovery_drill.marker')
+          DATABASE_URL='postgresql://postgres:postgres@localhost:5432/iron_c11_restore?schema=public' PORT=3349 \
+            node dist/src/main.js >/tmp/iron-restore-api.log 2>&1 &
+          recovery_pid=$!
+          trap 'kill "$recovery_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+            http://127.0.0.1:3349/api/v1/health/ready >/dev/null
+          ready_ms=$(date +%s%3N)
+          node -e 'const [recoveryMs,ageOfRecoveredMarkerMs,totalSeconds]=process.argv.slice(1).map(Number); console.log(JSON.stringify({environment:"isolated CI",strategy:"logical backup",recoveryMs,ageOfRecoveredMarkerMs,totalSeconds,committedMarkers:2,recoveredMarkers:1,postBackupMarkersLost:1}))' \
+            "$((ready_ms-outage_ms))" "$((outage_ms-last_restored_ms))" "$((SECONDS-drill_start))" | tee /tmp/iron-recovery-drill.json >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/iron-recovery-drill.json
 
       - name: QA inventory of 272 exercises after catalog sync on the restored database
         env:
@@ -588,7 +608,7 @@ jobs:
           docker image inspect --format '{{index .RepoTags 0}} {{.Id}}' "iron-fit-backend-ci:$GITHUB_SHA" "iron-fit-web-ci:$GITHUB_SHA" > /tmp/iron-candidate/images.txt
           sha256sum package-lock.json iron-fit-app-macro-o-candidate/package-lock.json fm-command-commercial-ci/package-lock.json > /tmp/iron-candidate/dependencies.sha256
           sha256sum prisma/migrations/*/migration.sql fm-command-commercial-ci/drizzle/*.sql > /tmp/iron-candidate/migrations.sha256
-          cp /tmp/iron-video-inventory.json /tmp/iron-operational-journey.json /tmp/iron-candidate/
+          cp /tmp/iron-recovery-drill.json /tmp/iron-video-inventory.json /tmp/iron-operational-journey.json /tmp/iron-candidate/
       - uses: actions/upload-artifact@v4
         with:
           name: iron-internal-candidate-${{ github.sha }}
