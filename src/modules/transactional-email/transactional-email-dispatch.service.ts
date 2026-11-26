@@ -470,9 +470,11 @@ export class TransactionalEmailDispatchService
         const credential = await this.secrets.resolveForExternalBoundary(connection.id, { scope: 'GLOBAL' });
         const status = await adapter.receipt(row.deliveryProviderMessageRef, credential);
         if (!status) continue;
+        const sinceDelivery = row.deliveredAt ? now.getTime() - row.deliveredAt.getTime() : 0;
+        const nextReceiptDelay = Math.min(6 * 3600_000, Math.max(3600_000, sinceDelivery));
         await this.prisma.authActionToken.updateMany({ where, data: {
           deliveryStatus: status, deliveredAt: status === 'DELIVERED' ? (row.deliveredAt ?? now) : null,
-          deliveryNextAttemptAt: status === 'DELIVERED' ? new Date(now.getTime() + 3600_000) : null,
+          deliveryNextAttemptAt: status === 'DELIVERED' ? new Date(now.getTime() + nextReceiptDelay) : null,
           deliveryErrorCode: status === 'DELIVERED' ? null : 'EMAIL_PROVIDER_' + status,
         } });
       } catch {
