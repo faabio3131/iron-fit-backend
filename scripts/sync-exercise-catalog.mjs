@@ -8,6 +8,8 @@ const data = JSON.parse(fs.readFileSync(path.join(root, 'data/exercises/exercise
 if (data.version !== 1 || !Array.isArray(data.exercises) || data.exercises.length < 250) {
   throw new Error('Exercise catalog version/count invalid');
 }
+const queue = JSON.parse(fs.readFileSync(path.join(root, 'data/exercises/youtube-curation-queue.pt-BR.v1.json'), 'utf8'));
+const reviews = new Map(queue.items.map(item => [item.exerciseName, item]));
 const names = new Set();
 for (const row of data.exercises) {
   if (!row.name?.trim() || !row.muscleGroup?.trim() || names.has(row.name.trim().toLocaleLowerCase('pt-BR'))) {
@@ -23,8 +25,10 @@ try {
     for (const row of data.exercises) {
       const existing = await tx.exercise.findUnique({ where: { name: row.name } });
       if (existing) continue; // preserve existing videos, contraindications and training references
-      await tx.exercise.create({ data: {
-        name: row.name, muscleGroup: row.muscleGroup, videoUrl: row.videoUrl,
+      const review = reviews.get(row.name);
+    const approvedVideo = review?.status === 'APPROVED' && review.directVideoUrl === row.videoUrl ? row.videoUrl : null;
+    await tx.exercise.create({ data: {
+        name: row.name, muscleGroup: row.muscleGroup, videoUrl: approvedVideo,
         movement: row.movement, level: row.level,
       } });
       created++;

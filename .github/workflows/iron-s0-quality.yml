@@ -130,6 +130,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/iron-c11-dr
           rm -f /tmp/iron-c11-dr/iron_ci.sql
+          drill_start=$SECONDS
 
           docker run --rm --network host \
             -e PGPASSWORD=postgres \
@@ -167,6 +168,18 @@ jobs:
 
           DATABASE_URL='postgresql://postgres:postgres@localhost:5432/iron_c11_restore?schema=public' \
             node scripts/c11-dr-restore-verify.mjs
+
+          node scripts/compare-ci-restore.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Backup, restore e verificação em banco descartável: $((SECONDS-drill_start)) segundos." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: QA inventory of 272 exercises after catalog sync on the restored database
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/iron_c11_restore?schema=public
+        run: |
+          node scripts/sync-exercise-catalog.mjs
+          node scripts/audit-exercise-video-inventory.mjs > /tmp/iron-video-inventory.json
+          node -e "const r=require('/tmp/iron-video-inventory.json');require('node:assert/strict').equal(r.postgres.canonicalRowsFound,272)"
+          cat /tmp/iron-video-inventory.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Smoke regression tests
         run: npm run test:smoke
@@ -300,7 +313,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: faabio3131/iron-fit-app
-          ref: ef9c9943238eb1d37d5978f79487b1a7288b18f1
+          ref: 151a453e009858c8fd3f61379f0008f6ffe891e0
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
@@ -421,7 +434,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: faabio3131/FM-CONTROL-CENTER
-          ref: 1dc54faad58a822c2091d00e8b4c5c5d312efe06
+          ref: 50fed49fa43f37f3bf561246b75a8bcfdaa1feab
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
