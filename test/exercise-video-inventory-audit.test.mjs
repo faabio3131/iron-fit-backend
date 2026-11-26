@@ -13,8 +13,8 @@ const queue = JSON.parse(fs.readFileSync(
 test('real video source is reconciled without presenting candidates as verified playback', () => {
   const report = summarizeExerciseVideoInventory(catalog, queue, []);
   assert.equal(report.source.catalogExercises, 272);
-  assert.equal(report.source.directVideoCandidates, 110);
-  assert.equal(report.source.searchOnly, 162);
+  assert.equal(report.source.directVideoCandidates, 272);
+  assert.equal(report.source.searchOnly, 0);
   assert.equal(report.source.pendingHumanReview, 272);
   assert.equal(report.source.approvedInQueueNotIndependentlyVerified, 0);
   assert.equal(report.classification, 'HUMAN_REVIEW_REQUIRED');

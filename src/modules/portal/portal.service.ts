@@ -1,3 +1,4 @@
+import { visibleWorkout } from '../exercises/visible-exercise-video';
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -47,7 +48,7 @@ export class PortalService {
   async getWorkouts(userId: string, gymId?: string | null) {
     const s = await this.getStudentByUserId(userId, gymId);
 
-    return this.prisma.workout.findMany({
+    const workouts = await this.prisma.workout.findMany({
       where: {
         studentId: s.id,
         student: { gymId: s.gymId, userId },
@@ -66,6 +67,7 @@ export class PortalService {
         },
       },
     });
+    return workouts.map(visibleWorkout);
   }
 
 

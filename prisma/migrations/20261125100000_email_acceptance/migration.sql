@@ -1,0 +1,3 @@
+ALTER TYPE "AuthActionDeliveryStatus" ADD VALUE IF NOT EXISTS 'ACCEPTED';
+ALTER TYPE "AuthActionDeliveryStatus" ADD VALUE IF NOT EXISTS 'BOUNCED';
+ALTER TABLE "AuthActionToken" ADD COLUMN "acceptedAt" TIMESTAMP(3);
