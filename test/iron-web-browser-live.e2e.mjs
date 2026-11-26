@@ -1,5 +1,6 @@
 import { fixtureCnpj } from './fixture-cnpj.mjs';
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -84,8 +85,10 @@ test('Macro O real browser: trial, login, team actions, restricted finance, modu
     await page.getByTestId('nav-team').waitFor({ timeout: 30000 });
     // Responsive validation uses the real authenticated product DOM, not screenshots or mocks.
     for (const viewport of [
+      { width: 320, height: 700 },
       { width: 390, height: 844 },
       { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
       { width: 1366, height: 768 },
       { width: 1920, height: 1080 },
     ]) {
@@ -278,7 +281,7 @@ test('Macro O real browser: trial, login, team actions, restricted finance, modu
       await page.setViewportSize({ width: 1366, height: 768 });
       await writeFile(output + '/checkpoint.txt', [
         'IRON REAL — authenticated synthetic QA tenant, local CI runtime',
-        'App: ecf54b2a5e9d5bd3a909f16f0c581a9c146bb290',
+        'App: ' + execFileSync('git', ['-C', 'iron-fit-app-macro-o-candidate', 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
         'Backend candidate: ' + (process.env.GITHUB_SHA ?? 'LOCAL_UNVERIFIED'),
         'No Cakto payment, external fiscal homologation or productive data.',
         'Screenshots are O23 review evidence, not a public preview or human approval.',

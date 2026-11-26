@@ -11,7 +11,7 @@ APP_REF=${APP_REF:-production}
 STATE=/opt/fm/ironfit/.deployed
 MODE=${1:-run}
 log(){ echo "$(date -u +%FT%TZ) $*"; }
-. /opt/fm/ironfit/deploy-lib.sh
+. /opt/fm/ironfit/deploy-lib.sh || exit 2
 FAILED=/opt/fm/ironfit/.failed-sha
 
 [ -f "$STATE" ] || { echo "BACKEND_SHA=$(git -C src/backend rev-parse HEAD)" > "$STATE"; echo "APP_SHA=$(git -C src/app rev-parse HEAD)" >> "$STATE"; }
@@ -26,17 +26,20 @@ case "$BACK_REF" in refs/*) BR_FETCH=$BACK_REF;; *) BR_FETCH=refs/heads/$BACK_RE
 case "$APP_REF"  in refs/*) AR_FETCH=$APP_REF;;  *) AR_FETCH=refs/heads/$APP_REF;;  esac
 NB=$(git -C src/backend ls-remote origin "$BR_FETCH" | head -1 | cut -f1)
 NA=$(git -C src/app ls-remote origin "$AR_FETCH" | head -1 | cut -f1)
-[ -n "$NB" ] && [ -n "$NA" ] || { [ "$MODE" = "--check" ] && echo "branch/ref ainda nao existe (backend='${NB:-nao}' app='${NA:-nao}')"; exit 0; }
+[ -n "$NB" ] && [ -n "$NA" ] || { log "origem indisponivel"; exit 2; }
+[ ! -f .recovery-required ] || { log "recuperacao manual pendente"; exit 6; }
+[ "$(cat "$FAILED" 2>/dev/null)" != "$NB:$NA" ] || { log "release bloqueada"; exit 4; }
 CHB=0; CHA=0
 [ "$NB" != "$BACKEND_SHA" ] && CHB=1
 [ "$NA" != "$APP_SHA" ] && CHA=1
 if [ $CHB = 0 ] && [ $CHA = 0 ]; then [ "$MODE" = "--check" ] && echo "sem mudancas (backend=${BACKEND_SHA:0:7} app=${APP_SHA:0:7})"; exit 0; fi
 if [ "$MODE" = "--check" ]; then echo "MUDARIA: backend ${BACKEND_SHA:0:7} -> ${NB:0:7} ; app ${APP_SHA:0:7} -> ${NA:0:7}"; exit 0; fi
 # Nao repete um deploy que ja falhou para este mesmo par de commits.
-[ "$(cat "$FAILED" 2>/dev/null)" = "$NB:$NA" ] && exit 0
+
 
 log "== DEPLOY inicio backend:${BACKEND_SHA:0:7}->${NB:0:7} app:${APP_SHA:0:7}->${NA:0:7}"
-git -C src/backend fetch -q origin "$BR_FETCH" 2>/dev/null; git -C src/app fetch -q origin "$AR_FETCH" 2>/dev/null
+git -C src/backend fetch -q origin "$BR_FETCH" 2>/dev/null || exit 2
+git -C src/app fetch -q origin "$AR_FETCH" 2>/dev/null || exit 2
 # Somente avancos (fast-forward): recusa historia reescrita ou divergente
 for pair in "backend:$BACKEND_SHA:$NB" "app:$APP_SHA:$NA"; do
   IFS=: read -r d old new <<< "$pair"; dir=src/$d
@@ -54,24 +57,52 @@ log "backup do banco"; BKOUT=$(/opt/fm/ironfit/iron-backup.sh) || { log "FALHA n
 BKFILE=$(echo "$BKOUT" | sed -n 's/^OK \([^ ]*\) itens.*/\1/p')
 [ -f "$BKFILE" ] && sha256sum -c "$BKFILE.sha256" >/dev/null 2>&1 || { log "backup nao verificado, abortando"; exit 3; }
 log "backup verificado: $BKFILE"
-[ $CHB = 1 ] && docker tag ironfit-api:ensaio ironfit-api:prev
-[ $CHA = 1 ] && docker tag ironfit-web:ensaio ironfit-web:prev
-if [ $CHB = 1 ]; then git -C src/backend checkout -q --detach "$NB"; fi
-if [ $CHA = 1 ]; then git -C src/app checkout -q --detach "$NA"; fi
-OLDENV=$(mktemp); cp -p .env "$OLDENV"
-sed -i "s#^IRON_BUILD_SHA=.*#IRON_BUILD_SHA=$NB#; s#^IRON_RELEASE_VERSION=.*#IRON_RELEASE_VERSION=prod-${NB:0:7}-${NA:0:7}#" .env
+if [ "$CHB" = 1 ]; then docker tag ironfit-api:ensaio ironfit-api:prev || exit 2; fi
+if [ "$CHA" = 1 ]; then docker tag ironfit-web:ensaio ironfit-web:prev || exit 2; fi
+for pair in "backend:$NB" "app:$NA"; do
+  dir="src/${pair%%:*}"; target="${pair#*:}"
+  git -C "$dir" checkout -q --detach "$target" || exit 2
+  [ "$(git -C "$dir" rev-parse HEAD)" = "$target" ] || exit 2
+done
+OLDENV=$(mktemp) || exit 2
+cp -p .env "$OLDENV" || exit 2
+sed -i "s#^IRON_BUILD_SHA=.*#IRON_BUILD_SHA=$NB#; s#^IRON_RELEASE_VERSION=.*#IRON_RELEASE_VERSION=prod-${NB:0:7}-${NA:0:7}#" .env || exit 2
+recovery_failed(){
+  docker compose stop api >/dev/null 2>&1 || log "ALERTA: verificar isolamento de escritas imediatamente"
+  log "RECUPERACAO INCOMPLETA: $1; backup $BKFILE; configuracao anterior $OLDENV"
+  exit 6
+}
 rollback(){
   log "ROLLBACK: $1"
   echo "$NB:$NA" > "$FAILED"
+  printf '%s\n' "$BKFILE" > .recovery-required || recovery_failed "registro de recuperacao"
   if [ "$MIGRATED" = 1 ]; then
-    log "migracao aplicada ou tentada: restaurando o banco do backup verificado"
-    docker compose stop api >/dev/null 2>&1
-    db_restore "$BKFILE" || log "ALERTA: restauracao automatica FALHOU; intervencao manual com o backup $BKFILE"
+    docker compose stop api || recovery_failed "parada da API"
+    db_restore "$BKFILE" || recovery_failed "restauracao do banco"
   fi
-  [ $CHB = 1 ] && docker tag ironfit-api:prev ironfit-api:ensaio && git -C src/backend checkout -q --detach "$BACKEND_SHA"
-  [ $CHA = 1 ] && docker tag ironfit-web:prev ironfit-web:ensaio && git -C src/app checkout -q --detach "$APP_SHA"
-  cp -p "$OLDENV" .env; docker compose up -d api web >/dev/null 2>&1
-  log "ROLLBACK concluido. Se migrations rodaram, restaurar banco do backup mais recente se necessario."; rm -f "$OLDENV"; exit 1
+  if [ "$CHB" = 1 ]; then
+    docker tag ironfit-api:prev ironfit-api:ensaio && git -C src/backend checkout -q --detach "$BACKEND_SHA" || recovery_failed "backend anterior"
+  fi
+  if [ "$CHA" = 1 ]; then
+    docker tag ironfit-web:prev ironfit-web:ensaio && git -C src/app checkout -q --detach "$APP_SHA" || recovery_failed "app anterior"
+  fi
+  cp -p "$OLDENV" .env && docker compose up -d api web || recovery_failed "subida da versao anterior"
+  for service in web api; do
+    actual=$(docker inspect "ironfit-${service}-1" --format '{{.Image}}') || recovery_failed "container $service"
+    expected=$(docker image inspect "ironfit-${service}:ensaio" --format '{{.Id}}') || recovery_failed "imagem $service"
+    [ -n "$expected" ] && [ "$actual" = "$expected" ] || recovery_failed "versao $service"
+  done
+  for i in $(seq 1 30); do
+    if curl -fsS --max-time 4 http://127.0.0.1:3333/api/v1/health/ready >/dev/null &&
+       curl -fsS --max-time 4 http://127.0.0.1:3000/health >/dev/null &&
+       curl -fsS --max-time 4 http://127.0.0.1:3333/api/v1/health | grep -Fq "\"buildSha\":\"$BACKEND_SHA\""; then
+      rm -f .recovery-required "$OLDENV" || recovery_failed "estado de recuperacao"
+      log "ROLLBACK concluido"
+      exit 1
+    fi
+    sleep 4
+  done
+  recovery_failed "saude ou SHA anterior divergente"
 }
 if [ $CHB = 1 ]; then log "build api"; docker compose build api 2>&1 | tail -n 2 || rollback "build api"; fi
 if [ $CHA = 1 ]; then log "build web"; docker compose build web 2>&1 | tail -n 2 || rollback "build web"; fi

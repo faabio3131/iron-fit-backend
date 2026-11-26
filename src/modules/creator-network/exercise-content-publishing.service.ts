@@ -1,3 +1,4 @@
+import { visibleExercise } from '../exercises/visible-exercise-video';
 import { createHash } from 'node:crypto';
 import {
   BadRequestException,
@@ -657,7 +658,7 @@ export class ExerciseContentPublishingService {
     }
 
     if (mode !== 'IRON_ONLY' && externalYoutube === true) {
-      const externalUrl = this.youtubeReference(exercise.videoUrl);
+      const externalUrl = this.youtubeReference(visibleExercise(exercise).videoUrl);
       if (externalUrl) {
         return {
           kind: 'EXTERNAL_REFERENCE' as const,

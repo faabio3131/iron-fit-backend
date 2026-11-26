@@ -81,3 +81,74 @@ test('four-tier readback uses the container Node runtime rather than requiring h
   assert.match(publisher, /printf '%s' "\$AFTER" \| docker compose exec -T api node -e/);
   assert.doesNotMatch(publisher, /\| node -e/);
 });
+
+for (const restoreStatus of [0, 1]) {
+  test('rollback with database restore status ' + restoreStatus, () => {
+    const functions = script.slice(script.indexOf('recovery_failed(){'), script.indexOf('if [ $CHB = 1 ]; then log "build api"'));
+    const run = bash(`
+      dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; cd "$dir" || exit 90
+      OLDENV=old; touch old; BKFILE=backup; FAILED=failed; NB=new; NA=new; MIGRATED=1; CHB=0; CHA=0; BACKEND_SHA=old
+      log(){ echo "$*"; }
+      docker(){ if [ "$1" = compose ]; then echo "$*" >> calls; else echo image; fi; }
+      db_restore(){ return ${restoreStatus}; }
+      curl(){ echo '{"buildSha":"old"}'; }
+      ${functions}
+      (rollback test); rc=$?; cat calls; test ! -f .recovery-required || echo BLOCKED; exit "$rc"
+    `);
+    assert.equal(run.status, restoreStatus ? 6 : 1);
+    if (restoreStatus) {
+      assert.match(run.stdout, /BLOCKED/);
+      assert.doesNotMatch(run.stdout, /compose up|ROLLBACK concluido/);
+    } else {
+      assert.match(run.stdout, /compose up -d api web/);
+      assert.match(run.stdout, /ROLLBACK concluido/);
+      assert.doesNotMatch(run.stdout, /BLOCKED/);
+    }
+  });
+}
+test('checkout with unexpected HEAD stops before build', () => {
+  const stage = script.slice(script.indexOf('for pair in "backend:$NB"'), script.indexOf('OLDENV=$(mktemp)'));
+  const run = bash(`NB=new; NA=new; git(){ if [[ "$*" == *rev-parse* ]]; then echo old; fi; }; ${stage}\necho BUILD_STARTED`);
+  assert.equal(run.status, 2);
+  assert.doesNotMatch(run.stdout, /BUILD_STARTED/);
+});
+
+for (const fault of ['fetch-backend','fetch-app','backup','checksum','image-api','image-web','checkout','configuration']) {
+  test('pre-migration fault blocks release: '+fault, () => {
+    const from=script.indexOf('git -C src/backend fetch');
+    const to=script.indexOf('recovery_failed(){');
+    assert.ok(from>0 && to>from);
+    // Inject only the external commands. Run the actual preflight in the disposable directory.
+    const preflight=script.slice(from,to).replace('/opt/fm/ironfit/iron-backup.sh','ci_backup');
+    const cmd=`
+      set -uo pipefail
+      dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; cd "$dir" || exit 90
+      export TMPDIR="$dir"
+      CHB=1; CHA=1; BACKEND_SHA=oldb; APP_SHA=olda; NB=newb; NA=newa; BR_FETCH=main; AR_FETCH=main; FAILED=failed
+      touch backup .env; sha256sum backup > backup.sha256
+      fault=${fault}
+      log(){ :; }; scan_destructive(){ :; }
+      ci_backup(){ [ "$fault" != backup ] || return 1; echo 'OK backup itens'; }
+      git(){
+        case "$3" in
+          fetch) if [ "$2" = src/backend ]; then [ "$fault" != fetch-backend ]; else [ "$fault" != fetch-app ]; fi ;;
+          checkout) [ "$fault" != checkout ] ;;
+          rev-parse) if [ "$2" = src/backend ]; then echo newb; else echo newa; fi ;;
+          *) return 0 ;;
+        esac
+      }
+      docker(){ case "$2" in
+        ironfit-api:ensaio) [ "$fault" != image-api ];;
+        ironfit-web:ensaio) [ "$fault" != image-web ];;
+        *) return 0;;
+      esac; }
+      cp(){ [ "$fault" != configuration ] && command cp "$@"; }
+      if [ "$fault" = checksum ]; then echo damage >> backup; fi
+      ${preflight}
+      echo MIGRATION_ALLOWED
+    `;
+    const run=bash(cmd);
+    assert.equal(run.status,['backup','checksum'].includes(fault)?3:2,run.stdout+run.stderr);
+    assert.doesNotMatch(run.stdout,/MIGRATION_ALLOWED/);
+  });
+}

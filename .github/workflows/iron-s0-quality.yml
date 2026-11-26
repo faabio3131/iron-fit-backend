@@ -88,6 +88,7 @@ jobs:
           mask_and_export B6_STUDENT_PASSWORD "Cc3!$(openssl rand -hex 16)"
           mask_and_export B6_RESET_PASSWORD "Dd4!$(openssl rand -hex 16)"
           mask_and_export B6_ADMIN_PASSWORD "Ee5!$(openssl rand -hex 16)"
+          mask_and_export IRON_FMCC_COMMERCE_TOKEN "$(openssl rand -hex 40)"
           mask_and_export FMCC_IRON_CONTROL_PLANE_TOKEN "$(openssl rand -hex 40)"
           mask_and_export FMCC_IRON_PLAN_GOVERNANCE_TOKEN "$(openssl rand -hex 40)"
 
@@ -130,6 +131,12 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/iron-c11-dr
           rm -f /tmp/iron-c11-dr/iron_ci.sql
+          drill_start=$SECONDS
+          drill_sql() {
+            docker run --rm --network host -e PGPASSWORD=postgres postgres:18 \
+              psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d "$1" -c "$2"
+          }
+          drill_sql iron_ci "CREATE SCHEMA recovery_drill; CREATE TABLE recovery_drill.marker (id int PRIMARY KEY, confirmed_at timestamptz DEFAULT clock_timestamp()); INSERT INTO recovery_drill.marker(id) VALUES (1);"
 
           docker run --rm --network host \
             -e PGPASSWORD=postgres \
@@ -138,6 +145,8 @@ jobs:
             pg_dump -h 127.0.0.1 -U postgres -d iron_ci \
               --no-owner --no-privileges --format=p --file=/dr/iron_ci.sql
 
+          drill_sql iron_ci "INSERT INTO recovery_drill.marker(id) VALUES (2);"
+          outage_ms=$(date +%s%3N)
           for forbidden in '"apiKeyEnc"' '"accessTokenEnc"' '"refreshTokenEnc"' '"webhookSecretEnc"'; do
             if grep -Fq "$forbidden" /tmp/iron-c11-dr/iron_ci.sql; then
               echo "C11_DR_FAIL legacy provider credential column found in DB backup"
@@ -167,6 +176,31 @@ jobs:
 
           DATABASE_URL='postgresql://postgres:postgres@localhost:5432/iron_c11_restore?schema=public' \
             node scripts/c11-dr-restore-verify.mjs
+
+          node scripts/compare-ci-restore.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          restored_marker=$(drill_sql iron_c11_restore 'SELECT max(id) FROM recovery_drill.marker')
+          last_marker=$(drill_sql iron_ci 'SELECT max(id) FROM recovery_drill.marker')
+          test "$restored_marker" = 1 && test "$last_marker" = 2 || exit 1
+          last_restored_ms=$(drill_sql iron_c11_restore 'SELECT floor(extract(epoch FROM max(confirmed_at))*1000)::bigint FROM recovery_drill.marker')
+          DATABASE_URL='postgresql://postgres:postgres@localhost:5432/iron_c11_restore?schema=public' PORT=3349 \
+            node dist/src/main.js >/tmp/iron-restore-api.log 2>&1 &
+          recovery_pid=$!
+          trap 'kill "$recovery_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+            http://127.0.0.1:3349/api/v1/health/ready >/dev/null
+          ready_ms=$(date +%s%3N)
+          node -e 'const [recoveryMs,ageOfRecoveredMarkerMs,totalSeconds]=process.argv.slice(1).map(Number); console.log(JSON.stringify({environment:"isolated CI",strategy:"logical backup",recoveryMs,ageOfRecoveredMarkerMs,totalSeconds,committedMarkers:2,recoveredMarkers:1,postBackupMarkersLost:1}))' \
+            "$((ready_ms-outage_ms))" "$((outage_ms-last_restored_ms))" "$((SECONDS-drill_start))" | tee /tmp/iron-recovery-drill.json >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/iron-recovery-drill.json
+
+      - name: QA inventory of 272 exercises after catalog sync on the restored database
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/iron_c11_restore?schema=public
+        run: |
+          node scripts/sync-exercise-catalog.mjs
+          node scripts/audit-exercise-video-inventory.mjs > /tmp/iron-video-inventory.json
+          node -e "const r=require('/tmp/iron-video-inventory.json');require('node:assert/strict').equal(r.postgres.canonicalRowsFound,272)"
+          cat /tmp/iron-video-inventory.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Smoke regression tests
         run: npm run test:smoke
@@ -300,7 +334,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: faabio3131/iron-fit-app
-          ref: ecf54b2a5e9d5bd3a909f16f0c581a9c146bb290
+          ref: 2a0aef3527821022ca2ecb6297d239ac3bec3587
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
@@ -421,13 +455,34 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: faabio3131/FM-CONTROL-CENTER
-          ref: 06ea95859ee24072ba3e780f7bddff44d0c54c86
+          ref: d8d0507adfeb57ba959a19fb0dfc2966ddfcdc81
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
         uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      - name: Checkout IRON commercial site candidate
+        uses: actions/checkout@v4
+        with:
+          repository: faabio3131/site-ironfit-core
+          ref: afb00e53feabef0a23b95b3dbc04203356a67b2f
+          path: site-iron-ci
+          sparse-checkout: index.html
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout FM commercial site candidate
+        uses: actions/checkout@v4
+        with:
+          repository: faabio3131/fm-site-novo
+          ref: 54f69298d4bbaf6848dd3f2a89a13c7c814bc750
+          path: site-fm-ci
+          sparse-checkout: docs/produtos/iron-fit.html
+          sparse-checkout-cone-mode: false
+
+      - name: Compare eight candidate prices and destinations across both sites and Command
+        run: node scripts/check-commercial-candidate.mjs fm-command-commercial-ci site-iron-ci site-fm-ci >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install actual FM Command commercial consumer
         working-directory: fm-command-commercial-ci
@@ -442,6 +497,21 @@ jobs:
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE fmcc_cross_ci'
           npm run db:migrate
 
+      - name: Start isolated browser and commerce transport for the owner journey
+        run: |
+          set -euo pipefail
+          kill "$(cat /tmp/iron-b6-backend.pid)"
+          for attempt in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:3333/api/v1/health/ready >/dev/null 2>&1 || break
+            sleep 1
+          done
+          IRON_FMCC_COMMERCE_URL=https://app.fmcommand.com.br/api/internal/iron/commerce/checkout \
+            node --require ./test/iron-commerce-loopback.cjs dist/src/main.js >> /tmp/iron-b6-backend.log 2>&1 &
+          echo $! > /tmp/iron-b6-backend.pid
+          python3 -m http.server 18081 --bind 127.0.0.1 --directory iron-fit-app-macro-o-candidate/dist-browser > /tmp/iron-change-web.log 2>&1 &
+          echo $! > /tmp/iron-change-web.pid
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:3333/api/v1/health/ready >/dev/null
+
       - name: Live Command connector-to-IRON backend interop
         working-directory: fm-command-commercial-ci
         env:
@@ -449,9 +519,19 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fmcc_cross_ci
           BETTER_AUTH_SECRET: ci-only-cross-repository-auth-secret-not-production
         run: |
+          cp ../test/iron-plan-change-browser.fixture.mjs tests/
           cp ../test/iron-command-consumer-contract-live.fixture tests/iron-command-consumer-contract-live.test.ts
           npx vitest run tests/iron-command-consumer-contract-live.test.ts
           npx vitest run tests/iron-commercial-connector.integration.test.ts tests/iron-entitlement-outbox.unit.test.ts tests/iron-paid-license-reconciliation.unit.test.ts tests/iron-plan-version-binding.unit.test.ts tests/iron-commercial-plan-activation.unit.test.ts tests/iron-plan-governance.integration.test.ts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iron-owner-change-${{ github.sha }}
+          path: iron-owner-change-evidence/
+          if-no-files-found: error
+      - name: Stop isolated owner browser server
+        if: always()
+        run: if test -f /tmp/iron-change-web.pid; then kill "$(cat /tmp/iron-change-web.pid)" || true; fi
 
       - name: Governed legacy LIMIT real HTTP and PostgreSQL certification
         run: node --test test/p3.fm-legacy-limit-live.e2e.mjs
@@ -504,7 +584,7 @@ jobs:
           NODE
 
       - name: Real communication, consent, automation and privacy mutation E2E
-        run: node --test test/iron-p-module-mutation-flows.e2e.mjs
+        run: node scripts/measure-ci-journey.mjs
 
       - name: Stop live backend
         if: always()
@@ -515,7 +595,9 @@ jobs:
           tail -n 200 /tmp/iron-b6-backend.log 2>/dev/null || true
 
       - name: Build production container image
-        run: docker build --pull -t iron-fit-backend-ci:${{ github.sha }} .
+        run: |
+          set -euo pipefail
+          git archive HEAD | docker build --pull -t "iron-fit-backend-ci:$GITHUB_SHA" -
 
       - name: Prove canonical plan rollout artifacts exist in actual non-root PROD image
         run: |
@@ -526,6 +608,39 @@ jobs:
             test -d /app/dist/src/modules/product-entitlements
             test "$(id -un)" = node
           '
+
+      - name: Build and smoke the exact candidate web image
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_dir=iron-fit-app-macro-o-candidate
+          git -C "$app_dir" archive HEAD | docker build --pull -f Dockerfile.web --build-arg EXPO_PUBLIC_API_URL=https://api.ironfitcore.com.br/api/v1 -t "iron-fit-web-ci:$GITHUB_SHA" -
+          cid=$(docker run -d -p 127.0.0.1:18095:3000 "iron-fit-web-ci:$GITHUB_SHA")
+          trap 'docker rm -f "$cid" >/dev/null' EXIT
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 1 http://127.0.0.1:18095/health || { docker logs "$cid"; exit 1; }
+          curl --fail --silent http://127.0.0.1:18095/ > /tmp/iron-candidate-index.html
+          test -s /tmp/iron-candidate-index.html
+
+      - name: Record candidate images, immutable source revisions and migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/iron-candidate
+          for repo in . iron-fit-app-macro-o-candidate fm-command-commercial-ci site-iron-ci site-fm-ci; do
+            echo "$repo $(git -C "$repo" rev-parse HEAD)"
+          done > /tmp/iron-candidate/revisions.txt
+          echo "backend PR head ${{ github.event.pull_request.head.sha }}" >> /tmp/iron-candidate/revisions.txt
+          sed -n '/Checkout exact NFCore withdrawal candidate/,+6{s/.*ref: /NFCore /p;}' .github/workflows/iron-s0-quality.yml >> /tmp/iron-candidate/revisions.txt
+          docker image inspect --format '{{index .RepoTags 0}} {{.Id}}' "iron-fit-backend-ci:$GITHUB_SHA" "iron-fit-web-ci:$GITHUB_SHA" > /tmp/iron-candidate/images.txt
+          sha256sum package-lock.json iron-fit-app-macro-o-candidate/package-lock.json fm-command-commercial-ci/package-lock.json > /tmp/iron-candidate/dependencies.sha256
+          sha256sum prisma/migrations/*/migration.sql fm-command-commercial-ci/drizzle/*.sql > /tmp/iron-candidate/migrations.sha256
+          cp /tmp/iron-recovery-drill.json /tmp/iron-video-inventory.json /tmp/iron-operational-journey.json /tmp/iron-candidate/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iron-internal-candidate-${{ github.sha }}
+          path: /tmp/iron-candidate/
+          retention-days: 30
+          if-no-files-found: error
 
   fiscal-a1-cross-repo:
     name: Real NFCore A1 HTTPS and PostgreSQL contract
@@ -560,7 +675,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: faabio3131/nf-core-v001
-          ref: e12d18b9795b9e231f44b52012a31e37be2cc73e
+          ref: e8ded78f3b3c5bd484b8d35b1904f0db7c61f317
           path: nfcore-a1-ci
       - uses: actions/setup-python@v5
         with:
