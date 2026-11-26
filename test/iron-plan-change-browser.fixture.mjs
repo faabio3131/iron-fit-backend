@@ -137,6 +137,12 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
     }
     await waitStatus('renewal_scheduled');
     assert.deepEqual(await license(),[downgrade ? initialPlan : finalPlan]);
+    if (!downgrade) {
+      // Change the source mapping between settlement and renewal. Replays must keep the accepted version.
+      const nextMappings = mappings.map(m => m.commercialPlanCode === growth ? {...m,ironPlanVersion:m.ironPlanVersion+1} : m);
+      await db.query("UPDATE fmcc_source_definition SET config=$3 WHERE tenant_id=$1 AND product_id=$2 AND name='IRON FIT CORE Commercial'",
+        [tenantId,productId,{ironCommercialPlanMappings:{schemaVersion:'iron.commercial-plan-mappings.v1',mappings:nextMappings}}]);
+    }
     const scheduled = await activeContract();
     assert.deepEqual(scheduled,[{plan_code:growth,paid_through:before[0].paid_through}]);
     if (downgrade) {
