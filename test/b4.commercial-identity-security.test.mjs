@@ -191,3 +191,60 @@ test('security environment keeps secrets external and verified-email policy expl
   assert.match(env, /AUTH_REQUIRE_VERIFIED_EMAIL=false/);
   assert.equal(env.includes('AUTH_ACTION_TOKEN_ENCRYPTION_KEY=actual'), false);
 });
+
+test('login failure lockout persists when the transaction rolls back on error', async () => {
+  // Mirrors PostgreSQL interactive transactions: writes are staged and only
+  // committed when the operation resolves; any throw discards them.
+  const committed = new Map();
+  const keyOf = (scope, keyHash) => scope + ':' + keyHash;
+  const clientFor = (store) => ({
+    authRateLimitBucket: {
+      findUnique: async ({ where }) => {
+        const { scope, keyHash } = where.scope_keyHash;
+        return store.get(keyOf(scope, keyHash)) ?? null;
+      },
+      upsert: async ({ where, create, update }) => {
+        const { scope, keyHash } = where.scope_keyHash;
+        const key = keyOf(scope, keyHash);
+        const current = store.get(key);
+        const value = current
+          ? { ...current, ...update, updatedAt: new Date() }
+          : { id: key, ...create, updatedAt: new Date() };
+        store.set(key, value);
+        return value;
+      },
+    },
+  });
+  const prisma = {
+    ...clientFor(committed),
+    $transaction: async (operation) => {
+      const staged = new Map(committed);
+      const before = new Map(committed);
+      const result = await operation(clientFor(staged));
+      for (const [key, value] of staged) {
+        if (before.get(key) !== value) committed.set(key, value);
+      }
+      return result;
+    },
+  };
+  const security = new AuthSecurityService(
+    prisma,
+    { get: () => undefined },
+    { record: async () => ({}) },
+  );
+
+  const email = 'victim@example.com';
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    await security.assertLoginAllowed(email, '203.0.113.9');
+    await security.recordLoginFailure(email, '203.0.113.9');
+  }
+  const emailBucket = [...committed.values()].find(
+    (bucket) => bucket.scope === 'AUTH_LOGIN_FAILURE_EMAIL',
+  );
+  assert.equal(emailBucket.count, 5);
+  assert.ok(emailBucket.blockedUntil instanceof Date);
+  await assert.rejects(
+    () => security.assertLoginAllowed(email, '203.0.113.10'),
+    (error) => error?.getStatus?.() === 429,
+  );
+});
