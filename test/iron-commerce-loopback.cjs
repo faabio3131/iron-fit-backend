@@ -1,7 +1,7 @@
 // CI transport adapter for the three pinned HTTPS origins. All traffic stays on loopback.
 const db = new URL(process.env.DATABASE_URL);
 if (process.env.CI !== 'true' || !['localhost','127.0.0.1'].includes(db.hostname) ||
-    !['/iron_ci','/fmcc_cross_ci'].includes(db.pathname)) throw Error('Disposable database required');
+    !['/iron_ci','/iron_owner_ci','/fmcc_cross_ci'].includes(db.pathname)) throw Error('Disposable database required');
 const origins = new Map([
   ['https://app.fmcommand.com.br','http://127.0.0.1:18461'],
   ['https://api.ironfitcore.com.br','http://127.0.0.1:3333'],

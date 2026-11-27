@@ -228,6 +228,9 @@ jobs:
           IRON_AI_QUOTA_ACTOR_USER_ID="$ACTOR" IRON_AI_QUOTA_ROLLOUT_APPROVED=YES node scripts/stage-ai-monthly-plan-versions.mjs --apply
           node --test test/ai-quota-plan-stage-policy.test.mjs test/ai-commercial-student-limits.test.mjs
 
+      - name: Snapshot seeded IRON database for independent owner billing journeys
+        run: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE iron_owner_ci TEMPLATE iron_ci'
+
       - name: Start live backend for integrated E2E
         run: |
           node dist/src/main.js > /tmp/iron-b6-backend.log 2>&1 &
@@ -505,7 +508,8 @@ jobs:
             curl -fsS http://127.0.0.1:3333/api/v1/health/ready >/dev/null 2>&1 || break
             sleep 1
           done
-          IRON_FMCC_COMMERCE_URL=https://app.fmcommand.com.br/api/internal/iron/commerce/checkout \
+          DATABASE_URL='postgresql://postgres:postgres@localhost:5432/iron_owner_ci?schema=public' \
+            IRON_FMCC_COMMERCE_URL=https://app.fmcommand.com.br/api/internal/iron/commerce/checkout \
             node --require ./test/iron-commerce-loopback.cjs dist/src/main.js >> /tmp/iron-b6-backend.log 2>&1 &
           echo $! > /tmp/iron-b6-backend.pid
           python3 -m http.server 18081 --bind 127.0.0.1 --directory iron-fit-app-macro-o-candidate/dist-browser > /tmp/iron-change-web.log 2>&1 &
@@ -532,6 +536,18 @@ jobs:
       - name: Stop isolated owner browser server
         if: always()
         run: if test -f /tmp/iron-change-web.pid; then kill "$(cat /tmp/iron-change-web.pid)" || true; fi
+
+      - name: Resume original IRON database for recovery and remaining contracts
+        run: |
+          set -euo pipefail
+          kill "$(cat /tmp/iron-b6-backend.pid)"
+          for attempt in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:3333/api/v1/health/ready >/dev/null 2>&1 || break
+            sleep 1
+          done
+          node dist/src/main.js >> /tmp/iron-b6-backend.log 2>&1 &
+          echo $! > /tmp/iron-b6-backend.pid
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:3333/api/v1/health/ready >/dev/null
 
       - name: Governed legacy LIMIT real HTTP and PostgreSQL certification
         run: node --test test/p3.fm-legacy-limit-live.e2e.mjs
