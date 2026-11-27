@@ -32,7 +32,7 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
   const token=randomUUID()+randomUUID(), originPayment=randomUUID(), providerSub=randomUUID();
   const mid=new Date(Date.now()+120000).toISOString();
   const due=new Date(Date.parse(mid)+15*86400000).toISOString();
-  let clock=mid, authorized=false;
+  let clock=mid, authorized=false, nextCycle=due, confirmedExpiry=null;
   const mappings=[start,growth].map((commercialPlanCode,i)=>({commercialPlanCode,ironPlanCode:plans[i].planCode,
     ironPlanVersion:plans[i].version,revision:i+1,effectiveFrom:new Date().toISOString()}));
   const config={ironCommercialPlanMappings:{schemaVersion:'iron.commercial-plan-mappings.v1',mappings}};
@@ -55,7 +55,7 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
       else if(path.startsWith('/public_api/')) {
         assert.equal(req.headers.authorization,'Bearer '+token);
         if(path==='/public_api/orders/'+originPayment+'/') value={id:originPayment,sck:original,type:'subscription',offer_type:'main',currency:'BRL',product:{id:'qa_'+sourceOffer},subscription:providerSub};
-        else if(path==='/public_api/subscriptions/'+providerSub+'/') value={id:providerSub,parent_order:originPayment,product:'qa_'+sourceOffer,offer:'offer_'+sourceOffer,status:'active',next_payment_date:due};
+        else if(path==='/public_api/subscriptions/'+providerSub+'/') value={id:providerSub,parent_order:originPayment,product:'qa_'+sourceOffer,offer:'offer_'+sourceOffer,status:'active',next_payment_date:nextCycle};
         else throw Error('Unexpected provider path');
       } else {
         assert.equal(req.headers.authorization,'Bearer '+token);
@@ -70,6 +70,7 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
           else if(path==='/payment') {
             const paid=(await db.query("SELECT p.external_payment_id,i.amount_minor FROM fmcc_billing_provider_payment p JOIN fmcc_billing_invoice i ON i.tenant_id=p.tenant_id AND i.id=p.invoice_id AND i.gateway_account_id=p.gateway_account_id WHERE i.tenant_id=$1 AND i.product_id=$2 AND i.customer_id=$3 AND i.id=$4 AND i.status='paid' AND p.status='received'",[tenantId,productId,customerId,b.id])).rows[0];
             value=paid?{id:paid.external_payment_id,gymId,invoiceId:b.id,amountMinor:Number(paid.amount_minor),currency:'BRL',status:'paid',paidAt:mid}:null;
+            if (!value && confirmedExpiry?.invoiceId === b.id) value=confirmedExpiry;
           } else if(path==='/replace') {
             if(b.allowSwitch) await db.query('UPDATE qa_iron_schedule SET subscription=$4,amount=$5 WHERE gym=$1 AND subscription=$2 AND due=$3',[gymId,sourceId,due,change.targetSubscriptionId,targetMinor]);
             const rows=await db.query('SELECT subscription FROM qa_iron_schedule WHERE gym=$1 AND due=$2',[gymId,due]);
@@ -132,6 +133,52 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
       await waitStatus('awaiting_difference');
       assert.deepEqual(await invoice(),[{amount_minor:'15000',status:'pending'}]);
       assert.deepEqual(await license(),[plans[0].planCode]);
+      if (direction === 'expired' || direction === 'uncertain') {
+        const confirmed = direction === 'expired';
+        clock=due;
+        await waitStatus('awaiting_late_settlement');
+        if (confirmed) confirmedExpiry={id:randomUUID(),invoiceId:id,gymId,amountMinor:15000,
+          currency:'BRL',status:'expired_unpaid',paidAt:null};
+        clock=new Date(Date.parse(due)+86400000).toISOString();
+        const expected=confirmed?'expired':'reconciliation_required';
+        await until(expected,async()=>(await status()).status===expected);
+        assert.equal((await status()).last_error,confirmed?null:'iron.change_late_settlement_review');
+        async function submitFromBilling() {
+          await page.getByTestId('nav-overview').click();
+          await page.getByTestId('nav-saasBilling').click();
+          await page.getByText('Ver condições da troca',{exact:true}).click();
+          const reply=page.waitForResponse(r=>r.url().endsWith('/commercial/billing/plan-change') && r.request().method()==='POST' && !!r.request().postDataJSON()?.termsHash);
+          await page.getByText('Solicitar troca de plano',{exact:true}).click();
+          return await reply;
+        }
+        const replay=await submitFromBilling();
+        assert.ok(replay.ok());
+        assert.equal((await replay.json()).status,expected);
+        await page.getByText(confirmed?/A solicitação venceu/:/Troca em conciliação financeira/).waitFor();
+        nextCycle=new Date(Date.parse(due)+31*86400000).toISOString();
+        authorized=false;
+        const retry=await submitFromBilling();
+        if (confirmed) {
+          assert.ok(retry.ok());
+          const receipt=await retry.json();
+          assert.notEqual(receipt.requestId,id);
+          assert.equal(receipt.status,'awaiting_authorization');
+          await page.getByText(/nova recorrência aguarda autorização/).waitFor();
+        } else {
+          assert.equal(retry.status(),409);
+          await page.getByText(/Não foi possível confirmar as condições/).waitFor();
+        }
+        const requests=await db.query('SELECT id,renewal_at FROM fmcc_iron_plan_change_request WHERE tenant_id=$1 AND product_id=$2 AND gym_id=$3',[tenantId,productId,gymId]);
+        assert.equal(requests.rowCount,confirmed?2:1);
+        if (confirmed) assert.equal(requests.rows.find(row=>row.id!==id).renewal_at.toISOString(),nextCycle);
+        assert.deepEqual(await license(),[initialPlan]);
+        assert.deepEqual(await activeContract(),before);
+        assert.deepEqual((await db.query('SELECT subscription FROM qa_iron_schedule WHERE gym=$1',[gymId])).rows,[{subscription:sourceId}]);
+        const evidence={direction,status:expected,browser:'Chromium',nextRequestHttp:retry.status(),requests:requests.rowCount,license:initialPlan};
+        await writeFile('../iron-owner-change-evidence/'+direction+'-result.json',JSON.stringify(evidence,null,2));
+        console.log(JSON.stringify(evidence));
+        return;
+      }
       await db.query("WITH paid AS (UPDATE fmcc_billing_invoice SET status='paid' WHERE id=$1 RETURNING tenant_id,id,gateway_account_id) INSERT INTO fmcc_billing_provider_payment(tenant_id,invoice_id,gateway_account_id,external_payment_id,status) SELECT tenant_id,id,gateway_account_id,$2,'received' FROM paid",[id,randomUUID()]);
       clock=new Date(Date.parse(mid)+123000).toISOString();
     }
