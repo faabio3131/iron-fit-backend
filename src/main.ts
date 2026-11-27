@@ -1,4 +1,4 @@
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { ForbiddenException, Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
@@ -53,7 +53,9 @@ async function bootstrap() {
         callback(null, true);
         return;
       }
-      callback(new Error('Origin not allowed by CORS'), false);
+      // Rejected origins are a client error, not a server fault: answer 403
+      // instead of surfacing a generic 500 in logs and alerting.
+      callback(new ForbiddenException('Origin not allowed by CORS'), false);
     },
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
