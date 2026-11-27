@@ -41,6 +41,8 @@ test('S9 bootstrap enables Helmet, strict validation, payload limits and CORS al
   assert.equal(source.includes("app.useBodyParser('json', { limit: '1mb' })"), true);
   assert.equal(source.includes("app.useBodyParser('urlencoded', { limit: '256kb'"), true);
   assert.equal(source.includes('app.enableCors();'), false);
+  assert.equal(source.includes("new ForbiddenException('Origin not allowed by CORS')"), true);
+  assert.equal(source.includes("new Error('Origin not allowed by CORS')"), false);
 });
 
 test('S9 production exception filter hides internal 500 error details', () => {

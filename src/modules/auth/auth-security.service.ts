@@ -75,17 +75,16 @@ export class AuthSecurityService {
     const keyHash = securityKeyHash(scope, rawKey || 'unknown');
     const now = new Date();
 
-    return this.serializable(async (tx) => {
+    // The decision is persisted first and the 429 is raised only after the
+    // transaction commits. Throwing inside the interactive transaction would
+    // roll back the counter/blockedUntil write and the lockout would never
+    // take effect.
+    const blocked = await this.serializable(async (tx) => {
       const current = await tx.authRateLimitBucket.findUnique({
         where: { scope_keyHash: { scope, keyHash } },
       });
 
-      if (current?.blockedUntil && current.blockedUntil > now) {
-        throw new HttpException(
-        'Tente novamente mais tarde',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-      }
+      if (current?.blockedUntil && current.blockedUntil > now) return true;
 
       const windowExpired =
         !current || now.getTime() - current.windowStartedAt.getTime() >= windowMs;
@@ -110,13 +109,15 @@ export class AuthSecurityService {
         },
       });
 
-      if (blockedUntil) {
-        throw new HttpException(
+      return blockedUntil !== null;
+    });
+
+    if (blocked) {
+      throw new HttpException(
         'Tente novamente mais tarde',
         HttpStatus.TOO_MANY_REQUESTS,
       );
-      }
-    });
+    }
   }
 
   private async assertBucketNotBlocked(scope: string, rawKey: string) {
