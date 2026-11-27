@@ -74,7 +74,11 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
           } else if(path==='/replace') {
             if(b.allowSwitch) await db.query('UPDATE qa_iron_schedule SET subscription=$4,amount=$5 WHERE gym=$1 AND subscription=$2 AND due=$3',[gymId,sourceId,due,change.targetSubscriptionId,targetMinor]);
             const rows=await db.query('SELECT subscription FROM qa_iron_schedule WHERE gym=$1 AND due=$2',[gymId,due]);
-            assert.deepEqual(rows.rows,[{subscription:change.targetSubscriptionId}]); value=true;
+            if (rows.rowCount !== 1 || rows.rows[0].subscription !== change.targetSubscriptionId) {
+              res.writeHead(409,{'content-type':'application/json'}).end(JSON.stringify({code:'iron.change_renewal_reconciliation_required'}));
+              return;
+            }
+            value=true;
           } else if(path==='/renewal') {
             const row=(await db.query('SELECT * FROM qa_iron_charge WHERE gym=$1 AND subscription=$2 AND due=$3',[gymId,change.targetSubscriptionId,due])).rows[0];
             value=row?{gymId,subscriptionId:row.subscription,paymentId:row.payment,amountMinor:row.amount,currency:'BRL',periodStart:due,paidAt:due}:null;

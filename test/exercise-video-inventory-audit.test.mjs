@@ -23,6 +23,14 @@ test('real video source is reconciled without presenting candidates as verified 
   assert.doesNotMatch(JSON.stringify(report), /youtu\.be|youtube\.com|\.pfx|secretReference/);
 });
 
+test('source titles are normalized and free of replacement characters', () => {
+  for (const item of queue.items) {
+    if (item.sourceTitle == null) continue;
+    assert.equal(item.sourceTitle, item.sourceTitle.normalize('NFC'));
+    assert.ok(!item.sourceTitle.includes('�'));
+  }
+});
+
 test('PostgreSQL readback distinguishes catalog videos, absent rows and custom exercises', () => {
   const rows = [
     { name: 'Supino reto com barra', videoUrl: 'https://youtu.be/EZMYCLKuGow' },
