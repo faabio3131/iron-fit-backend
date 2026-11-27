@@ -13,14 +13,22 @@ const queue = JSON.parse(fs.readFileSync(
 test('real video source is reconciled without presenting candidates as verified playback', () => {
   const report = summarizeExerciseVideoInventory(catalog, queue, []);
   assert.equal(report.source.catalogExercises, 272);
-  assert.equal(report.source.directVideoCandidates, 110);
-  assert.equal(report.source.searchOnly, 162);
+  assert.equal(report.source.directVideoCandidates, 272);
+  assert.equal(report.source.searchOnly, 0);
   assert.equal(report.source.pendingHumanReview, 272);
   assert.equal(report.source.approvedInQueueNotIndependentlyVerified, 0);
   assert.equal(report.classification, 'HUMAN_REVIEW_REQUIRED');
   assert.equal(report.postgres.canonicalRowsMissing, 272);
   assert.equal(report.postgres.canonicalRowsFound, 0);
   assert.doesNotMatch(JSON.stringify(report), /youtu\.be|youtube\.com|\.pfx|secretReference/);
+});
+
+test('source titles are normalized and free of replacement characters', () => {
+  for (const item of queue.items) {
+    if (item.sourceTitle == null) continue;
+    assert.equal(item.sourceTitle, item.sourceTitle.normalize('NFC'));
+    assert.ok(!item.sourceTitle.includes('�'));
+  }
 });
 
 test('PostgreSQL readback distinguishes catalog videos, absent rows and custom exercises', () => {

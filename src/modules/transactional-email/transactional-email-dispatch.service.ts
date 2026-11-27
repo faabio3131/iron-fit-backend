@@ -305,7 +305,7 @@ export class TransactionalEmailDispatchService
           ? result.providerMessageRef.trim().slice(0, 512)
           : null;
 
-      const deliveredAt = new Date();
+      const acceptedAt = new Date();
       const completed = await this.prisma.authActionToken.updateMany({
         where: {
           id: row.id,
@@ -313,9 +313,9 @@ export class TransactionalEmailDispatchService
           deliveryLeaseOwner: leaseOwner,
         },
         data: {
-          deliveryStatus: AuthActionDeliveryStatus.DELIVERED,
+          deliveryStatus: AuthActionDeliveryStatus.ACCEPTED,
           deliveryCiphertext: null,
-          deliveredAt,
+          acceptedAt,
           deliveryNextAttemptAt: null,
           deliveryLeaseOwner: null,
           deliveryLeaseUntil: null,
@@ -329,7 +329,7 @@ export class TransactionalEmailDispatchService
 
       await this.audit.record({
         userId: row.userId,
-        action: 'AUTH_ACTION_EMAIL_DELIVERED',
+        action: 'AUTH_ACTION_EMAIL_ACCEPTED',
         entity: 'AuthActionToken',
         entityId: row.id,
         next: {
@@ -337,7 +337,7 @@ export class TransactionalEmailDispatchService
           providerCode: connection.providerCode,
           connectionId: connection.id,
           providerMessageRef: providerMessageRef,
-          deliveredAt,
+          acceptedAt,
           attempt,
         },
       });
@@ -434,11 +434,53 @@ export class TransactionalEmailDispatchService
       take: Math.min(Math.max(limit, 1), 100),
     });
 
-    let delivered = 0;
+    let accepted = 0;
     for (const row of rows) {
-      if (await this.dispatchOne(row)) delivered += 1;
+      if (await this.dispatchOne(row)) accepted += 1;
     }
-    return { scanned: rows.length, delivered };
+    return { scanned: rows.length, accepted };
+  }
+
+  async reconcileReceipts() {
+    const now = new Date();
+    const rows = await this.prisma.authActionToken.findMany({
+      where: {
+        deliveryStatus: { in: ['ACCEPTED', 'DELIVERED'] },
+        deliveryProviderMessageRef: { not: null }, deliveryProviderCode: { not: null },
+        deliveryConnectionId: { not: null },
+        acceptedAt: { gt: new Date(now.getTime() - 48 * 3600_000) },
+        OR: [{ deliveryNextAttemptAt: null }, { deliveryNextAttemptAt: { lte: now } }],
+      },
+      select: { id: true, deliveryStatus: true, deliveredAt: true, deliveryProviderCode: true, deliveryConnectionId: true, deliveryProviderMessageRef: true },
+      orderBy: { deliveryNextAttemptAt: { sort: 'asc', nulls: 'first' } }, take: 10,
+    });
+    for (const row of rows) {
+      if (!row.deliveryProviderMessageRef || !row.deliveryConnectionId || !row.deliveryProviderCode) continue;
+      const where = { id: row.id, deliveryStatus: row.deliveryStatus };
+      const claimed = await this.prisma.authActionToken.updateMany({
+        where: { ...where, OR: [{ deliveryNextAttemptAt: null }, { deliveryNextAttemptAt: { lte: now } }] },
+        data: { deliveryNextAttemptAt: new Date(now.getTime() + 5 * 60_000) },
+      });
+      if (!claimed.count) continue;
+      try {
+        const connection = await this.resolveGlobalEmailConnection();
+        if (connection.id !== row.deliveryConnectionId || connection.providerCode !== row.deliveryProviderCode) continue;
+        const adapter = this.adapters.require(connection.providerCode);
+        if (!adapter.receipt) continue;
+        const credential = await this.secrets.resolveForExternalBoundary(connection.id, { scope: 'GLOBAL' });
+        const status = await adapter.receipt(row.deliveryProviderMessageRef, credential);
+        if (!status) continue;
+        const sinceDelivery = row.deliveredAt ? now.getTime() - row.deliveredAt.getTime() : 0;
+        const nextReceiptDelay = Math.min(6 * 3600_000, Math.max(3600_000, sinceDelivery));
+        await this.prisma.authActionToken.updateMany({ where, data: {
+          deliveryStatus: status, deliveredAt: status === 'DELIVERED' ? (row.deliveredAt ?? now) : null,
+          deliveryNextAttemptAt: status === 'DELIVERED' ? new Date(now.getTime() + nextReceiptDelay) : null,
+          deliveryErrorCode: status === 'DELIVERED' ? null : 'EMAIL_PROVIDER_' + status,
+        } });
+      } catch {
+        await this.prisma.authActionToken.updateMany({ where, data: { deliveryErrorCode: 'EMAIL_RECEIPT_UNAVAILABLE' } });
+      }
+    }
   }
 
   async runCycle() {
@@ -446,6 +488,7 @@ export class TransactionalEmailDispatchService
     this.cycleRunning = true;
     try {
       await this.dispatchDue();
+      await this.reconcileReceipts();
     } finally {
       this.cycleRunning = false;
     }

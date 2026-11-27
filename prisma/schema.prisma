@@ -425,6 +425,8 @@ enum AuthActionTokenKind {
 }
 
 enum AuthActionDeliveryStatus {
+  ACCEPTED
+  BOUNCED
   PENDING
   DELIVERED
   FAILED
@@ -446,6 +448,7 @@ model AuthActionToken {
   deliveryConnectionId       String?
   deliveryProviderMessageRef String?
   deliveryErrorCode          String?
+  acceptedAt                 DateTime?
   deliveredAt                DateTime?
   targetEmail                String?
   expiresAt                  DateTime

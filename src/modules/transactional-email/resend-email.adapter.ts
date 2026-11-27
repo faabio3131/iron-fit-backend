@@ -7,6 +7,22 @@ export class ResendEmailAdapter implements OnModuleInit {
   constructor(private readonly registry: TransactionalEmailProviderAdapterRegistry) {}
   onModuleInit() { this.registry.register(this); }
 
+  async receipt(messageId: string, credential: TransactionalEmailDispatchInput['credential']) {
+    const response = await fetch('https://api.resend.com/emails/' + encodeURIComponent(messageId), {
+      redirect: 'error', signal: AbortSignal.timeout(8000),
+      headers: { authorization: 'Bearer ' + credential.reveal() },
+    });
+    if (!response.ok) throw new TransactionalEmailDispatchFailure('EMAIL_RECEIPT_UNAVAILABLE');
+    const result = await response.json() as { id?: string; last_event?: string };
+    if (result.id !== messageId) throw new TransactionalEmailDispatchFailure('EMAIL_RECEIPT_MISMATCH');
+    switch (result.last_event) {
+      case 'delivered': case 'opened': case 'clicked': return 'DELIVERED' as const;
+      case 'bounced': return 'BOUNCED' as const;
+      case 'failed': case 'suppressed': return 'FAILED' as const;
+      default: return null;
+    }
+  }
+
   async dispatch(input: TransactionalEmailDispatchInput): Promise<TransactionalEmailDispatchResult> {
     const config = input.publicConfiguration;
     if (!config || typeof config !== 'object' || Array.isArray(config)) throw new TransactionalEmailDispatchFailure('EMAIL_CONFIGURATION_INVALID');

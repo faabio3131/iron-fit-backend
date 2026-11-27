@@ -43,7 +43,7 @@ const transport: typeof fetch = (input, init) => {
 };
 
 describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability", () => {
-  it("validates published plan catalog, commercial snapshot, S2S commands and replay", async () => {
+  it.each(["upgrade", "downgrade", "expired"] as const)("certifies %s, commercial snapshot, S2S commands and replay", async (direction) => {
     expect(token.length).toBeGreaterThanOrEqual(32);
     const connector = new IronCommercialConnector(() => token, transport, () => [allowedVirtualOrigin], () => tenant);
     expect(await connector.health(context, source)).toBe("healthy");
@@ -60,7 +60,7 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
         requestId: randomUUID(),
         name: "FM Command Connector QA",
         gymName: "FMCC Real Consumer QA " + marker,
-        cnpj: "12ABC34501DE35",
+        cnpj: {upgrade:"12ABC34501DE35", downgrade:"78925371000171", expired:"71390199000150"}[direction],
         email: "command-consumer-" + marker + "@example.com",
         password: process.env.B6_OWNER_PASSWORD,
         timezone: "America/Sao_Paulo",
@@ -178,6 +178,20 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
     expect((await requestGrant("invalid-ci-token",created.gymId)).status).toBe(401);
     const queue=await pool.query("SELECT status,count(*)::int AS n FROM fmcc_iron_ai_credit_outbox WHERE order_id IN ($1,$2) GROUP BY status",[firstCredit.invoiceId,secondCredit.invoiceId]);
     expect(queue.rows).toEqual([{status:"delivered",n:4}]);
+    const start = catalog.plans.find(p=>p.planCode==="IRON_START")!;
+    const growth = catalog.plans.find(p=>p.planCode==="IRON_GROWTH")!;
+    expect(start).toBeTruthy(); expect(growth).toBeTruthy();
+    const entryPlan = direction === "downgrade" ? growth : start;
+    await connector.subscriptionCommand(context,source,{action:"subscription.plan.transition",gymId:created.gymId,
+      expectedSubscriptionId:created.subscriptionId,commercialStatus:"active",planCode:entryPlan.planCode,planVersion:entryPlan.version,
+      transitionKind:"PLAN_CHANGE",reason:"Seed paid contract for browser certification"},"ci-start-"+marker);
+    const active=async()=>(await connector.snapshot(context,source)).subscriptions.filter(s=>s.tenant_id===created.gymId && s.status==="ACTIVE");
+    const initial=await active();
+    expect(initial.map(s=>s.plan_code)).toEqual([entryPlan.planCode]);
+    const {certifyOwnerChange}=await import("./iron-plan-change-browser.fixture.mjs");
+    await certifyOwnerChange({db:pool,tenantId:ciTenant,productId,gymId:created.gymId,sourceId:initial[0].external_id,direction,
+      customerId,gatewayId,email:"command-consumer-"+marker+"@example.com",plans:[start,growth],
+      license:async()=>(await active()).map(s=>s.plan_code)});
     console.log(JSON.stringify({event:"iron_cross_repo_credit_outbox_certification",realCommandLedger:true,
       realIronHttp:true,paidReplay:true,refundedGrantRevoked:true,refundBeforeGrant:true,lateGrantDenied:true,
       productionCakto:false}));
@@ -187,7 +201,7 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
       aiUsage: true, suspendResume: true, replaySafe: true, controlTenantDenied: true,
       httpsBoundary: "virtual-origin / loopback-only CI (NOT external TLS certification)",
     }));
-  }, 90000);
+  }, 300000);
 });
 
 describe("IRON actual Command plan governance ↔ Nest ↔ PostgreSQL", () => {

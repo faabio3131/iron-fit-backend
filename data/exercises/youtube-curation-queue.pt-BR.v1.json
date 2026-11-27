@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reviewStatus": "PENDING_HUMAN_REVIEW",
-  "description": "These URLs are candidate external YouTube references; they are NOT medically/professionally validated. Exact list names were matched against the public source PDF, with human review required.",
+  "description": "External video references nominated for professional review. Source and review status are recorded per exercise.",
   "items": [
     {
       "exerciseName": "Supino reto com barra",
@@ -60,18 +60,22 @@
     {
       "exerciseName": "Supino máquina horizontal",
       "muscleGroup": "Peito",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=4Hmzbq_gHqo",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Supino%20m%C3%A1quina%20horizontal%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=4Hmzbq_gHqo",
+      "sourceTitle": "Gym Equipment Tutorial - Horizontal Chest Press Machine"
     },
     {
       "exerciseName": "Supino máquina inclinado",
       "muscleGroup": "Peito",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=weaQN_ILT68",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Supino%20m%C3%A1quina%20inclinado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=weaQN_ILT68",
+      "sourceTitle": "Supino inclinado máquina [RAMON DINO, FABRICIO PACHOLOK]"
     },
     {
       "exerciseName": "Crucifixo reto com halteres",
@@ -139,26 +143,32 @@
     {
       "exerciseName": "Flexão de braços inclinada",
       "muscleGroup": "Peito",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=COpDKiH4byU",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Flex%C3%A3o%20de%20bra%C3%A7os%20inclinada%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=COpDKiH4byU",
+      "sourceTitle": "FLEXÃO DE BRAÇOS INCLINADA - COMO FAZER"
     },
     {
       "exerciseName": "Flexão de braços declinada",
       "muscleGroup": "Peito",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=62pjX7RrMp4",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Flex%C3%A3o%20de%20bra%C3%A7os%20declinada%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=62pjX7RrMp4",
+      "sourceTitle": "Flexão de braços declinada"
     },
     {
       "exerciseName": "Flexão de braços com mãos fechadas",
       "muscleGroup": "Peito",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=BDRVdke43hU",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Flex%C3%A3o%20de%20bra%C3%A7os%20com%20m%C3%A3os%20fechadas%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=BDRVdke43hU",
+      "sourceTitle": "Fast Fit - Flexão de braços fechada"
     },
     {
       "exerciseName": "Mergulho nas paralelas com ênfase em peito",
@@ -181,10 +191,12 @@
     {
       "exerciseName": "Chest press unilateral na máquina",
       "muscleGroup": "Peito",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=S79sJ3K8irc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Chest%20press%20unilateral%20na%20m%C3%A1quina%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=S79sJ3K8irc",
+      "sourceTitle": "SINGLE-ARM MACHINE CHEST PRESS - CHEST EXERCISE"
     },
     {
       "exerciseName": "Puxada frontal pegada aberta",
@@ -216,10 +228,12 @@
     {
       "exerciseName": "Puxada unilateral na polia",
       "muscleGroup": "Costas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=cxJZ-U5qWfc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Puxada%20unilateral%20na%20polia%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=cxJZ-U5qWfc",
+      "sourceTitle": "Puxada unilateral na polia alta com puxador com rotação - prof. Matheus Gomes"
     },
     {
       "exerciseName": "Barra fixa pronada",
@@ -251,10 +265,12 @@
     {
       "exerciseName": "Barra fixa assistida",
       "muscleGroup": "Costas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=gQXdsh9u5-M",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Barra%20fixa%20assistida%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=gQXdsh9u5-M",
+      "sourceTitle": "(Your first PULL-UP) 🏋️‍♂️ How to use the ASSISTED PULL-UP machine step by step"
     },
     {
       "exerciseName": "Remada curvada com barra",
@@ -295,10 +311,12 @@
     {
       "exerciseName": "Remada baixa pegada aberta",
       "muscleGroup": "Costas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=4KcrbWMlecA",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Remada%20baixa%20pegada%20aberta%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=4KcrbWMlecA",
+      "sourceTitle": "Remada baixa aberta | Passo a passo completo"
     },
     {
       "exerciseName": "Remada articulada na máquina",
@@ -321,26 +339,32 @@
     {
       "exerciseName": "Remada serrote apoiada",
       "muscleGroup": "Costas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=dFzUjzfih7k",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Remada%20serrote%20apoiada%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=dFzUjzfih7k",
+      "sourceTitle": "How to do the SINGLE ARM DUMBBELL ROW! | 2 Minute Tutorial"
     },
     {
       "exerciseName": "Remada no banco inclinado",
       "muscleGroup": "Costas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=gc1qpnI2EyM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Remada%20no%20banco%20inclinado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=gc1qpnI2EyM",
+      "sourceTitle": "Back Training - Chest-Supported Barbell Row on Incline Bench - SFD Exercise Atlas"
     },
     {
       "exerciseName": "Remada invertida",
       "muscleGroup": "Costas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=14y9qwgUm2I",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Remada%20invertida%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=14y9qwgUm2I",
+      "sourceTitle": "REMADA INVERTIDA"
     },
     {
       "exerciseName": "Pulldown com braços estendidos",
@@ -354,10 +378,12 @@
     {
       "exerciseName": "Pullover na polia",
       "muscleGroup": "Costas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=teTtaiZG4rM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Pullover%20na%20polia%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=teTtaiZG4rM",
+      "sourceTitle": "Como executar o Pullover no Cross/Polia - Boás Henrique IFBB PRO"
     },
     {
       "exerciseName": "Encolhimento com barra",
@@ -452,10 +478,12 @@
     {
       "exerciseName": "Elevação lateral na máquina",
       "muscleGroup": "Ombros",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=7KmaeJ4z66s",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Eleva%C3%A7%C3%A3o%20lateral%20na%20m%C3%A1quina%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=7KmaeJ4z66s",
+      "sourceTitle": "Elevação lateral na máquina – execução correta – Via Brasil Club"
     },
     {
       "exerciseName": "Elevação frontal com halteres",
@@ -496,10 +524,12 @@
     {
       "exerciseName": "Crucifixo inverso na máquina",
       "muscleGroup": "Ombros",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=ozqm39BeQbc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Crucifixo%20inverso%20na%20m%C3%A1quina%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=ozqm39BeQbc",
+      "sourceTitle": "CRUCIFIXO INVERSO NA MÁQUINA"
     },
     {
       "exerciseName": "Face pull na polia",
@@ -522,26 +552,32 @@
     {
       "exerciseName": "Rotação externa do ombro com elástico",
       "muscleGroup": "Ombros",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=pt7f3DKUeZI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rota%C3%A7%C3%A3o%20externa%20do%20ombro%20com%20el%C3%A1stico%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=pt7f3DKUeZI",
+      "sourceTitle": "Como fazer Rotação Externa para ombros com elástico"
     },
     {
       "exerciseName": "Rotação interna do ombro com elástico",
       "muscleGroup": "Ombros",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=tezUR87v_Dw",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rota%C3%A7%C3%A3o%20interna%20do%20ombro%20com%20el%C3%A1stico%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=tezUR87v_Dw",
+      "sourceTitle": "ELASTOS : Rotação interna de Ombro (Execução do exercício)"
     },
     {
       "exerciseName": "Elevação em Y no banco inclinado",
       "muscleGroup": "Ombros",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=7vXXJURCZCQ",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Eleva%C3%A7%C3%A3o%20em%20Y%20no%20banco%20inclinado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=7vXXJURCZCQ",
+      "sourceTitle": "How to: Prone Y Raises w/Dumbbells on Incline Bench"
     },
     {
       "exerciseName": "Rosca direta com barra reta",
@@ -618,26 +654,32 @@
     {
       "exerciseName": "Rosca inclinada com halteres",
       "muscleGroup": "Bíceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=tiWfdwgbrBQ",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rosca%20inclinada%20com%20halteres%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=tiWfdwgbrBQ",
+      "sourceTitle": "ROSCA DIRETA COM HALTERES NO BANCO INCLINADO"
     },
     {
       "exerciseName": "Rosca na polia baixa",
       "muscleGroup": "Bíceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=ELxHnN8Q5fw",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rosca%20na%20polia%20baixa%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=ELxHnN8Q5fw",
+      "sourceTitle": "Como Fazer Rosca na polia baixa no Cross corretamente"
     },
     {
       "exerciseName": "Rosca unilateral na polia",
       "muscleGroup": "Bíceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=peXvZFPfh4U",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rosca%20unilateral%20na%20polia%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=peXvZFPfh4U",
+      "sourceTitle": "Rosca unilateral na polia - prof. Matheus Gomes"
     },
     {
       "exerciseName": "Rosca inversa com barra",
@@ -651,18 +693,22 @@
     {
       "exerciseName": "Rosca 21",
       "muscleGroup": "Bíceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=9ZbOSc380Cw",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rosca%2021%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=9ZbOSc380Cw",
+      "sourceTitle": "💪 Rosca Direta 21 - Execução Correta do Exercício - Personal Trainer Roberto Schio"
     },
     {
       "exerciseName": "Rosca spider com halteres",
       "muscleGroup": "Bíceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=1XU5A7My03A",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rosca%20spider%20com%20halteres%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=1XU5A7My03A",
+      "sourceTitle": "Como fazer a rosca spider com halteres"
     },
     {
       "exerciseName": "Rosca Zottman",
@@ -757,10 +803,12 @@
     {
       "exerciseName": "Tríceps na máquina",
       "muscleGroup": "Tríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=eS8t-sC97W0",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Tr%C3%ADceps%20na%20m%C3%A1quina%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=eS8t-sC97W0",
+      "sourceTitle": "Triceps Machine - Tríceps na Maquina"
     },
     {
       "exerciseName": "Supino fechado com barra",
@@ -792,10 +840,12 @@
     {
       "exerciseName": "Extensão unilateral de tríceps na polia",
       "muscleGroup": "Tríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=yn8rvCTjtcA",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Extens%C3%A3o%20unilateral%20de%20tr%C3%ADceps%20na%20polia%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=yn8rvCTjtcA",
+      "sourceTitle": "Tríceps Puxador Unilateral na Polia"
     },
     {
       "exerciseName": "Agachamento livre com barra",
@@ -845,26 +895,32 @@
     {
       "exerciseName": "Agachamento sumô com halter",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=PXoGkICM_b8",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Agachamento%20sum%C3%B4%20com%20halter%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=PXoGkICM_b8",
+      "sourceTitle": "COMO FAZ? AGACHAMENTO SUMÔ COM HALTER"
     },
     {
       "exerciseName": "Agachamento na máquina pendular",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Xfb0fWQMkmE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Agachamento%20na%20m%C3%A1quina%20pendular%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Xfb0fWQMkmE",
+      "sourceTitle": "Agachamento Pêndulo: A Melhor Execução para Aumentar o Quadríceps | Treino Avançado"
     },
     {
       "exerciseName": "Agachamento com peso corporal",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=ajzahtQpPAg",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Agachamento%20com%20peso%20corporal%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=ajzahtQpPAg",
+      "sourceTitle": "Como Fazer - Agachamento com Peso Corporal"
     },
     {
       "exerciseName": "Leg press 45 graus",
@@ -878,26 +934,32 @@
     {
       "exerciseName": "Leg press horizontal",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=YMuA0DEDhBw",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Leg%20press%20horizontal%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=YMuA0DEDhBw",
+      "sourceTitle": "HORIZONTAL LEG PRESS. THE MOST COMPLETE GUIDE"
     },
     {
       "exerciseName": "Leg press vertical",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=BcMOCPSDLdc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Leg%20press%20vertical%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=BcMOCPSDLdc",
+      "sourceTitle": "Leg Press Vertical"
     },
     {
       "exerciseName": "Leg press unilateral",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=ebfaXAwxVPE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Leg%20press%20unilateral%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=ebfaXAwxVPE",
+      "sourceTitle": "Leg Press Unilateral - Exercise Library"
     },
     {
       "exerciseName": "Cadeira extensora",
@@ -911,10 +973,12 @@
     {
       "exerciseName": "Cadeira extensora unilateral",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=hRFW493Wpuk",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Cadeira%20extensora%20unilateral%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=hRFW493Wpuk",
+      "sourceTitle": "Cadeira Extensora Unilateral | Treino de Quadríceps e Glúteos"
     },
     {
       "exerciseName": "Afundo estacionário",
@@ -928,10 +992,12 @@
     {
       "exerciseName": "Afundo reverso",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=4RtjED6NyzI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Afundo%20reverso%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=4RtjED6NyzI",
+      "sourceTitle": "Afundo Reverso (Quadríceps) - Parte 1/2 #shorts"
     },
     {
       "exerciseName": "Avanço caminhando",
@@ -963,26 +1029,32 @@
     {
       "exerciseName": "Step-up no banco",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=7mUtaq3HAIg",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Step-up%20no%20banco%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=7mUtaq3HAIg",
+      "sourceTitle": "Subida no Banco - explicado (Step up)"
     },
     {
       "exerciseName": "Sissy squat assistido",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=27h1Ew5GWgM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Sissy%20squat%20assistido%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=27h1Ew5GWgM",
+      "sourceTitle": "Assisted Sissy Squat Exercise Demo"
     },
     {
       "exerciseName": "Wall sit isométrico",
       "muscleGroup": "Quadríceps",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Noy8WGmgILc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Wall%20sit%20isom%C3%A9trico%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Noy8WGmgILc",
+      "sourceTitle": "Exercise Tutorial: Isometric Wall Sit 90°"
     },
     {
       "exerciseName": "Mesa flexora deitada",
@@ -1014,10 +1086,12 @@
     {
       "exerciseName": "Flexora unilateral deitada",
       "muscleGroup": "Posteriores de coxa",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=AxhqsWRQfKc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Flexora%20unilateral%20deitada%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=AxhqsWRQfKc",
+      "sourceTitle": "Mesa flexora unilateral"
     },
     {
       "exerciseName": "Stiff com barra",
@@ -1040,10 +1114,12 @@
     {
       "exerciseName": "Levantamento terra romeno com barra",
       "muscleGroup": "Posteriores de coxa",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=V0_FnkHr-aY",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Levantamento%20terra%20romeno%20com%20barra%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=V0_FnkHr-aY",
+      "sourceTitle": "Demonstração do movimento: Levantamento terra romeno com barra"
     },
     {
       "exerciseName": "Levantamento terra romeno com halteres",
@@ -1057,18 +1133,22 @@
     {
       "exerciseName": "Good morning com barra",
       "muscleGroup": "Posteriores de coxa",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=TG8TekUKT7c",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Good%20morning%20com%20barra%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=TG8TekUKT7c",
+      "sourceTitle": "Bom Dia com Barra - prof. Matheus Gomes"
     },
     {
       "exerciseName": "Glute ham raise assistido",
       "muscleGroup": "Posteriores de coxa",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=-xXSS9huCmo",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Glute%20ham%20raise%20assistido%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=-xXSS9huCmo",
+      "sourceTitle": "Band Assisted Glute Ham Raise"
     },
     {
       "exerciseName": "Nordic curl assistido",
@@ -1082,10 +1162,12 @@
     {
       "exerciseName": "Flexão de joelhos com bola suíça",
       "muscleGroup": "Posteriores de coxa",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Ou2KMMKXCwE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Flex%C3%A3o%20de%20joelhos%20com%20bola%20su%C3%AD%C3%A7a%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Ou2KMMKXCwE",
+      "sourceTitle": "Flexão de Joelho na Bola Suíça"
     },
     {
       "exerciseName": "Terra convencional",
@@ -1099,18 +1181,22 @@
     {
       "exerciseName": "Terra sumô",
       "muscleGroup": "Posteriores de coxa",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=XIbkVi87jGI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Terra%20sum%C3%B4%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=XIbkVi87jGI",
+      "sourceTitle": "Terra sumô: acerte a posição antes de puxar a barra"
     },
     {
       "exerciseName": "Pull-through na polia",
       "muscleGroup": "Posteriores de coxa",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=fbF4_pn_0xc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Pull-through%20na%20polia%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=fbF4_pn_0xc",
+      "sourceTitle": "How To Do A CABLE PULL THROUGH | Exercise Demonstration Video and Guide"
     },
     {
       "exerciseName": "Elevação pélvica com barra",
@@ -1133,18 +1219,22 @@
     {
       "exerciseName": "Elevação pélvica unilateral",
       "muscleGroup": "Glúteos",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=ZC3meCXdCsA",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Eleva%C3%A7%C3%A3o%20p%C3%A9lvica%20unilateral%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=ZC3meCXdCsA",
+      "sourceTitle": "Como Realizar Elevação Pélvica Unilateral Dinâmica?"
     },
     {
       "exerciseName": "Ponte de glúteos no solo",
       "muscleGroup": "Glúteos",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Z3cY3d3BBo4",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Ponte%20de%20gl%C3%BAteos%20no%20solo%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Z3cY3d3BBo4",
+      "sourceTitle": "How to do a Floor Bridge"
     },
     {
       "exerciseName": "Coice na polia",
@@ -1176,26 +1266,32 @@
     {
       "exerciseName": "Abdução de quadril com miniband",
       "muscleGroup": "Glúteos",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Kp2LLAt-bbA",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Abdu%C3%A7%C3%A3o%20de%20quadril%20com%20miniband%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Kp2LLAt-bbA",
+      "sourceTitle": "Abdução de Quadril com miniband em 4 apoios"
     },
     {
       "exerciseName": "Abdução de quadril na polia",
       "muscleGroup": "Glúteos",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=CoLnjRKWYOU",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Abdu%C3%A7%C3%A3o%20de%20quadril%20na%20polia%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=CoLnjRKWYOU",
+      "sourceTitle": "Como fazer abdução de quadril na polia: ajuste e execução"
     },
     {
       "exerciseName": "Extensão de quadril no banco",
       "muscleGroup": "Glúteos",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=FxMsmw0fbCk",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Extens%C3%A3o%20de%20quadril%20no%20banco%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=FxMsmw0fbCk",
+      "sourceTitle": "EXTENSÃO de Quadril no BANCO ROMANO - Execução CORRETA e Análise CINESIOLÓGICA do Exercício"
     },
     {
       "exerciseName": "Agachamento sumô com barra",
@@ -1209,34 +1305,42 @@
     {
       "exerciseName": "Passada lateral com miniband",
       "muscleGroup": "Glúteos",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=8Fje7bvsC9U",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Passada%20lateral%20com%20miniband%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=8Fje7bvsC9U",
+      "sourceTitle": "Passada Lateral com Miniband"
     },
     {
       "exerciseName": "Clamshell com miniband",
       "muscleGroup": "Glúteos",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=pcPyrulFsCU",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Clamshell%20com%20miniband%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=pcPyrulFsCU",
+      "sourceTitle": "Mini Band Clamshell | Exercise Demo | Coaching Software | QuickCoach"
     },
     {
       "exerciseName": "Frog pump",
       "muscleGroup": "Glúteos",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=TtqJ94HDhNM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Frog%20pump%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=TtqJ94HDhNM",
+      "sourceTitle": "How To Perform The Frog Pump (GLUTE ACTIVATION)"
     },
     {
       "exerciseName": "Hiperextensão com ênfase em glúteos",
       "muscleGroup": "Glúteos",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=I5rmcAQg5bY",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Hiperextens%C3%A3o%20com%20%C3%AAnfase%20em%20gl%C3%BAteos%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=I5rmcAQg5bY",
+      "sourceTitle": "HIPEREXTENSIONES para GLÚTEOS 🍑 o ESPALDA? 🔥 Técnica para Personalizarlas (TUTORIAL)"
     },
     {
       "exerciseName": "Cadeira adutora",
@@ -1250,34 +1354,42 @@
     {
       "exerciseName": "Adução de quadril na polia",
       "muscleGroup": "Adutores",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=SIQrpq6YnT8",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Adu%C3%A7%C3%A3o%20de%20quadril%20na%20polia%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=SIQrpq6YnT8",
+      "sourceTitle": "How To Do A STANDING CABLE HIP ADDUCTION | Exercise Demonstration Video and Guide"
     },
     {
       "exerciseName": "Adução de quadril deitado",
       "muscleGroup": "Adutores",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=lhwT35sshrI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Adu%C3%A7%C3%A3o%20de%20quadril%20deitado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=lhwT35sshrI",
+      "sourceTitle": "Side Lying Hip Adduction"
     },
     {
       "exerciseName": "Agachamento lateral",
       "muscleGroup": "Adutores",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=EzYsOTfG19A",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Agachamento%20lateral%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=EzYsOTfG19A",
+      "sourceTitle": "Agachamento lateral: como fazer agachamento lateral corretamente"
     },
     {
       "exerciseName": "Copenhagen plank assistida",
       "muscleGroup": "Adutores",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=bU8aazv5voo",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Copenhagen%20plank%20assistida%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=bU8aazv5voo",
+      "sourceTitle": "Short Lever Copenhagen Plank Tutorial - Proper Form and Technique"
     },
     {
       "exerciseName": "Panturrilha em pé na máquina",
@@ -1309,18 +1421,22 @@
     {
       "exerciseName": "Panturrilha em pé com halteres",
       "muscleGroup": "Panturrilhas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=-wlobR_usL4",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Panturrilha%20em%20p%C3%A9%20com%20halteres%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=-wlobR_usL4",
+      "sourceTitle": "Elevacao de Panturrilha em Pe com Halteres"
     },
     {
       "exerciseName": "Panturrilha unilateral no degrau",
       "muscleGroup": "Panturrilhas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=AsBCgPp7Y90",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Panturrilha%20unilateral%20no%20degrau%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=AsBCgPp7Y90",
+      "sourceTitle": "Panturrilha Unilateral no Step"
     },
     {
       "exerciseName": "Panturrilha no Smith",
@@ -1334,18 +1450,22 @@
     {
       "exerciseName": "Panturrilha no hack",
       "muscleGroup": "Panturrilhas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=5Y15heg6WZI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Panturrilha%20no%20hack%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=5Y15heg6WZI",
+      "sourceTitle": "PANTURRILHA HACK MACHINE"
     },
     {
       "exerciseName": "Elevação de tibial anterior",
       "muscleGroup": "Panturrilhas",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=u7RybZrRqhI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Eleva%C3%A7%C3%A3o%20de%20tibial%20anterior%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=u7RybZrRqhI",
+      "sourceTitle": "Elevação do tibial anterior - tibial raise | ótimo exercício pra vc que caminha ou corre bastante"
     },
     {
       "exerciseName": "Abdominal tradicional",
@@ -1368,10 +1488,12 @@
     {
       "exerciseName": "Abdominal na polia ajoelhado",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Y23N2BNZHgE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Abdominal%20na%20polia%20ajoelhado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Y23N2BNZHgE",
+      "sourceTitle": "Abdominal na polia alta ajoelhado com cabo 🔥"
     },
     {
       "exerciseName": "Abdominal reverso",
@@ -1385,26 +1507,32 @@
     {
       "exerciseName": "Elevação de pernas deitado",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=sM1TVCg0sXY",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Eleva%C3%A7%C3%A3o%20de%20pernas%20deitado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=sM1TVCg0sXY",
+      "sourceTitle": "Lying Leg Raise — Elevação de Pernas deitado"
     },
     {
       "exerciseName": "Elevação de joelhos na barra",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=crMmq9UwiHo",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Eleva%C3%A7%C3%A3o%20de%20joelhos%20na%20barra%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=crMmq9UwiHo",
+      "sourceTitle": "Elevação de Joelhos na Barra Fixa"
     },
     {
       "exerciseName": "Elevação de pernas na barra",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=KzzYG4ppL3k",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Eleva%C3%A7%C3%A3o%20de%20pernas%20na%20barra%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=KzzYG4ppL3k",
+      "sourceTitle": "Nei Farinazo | Elevação de Pernas na Barra Fixa (Abdominal Inferior)"
     },
     {
       "exerciseName": "Prancha frontal",
@@ -1427,34 +1555,42 @@
     {
       "exerciseName": "Prancha com apoio de antebraços e joelhos",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=k14B2cp37P0",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Prancha%20com%20apoio%20de%20antebra%C3%A7os%20e%20joelhos%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=k14B2cp37P0",
+      "sourceTitle": "Prancha isométrica de cotovelo (com apoio dos joelhos e sem)"
     },
     {
       "exerciseName": "Prancha com toque nos ombros",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=4R8sAQQRzZU",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Prancha%20com%20toque%20nos%20ombros%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=4R8sAQQRzZU",
+      "sourceTitle": "PRANCHA + TOQUE NOS OMBROS"
     },
     {
       "exerciseName": "Prancha dinâmica",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=F1bv4QK1xBg",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Prancha%20din%C3%A2mica%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=F1bv4QK1xBg",
+      "sourceTitle": "Tutorial Prancha Dinâmica | O Exercício Para Definir a Barriga"
     },
     {
       "exerciseName": "Dead bug",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=f5_lFmX8zpk",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Dead%20bug%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=f5_lFmX8zpk",
+      "sourceTitle": "The Complete Guide to the Dead Bug Exercise"
     },
     {
       "exerciseName": "Bird dog",
@@ -1477,66 +1613,82 @@
     {
       "exerciseName": "Rotação russa",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=UpyFznXNjNM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rota%C3%A7%C3%A3o%20russa%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=UpyFznXNjNM",
+      "sourceTitle": "Exercício Abdominal com rotação (Giro Russo)"
     },
     {
       "exerciseName": "Abdominal bicicleta",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=ofuUL0cdgVA",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Abdominal%20bicicleta%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=ofuUL0cdgVA",
+      "sourceTitle": "L&L Personal 360 (Treino de Abdômen) - Execução Abdominal Bicicleta"
     },
     {
       "exerciseName": "Abdominal canivete",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=lLnml1Rtbyg",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Abdominal%20canivete%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=lLnml1Rtbyg",
+      "sourceTitle": "Como fazer Abdominal Canivete"
     },
     {
       "exerciseName": "Crunch na bola suíça",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=qXZiaIMPqKI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Crunch%20na%20bola%20su%C3%AD%C3%A7a%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=qXZiaIMPqKI",
+      "sourceTitle": "How To Do A SWISS BALL CRUNCH | Exercise Demonstration Video and Guide"
     },
     {
       "exerciseName": "Woodchopper na polia",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=he4IhLc1d5k",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Woodchopper%20na%20polia%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=he4IhLc1d5k",
+      "sourceTitle": "How To Do A STANDING CABLE WOODCHOPPER | Exercise Demonstration Video and Guide"
     },
     {
       "exerciseName": "Farmer carry",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=lLAw6fUccKA",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Farmer%20carry%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=lLAw6fUccKA",
+      "sourceTitle": "Farmer's Carry Tutorial - Proper Form and Technique"
     },
     {
       "exerciseName": "Suitcase carry",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=HscmsQxy_Vk",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Suitcase%20carry%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=HscmsQxy_Vk",
+      "sourceTitle": "Suitcase Carry | Full Explanation | Sergio Tejeda"
     },
     {
       "exerciseName": "Hollow body hold",
       "muscleGroup": "Abdômen e core",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=0yPin8hSc8o",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Hollow%20body%20hold%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=0yPin8hSc8o",
+      "sourceTitle": "Hollow Body Hold | Proper Form Tutorial for Core Stability"
     },
     {
       "exerciseName": "Ab wheel rollout assistido",
@@ -1550,130 +1702,162 @@
     {
       "exerciseName": "Caminhada na esteira",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=qPoethgMkrc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Caminhada%20na%20esteira%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=qPoethgMkrc",
+      "sourceTitle": "EXERCÍCIO CAMINHADA NA ESTEIRA ERGOMÉTRICA - MÉTODO YOUFISIO"
     },
     {
       "exerciseName": "Corrida na esteira",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=9OCjXQNRXg4",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Corrida%20na%20esteira%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=9OCjXQNRXg4",
+      "sourceTitle": "COMO CORRER NA ESTEIRA- DICAS DE COMO CORRER CORRETAMENTE"
     },
     {
       "exerciseName": "Corrida intervalada na esteira",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=gxqFhZFzTA0",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Corrida%20intervalada%20na%20esteira%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=gxqFhZFzTA0",
+      "sourceTitle": "TREINO INTERVALADO NA ESTEIRA, COMO FAZER CORRETAMENTE?"
     },
     {
       "exerciseName": "Caminhada inclinada na esteira",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=NH5sd-JhZlU",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Caminhada%20inclinada%20na%20esteira%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=NH5sd-JhZlU",
+      "sourceTitle": "Treine Certo - Esteira com inclinação"
     },
     {
       "exerciseName": "Bicicleta ergométrica vertical",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=fW-gDFOLaCk",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Bicicleta%20ergom%C3%A9trica%20vertical%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=fW-gDFOLaCk",
+      "sourceTitle": "How To Properly Use The Upright Bike"
     },
     {
       "exerciseName": "Bicicleta ergométrica horizontal",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=SvHnt45pahw",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Bicicleta%20ergom%C3%A9trica%20horizontal%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=SvHnt45pahw",
+      "sourceTitle": "BICICLETA ERGOMÉTRICA HORIZONTAL - MÉTODO YOUFISIO"
     },
     {
       "exerciseName": "Spinning",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=1FnQBrt-r_w",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Spinning%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=1FnQBrt-r_w",
+      "sourceTitle": "SPINNING FROM SCRATCH | Class 01 - Bike Setup, Pace, and Resistance (15 Min)"
     },
     {
       "exerciseName": "Elíptico",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=T6jkShvVPtE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=El%C3%ADptico%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=T6jkShvVPtE",
+      "sourceTitle": "Elíptico - Dicas Smart - Academia Smart Fit"
     },
     {
       "exerciseName": "Remo ergométrico",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=UtK0CwVxhLE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Remo%20ergom%C3%A9trico%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=UtK0CwVxhLE",
+      "sourceTitle": "Remo ergométrico e como fazê-lo corretamente (Indoor Rowing)"
     },
     {
       "exerciseName": "Escada ergométrica",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=nal_FtVy8yk",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Escada%20ergom%C3%A9trica%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=nal_FtVy8yk",
+      "sourceTitle": "Como fazer a escada na academia?"
     },
     {
       "exerciseName": "Pular corda",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=TxFeUcIPUHs",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Pular%20corda%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=TxFeUcIPUHs",
+      "sourceTitle": "Jump Rope Tutorial - Basic Jump from Crossrope"
     },
     {
       "exerciseName": "Corrida estacionária",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=EhbXxBgOk_8",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Corrida%20estacion%C3%A1ria%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=EhbXxBgOk_8",
+      "sourceTitle": "CORRIDA ESTACIONÁRIA: Sem mistério e sem erro!"
     },
     {
       "exerciseName": "Polichinelos",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=S2uqQ9zHZMc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Polichinelos%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=S2uqQ9zHZMc",
+      "sourceTitle": "Como fazer o exercício POLICHINELO | Glossário Smart Fit"
     },
     {
       "exerciseName": "Caminhada ao ar livre",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=ludLE7q8Zas",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Caminhada%20ao%20ar%20livre%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=ludLE7q8Zas",
+      "sourceTitle": "🚶‍♀️Here’s a step-by-step guide on how to do brisk walking:Brisk Walking Technique 🚶‍♀️"
     },
     {
       "exerciseName": "Corrida ao ar livre",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=UnrKNU8g0c0",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Corrida%20ao%20ar%20livre%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=UnrKNU8g0c0",
+      "sourceTitle": "Exercícios ao ar livre | Corrida"
     },
     {
       "exerciseName": "Simulador de esqui ergométrico",
       "muscleGroup": "Cardio",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=B0lIgT5PHc8",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Simulador%20de%20esqui%20ergom%C3%A9trico%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=B0lIgT5PHc8",
+      "sourceTitle": "SkiErgTechnique | Learn How to Use the SkiErg | Concept2"
     },
     {
       "exerciseName": "Burpee",
@@ -1696,26 +1880,32 @@
     {
       "exerciseName": "Agachamento com salto",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=5HqB1xSgmpQ",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Agachamento%20com%20salto%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=5HqB1xSgmpQ",
+      "sourceTitle": "Agachamento com Salto: Como executar o movimento corretamente? Veja dicas e adaptações"
     },
     {
       "exerciseName": "Salto na caixa",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=oyjLjbEiFhY",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Salto%20na%20caixa%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=oyjLjbEiFhY",
+      "sourceTitle": "Movement Demo - The Box Jump (Stepping Off/Jumping Off)"
     },
     {
       "exerciseName": "Step lateral",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=rrdL08d0bGE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Step%20lateral%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=rrdL08d0bGE",
+      "sourceTitle": "Step Lateral"
     },
     {
       "exerciseName": "Kettlebell swing",
@@ -1729,162 +1919,202 @@
     {
       "exerciseName": "Kettlebell clean",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=rndZDA3vUnU",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Kettlebell%20clean%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=rndZDA3vUnU",
+      "sourceTitle": "How to Kettlebell Clean (in 4 minutes)"
     },
     {
       "exerciseName": "Kettlebell snatch",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=0uNqc8IqUaM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Kettlebell%20snatch%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=0uNqc8IqUaM",
+      "sourceTitle": "Learn The Kettlebell Snatch in 5 Steps"
     },
     {
       "exerciseName": "Kettlebell goblet squat",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=sIX71MwChNg",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Kettlebell%20goblet%20squat%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=sIX71MwChNg",
+      "sourceTitle": "How to Do a Kettlebell Goblet Squat | Step-by-Step Tutorial for Beginners"
     },
     {
       "exerciseName": "Kettlebell deadlift",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=9eVB3V3YFcg",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Kettlebell%20deadlift%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=9eVB3V3YFcg",
+      "sourceTitle": "How to Do a Kettlebell Deadlift (Perfect Form for Beginners)"
     },
     {
       "exerciseName": "Thruster com halteres",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=5wZm8O5aBcE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Thruster%20com%20halteres%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=5wZm8O5aBcE",
+      "sourceTitle": "Thruster com Halteres"
     },
     {
       "exerciseName": "Thruster com barra",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Zvt5-mugUco",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Thruster%20com%20barra%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Zvt5-mugUco",
+      "sourceTitle": "How To Do Barbell Thrusters | Exercise Guide"
     },
     {
       "exerciseName": "Battle rope ondas alternadas",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=4bjlu8KUChs",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Battle%20rope%20ondas%20alternadas%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=4bjlu8KUChs",
+      "sourceTitle": "Battle Rope Exercises: Alternating Waves"
     },
     {
       "exerciseName": "Battle rope ondas simultâneas",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=u5k-9NLlBZc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Battle%20rope%20ondas%20simult%C3%A2neas%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=u5k-9NLlBZc",
+      "sourceTitle": "How To Do BATTLE ROPES DOUBLE ARM WAVES | Exercise Demonstration Video and Guide"
     },
     {
       "exerciseName": "Medicine ball slam",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=EsAhU1jHpiQ",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Medicine%20ball%20slam%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=EsAhU1jHpiQ",
+      "sourceTitle": "Med Ball Slams (Exercise Library)"
     },
     {
       "exerciseName": "Medicine ball arremesso na parede",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=5yu-J6RBXXw",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Medicine%20ball%20arremesso%20na%20parede%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=5yu-J6RBXXw",
+      "sourceTitle": "Medicine Ball Wall Throw"
     },
     {
       "exerciseName": "Bear crawl",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=qpaxI2m75RY",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Bear%20crawl%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=qpaxI2m75RY",
+      "sourceTitle": "Bear Crawl Exercise - Kinetic Sports Rehab"
     },
     {
       "exerciseName": "Crab walk",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=bk9F3FKCdCY",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Crab%20walk%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=bk9F3FKCdCY",
+      "sourceTitle": "Movement Demo | Crab Walks Exercise"
     },
     {
       "exerciseName": "Farmer walk com kettlebell",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=sZAx0TVLwPI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Farmer%20walk%20com%20kettlebell%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=sZAx0TVLwPI",
+      "sourceTitle": "How To Do Kettlebell Farmers Walk | Exercise Demo"
     },
     {
       "exerciseName": "Sled push",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=QwscR2BhdEg",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Sled%20push%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=QwscR2BhdEg",
+      "sourceTitle": "How To Do The Sled Push"
     },
     {
       "exerciseName": "Sled pull",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=BSJIKV7h5po",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Sled%20pull%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=BSJIKV7h5po",
+      "sourceTitle": "How To Do The Sled Pull"
     },
     {
       "exerciseName": "Lunge com rotação",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=kbPJlj7Dt18",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Lunge%20com%20rota%C3%A7%C3%A3o%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=kbPJlj7Dt18",
+      "sourceTitle": "How To Do Lunge with Rotation | Exercise Demo"
     },
     {
       "exerciseName": "TRX remada",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=779Jp1EN098",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=TRX%20remada%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=779Jp1EN098",
+      "sourceTitle": "[TUTORIAL] Remada com TRX"
     },
     {
       "exerciseName": "TRX agachamento",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=fmqX_OKAG9c",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=TRX%20agachamento%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=fmqX_OKAG9c",
+      "sourceTitle": "AGACHAMENTO NO TRX"
     },
     {
       "exerciseName": "TRX flexão",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=jk4MGqOmjn4",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=TRX%20flex%C3%A3o%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=jk4MGqOmjn4",
+      "sourceTitle": "How To Do A TRX Push Up | Exercise Demonstration Video and Guide"
     },
     {
       "exerciseName": "TRX prancha",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=3CXvwTv9m6Q",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=TRX%20prancha%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=3CXvwTv9m6Q",
+      "sourceTitle": "TRX Forearm Plank"
     },
     {
       "exerciseName": "Turkish get-up",
@@ -1898,42 +2128,52 @@
     {
       "exerciseName": "Clean and press com halteres",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=8G-jnVP_f2s",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Clean%20and%20press%20com%20halteres%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=8G-jnVP_f2s",
+      "sourceTitle": "How To Do A DUMBBELL CLEAN AND PRESS | Exercise Demonstration Video and Guide"
     },
     {
       "exerciseName": "Landmine press",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=HPoXi38Bwvk",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Landmine%20press%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=HPoXi38Bwvk",
+      "sourceTitle": "How To Do The Landmine Press - FREE Shoulder Growth Guide"
     },
     {
       "exerciseName": "Landmine rotation",
       "muscleGroup": "Funcional",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=V5t07Lu8Cbo",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Landmine%20rotation%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=V5t07Lu8Cbo",
+      "sourceTitle": "How to do Landmine Rotation in Correct Form | Full Tutorial | Core Exercise | LockedIn"
     },
     {
       "exerciseName": "Mobilidade torácica em quatro apoios",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=RWNNwH04Lu0",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Mobilidade%20tor%C3%A1cica%20em%20quatro%20apoios%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=RWNNwH04Lu0",
+      "sourceTitle": "Mobilidade - Torácica (4 apoios)"
     },
     {
       "exerciseName": "Rotação torácica deitado",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=KLeUbNxMrrI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rota%C3%A7%C3%A3o%20tor%C3%A1cica%20deitado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=KLeUbNxMrrI",
+      "sourceTitle": "ROTAÇÃO TORÁCICA DEITADO"
     },
     {
       "exerciseName": "Cat cow",
@@ -1956,338 +2196,422 @@
     {
       "exerciseName": "Mobilidade de tornozelo na parede",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Ub3ppiLrNfs",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Mobilidade%20de%20tornozelo%20na%20parede%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Ub3ppiLrNfs",
+      "sourceTitle": "Mobilidade de Tornozelo na Parede | Exercício de Mobilidade"
     },
     {
       "exerciseName": "Mobilidade de ombro com bastão",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=oZ7vAzBN4YI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Mobilidade%20de%20ombro%20com%20bast%C3%A3o%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=oZ7vAzBN4YI",
+      "sourceTitle": "[FLEXIBILIDADE] Mobilidade de Ombros com Bastão - 7 Exercícios"
     },
     {
       "exerciseName": "Alongamento dinâmico de flexores de quadril",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=y5SIkOuMlWs",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20din%C3%A2mico%20de%20flexores%20de%20quadril%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=y5SIkOuMlWs",
+      "sourceTitle": "Dynamic Hip Flexor Stretch"
     },
     {
       "exerciseName": "World's greatest stretch",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=T6j7BpxeqqU",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=World's%20greatest%20stretch%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=T6j7BpxeqqU",
+      "sourceTitle": "World’s Greatest Stretch | Tutorial"
     },
     {
       "exerciseName": "Agachamento profundo sustentado",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=amqNFd0_cwM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Agachamento%20profundo%20sustentado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=amqNFd0_cwM",
+      "sourceTitle": "Deep Squat Hold"
     },
     {
       "exerciseName": "Rotação cervical controlada",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=TWE4jZXtFcY",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rota%C3%A7%C3%A3o%20cervical%20controlada%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=TWE4jZXtFcY",
+      "sourceTitle": "Neck rotation sitting"
     },
     {
       "exerciseName": "Circundução de quadril",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=OqR7Tl6SPLQ",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Circundu%C3%A7%C3%A3o%20de%20quadril%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=OqR7Tl6SPLQ",
+      "sourceTitle": "STANDING HIP CIRCLES improve hip mobility (exercise demo)"
     },
     {
       "exerciseName": "Mobilidade de punhos em quatro apoios",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=6O_gdvHbFJQ",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Mobilidade%20de%20punhos%20em%20quatro%20apoios%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=6O_gdvHbFJQ",
+      "sourceTitle": "Mobilidade punho - 4 apoios."
     },
     {
       "exerciseName": "Alongamento dinâmico de posteriores",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Ox5tcR9yfYM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20din%C3%A2mico%20de%20posteriores%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Ox5tcR9yfYM",
+      "sourceTitle": "ALONGAMENTO DINÂMICO POSTERIOR DE COXA EM PÉ - TOCAR O SOLO - EXECUÇÃO"
     },
     {
       "exerciseName": "Rotação externa de quadril sentado",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=PrPgNzNAFC4",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Rota%C3%A7%C3%A3o%20externa%20de%20quadril%20sentado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=PrPgNzNAFC4",
+      "sourceTitle": "Mobilidade de Quadril com Rotação Externa Sentado no Banco"
     },
     {
       "exerciseName": "Mobilidade escapular na parede",
       "muscleGroup": "Mobilidade",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=LUsQVb7t0jc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Mobilidade%20escapular%20na%20parede%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=LUsQVb7t0jc",
+      "sourceTitle": "Mobilidade Escapular na Parede"
     },
     {
       "exerciseName": "Alongamento estático de peitoral",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=ywFz8m0kR2M",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20est%C3%A1tico%20de%20peitoral%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=ywFz8m0kR2M",
+      "sourceTitle": "Alongamento estático de peitoral na parede"
     },
     {
       "exerciseName": "Alongamento estático de dorsal",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=g9S8XsYALzI",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20est%C3%A1tico%20de%20dorsal%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=g9S8XsYALzI",
+      "sourceTitle": "Alongamento de Dorsal no Espaldar 2"
     },
     {
       "exerciseName": "Alongamento de tríceps",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=5btfBqYBCuo",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20tr%C3%ADceps%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=5btfBqYBCuo",
+      "sourceTitle": "Alongamento de tríceps"
     },
     {
       "exerciseName": "Alongamento de bíceps",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=l_uuwvgHUX0",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20b%C3%ADceps%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=l_uuwvgHUX0",
+      "sourceTitle": "10  Alongamento do músculo bíceps braquial"
     },
     {
       "exerciseName": "Alongamento de deltoide posterior",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=C5pbKkESTtA",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20deltoide%20posterior%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=C5pbKkESTtA",
+      "sourceTitle": "Rear Deltoid Stretch"
     },
     {
       "exerciseName": "Alongamento de trapézio",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=wzc_CJN_2lg",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20trap%C3%A9zio%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=wzc_CJN_2lg",
+      "sourceTitle": "Demonstração de Alongamento de Trapézio"
     },
     {
       "exerciseName": "Alongamento de quadríceps em pé",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=4sEq7OYYee0",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20quadr%C3%ADceps%20em%20p%C3%A9%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=4sEq7OYYee0",
+      "sourceTitle": "Alongamento de quadríceps (em pé)"
     },
     {
       "exerciseName": "Alongamento de posteriores sentado",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=PRcyeSBcZ4c",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20posteriores%20sentado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=PRcyeSBcZ4c",
+      "sourceTitle": "ALONGAMENTO DE POSTERIOR SENTADO."
     },
     {
       "exerciseName": "Alongamento de flexores do quadril",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=5JmR9pJNkwA",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20flexores%20do%20quadril%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=5JmR9pJNkwA",
+      "sourceTitle": "Como Alongar Flexores do Quadril?"
     },
     {
       "exerciseName": "Alongamento de glúteos deitado",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Z6QrPeZu0jQ",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20gl%C3%BAteos%20deitado%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Z6QrPeZu0jQ",
+      "sourceTitle": "Execução do Exercício - Alongamento  deitado para glúteos"
     },
     {
       "exerciseName": "Alongamento de piriforme",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=d0sUoyhXZAE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20piriforme%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=d0sUoyhXZAE",
+      "sourceTitle": "24  Alongamento do piriforme"
     },
     {
       "exerciseName": "Alongamento de panturrilha na parede",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=ReN6972AIME",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20panturrilha%20na%20parede%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=ReN6972AIME",
+      "sourceTitle": "Alongamento de Panturrilha  - Apoio na Parede"
     },
     {
       "exerciseName": "Alongamento de adutores borboleta",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=8xnhUqiILcE",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20adutores%20borboleta%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=8xnhUqiILcE",
+      "sourceTitle": "Alongamento Adutores Borboleta"
     },
     {
       "exerciseName": "Postura da criança",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=_ZX_zTOBgp8",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Postura%20da%20crian%C3%A7a%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=_ZX_zTOBgp8",
+      "sourceTitle": "How to do a Child's Pose Stretch | Proper Form & Technique | NASM"
     },
     {
       "exerciseName": "Cobra para abdômen",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=1211U-RXrrM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Cobra%20para%20abd%C3%B4men%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=1211U-RXrrM",
+      "sourceTitle": "How to Do the Cobra | Abs Workout"
     },
     {
       "exerciseName": "Alongamento de flexores do punho",
       "muscleGroup": "Alongamento",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=AVhbF1KzXFk",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Alongamento%20de%20flexores%20do%20punho%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=AVhbF1KzXFk",
+      "sourceTitle": "MOBILIDADE DE PUNHO: ALONGAMENTO DOS FLEXORES DE PUNHO | WRIST MOBILITY"
     },
     {
       "exerciseName": "Pistol squat assistido",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=JYATcQcgw4A",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Pistol%20squat%20assistido%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=JYATcQcgw4A",
+      "sourceTitle": "Assisted Pistol Squat"
     },
     {
       "exerciseName": "Flexão diamante",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=DofSmk41Xvs",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Flex%C3%A3o%20diamante%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=DofSmk41Xvs",
+      "sourceTitle": "Flexão Diamante | Execução Correta (Diamond Push-Up)"
     },
     {
       "exerciseName": "Flexão arqueiro assistida",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=cWtVKo_x19k",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Flex%C3%A3o%20arqueiro%20assistida%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=cWtVKo_x19k",
+      "sourceTitle": "Incline archer push-ups · 2:35"
     },
     {
       "exerciseName": "Barra australiana",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=v_YFR7S84yw",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Barra%20australiana%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=v_YFR7S84yw",
+      "sourceTitle": "Barra australiana como fazer ? (Exercício de barra fixa para iniciantes na calistenia) ⭐⭐⭐⭐⭐"
     },
     {
       "exerciseName": "Prancha com deslocamento",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=4XKXj3qfpjk",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Prancha%20com%20deslocamento%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=4XKXj3qfpjk",
+      "sourceTitle": "Prancha com Deslocamento Lateral"
     },
     {
       "exerciseName": "Agachamento isométrico",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=5K1eZbxyArA",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Agachamento%20isom%C3%A9trico%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=5K1eZbxyArA",
+      "sourceTitle": "Tenha mais saúde realizando agachamento isométrico! 📌Lembrete na descrição!"
     },
     {
       "exerciseName": "Afundo com salto",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=y9D8cbbpdsc",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Afundo%20com%20salto%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=y9D8cbbpdsc",
+      "sourceTitle": "Afundo com Salto Livre"
     },
     {
       "exerciseName": "Ponte unilateral",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=MZV46iBPJMM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Ponte%20unilateral%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=MZV46iBPJMM",
+      "sourceTitle": "EXERCÍCIO 36 - PONTE UNILATERAL SOLO - SÉRIE \"VOCÊ, SEU PESO, SUA FORÇA!\""
     },
     {
       "exerciseName": "Superman no solo",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=z6PJMT2y8GQ",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Superman%20no%20solo%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=z6PJMT2y8GQ",
+      "sourceTitle": "Exercise Tutorial - Superman"
     },
     {
       "exerciseName": "Good morning com peso corporal",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=jVXYOdZywKM",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Good%20morning%20com%20peso%20corporal%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=jVXYOdZywKM",
+      "sourceTitle": "Bodyweight Good Morning Exercise Tutorial"
     },
     {
       "exerciseName": "Subida na ponta dos pés",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=dV4Yjv-gsyY",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Subida%20na%20ponta%20dos%20p%C3%A9s%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=dV4Yjv-gsyY",
+      "sourceTitle": "Standing Heel Raises Stretch - Physical Therapy Exercises"
     },
     {
       "exerciseName": "Marcha com joelhos altos",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=Ih-JqDrOXBQ",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Marcha%20com%20joelhos%20altos%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=Ih-JqDrOXBQ",
+      "sourceTitle": "How To Do High Knee March | Exercise Demo"
     },
     {
       "exerciseName": "Skater jump",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=udcgifnck9Y",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Skater%20jump%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=udcgifnck9Y",
+      "sourceTitle": "Skater Jumps Exercise Tutorial"
     },
     {
       "exerciseName": "Salto horizontal",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=qQ2k7G04ya4",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Salto%20horizontal%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=qQ2k7G04ya4",
+      "sourceTitle": "TUDO sobre o SALTO HORIZONTAL do TAF! | Técnica, treino completo e principais erros!"
     },
     {
       "exerciseName": "Prancha lateral com elevação de quadril",
       "muscleGroup": "Treinamento com peso corporal",
-      "directVideoUrl": null,
-      "source": "SEARCH_ONLY",
+      "directVideoUrl": "https://www.youtube.com/watch?v=9fcbFlPaFGg",
+      "source": "DIRECT_CANDIDATE",
       "youtubeSearchUrl": "https://www.youtube.com/results?search_query=Prancha%20lateral%20com%20eleva%C3%A7%C3%A3o%20de%20quadril%20execu%C3%A7%C3%A3o%20correta%20exerc%C3%ADcio",
-      "status": "PENDING_HUMAN_REVIEW"
+      "status": "PENDING_HUMAN_REVIEW",
+      "sourceDocument": "https://www.youtube.com/watch?v=9fcbFlPaFGg",
+      "sourceTitle": "Prancha lateral com elevação do quadril"
     }
   ]
 }

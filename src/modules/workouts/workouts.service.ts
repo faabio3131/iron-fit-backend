@@ -1,3 +1,4 @@
+import { visibleWorkout } from '../exercises/visible-exercise-video';
 import { WORKOUT_TEMPLATES } from './workout-templates';
 import { publicUserSelect } from '../../common/security/public-user-select';
 import { Prisma } from '@prisma/client';
@@ -55,7 +56,7 @@ export class WorkoutsService {
 
   async findAll(userGymId?: string) {
     const gymId = this.requireGymId(userGymId);
-    return this.prisma.workout.findMany({
+    const workouts = await this.prisma.workout.findMany({
       where: { student: { gymId } },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -67,6 +68,7 @@ export class WorkoutsService {
         },
       },
     });
+    return workouts.map(visibleWorkout);
   }
 
   async create(
@@ -271,7 +273,7 @@ export class WorkoutsService {
       },
     });
 
-    return workout;
+    return visibleWorkout(workout);
   }
 
   async createAiCandidate(
@@ -303,7 +305,7 @@ export class WorkoutsService {
       throw new NotFoundException('Aluno nao encontrado');
     }
 
-    return this.prisma.workout.findMany({
+    const workouts = await this.prisma.workout.findMany({
       where: { studentId },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -314,6 +316,7 @@ export class WorkoutsService {
         },
       },
     });
+    return workouts.map(visibleWorkout);
   }
 
   async findOne(id: string, userGymId?: string) {
@@ -334,7 +337,7 @@ export class WorkoutsService {
       throw new NotFoundException('Treino nao encontrado');
     }
 
-    return workout;
+    return visibleWorkout(workout);
   }
 
   async updateStatus(id: string, status: string, userId: string, userGymId?: string) {
