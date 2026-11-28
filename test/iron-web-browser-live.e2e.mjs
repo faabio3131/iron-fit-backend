@@ -380,7 +380,7 @@ test('Macro O real browser: trial, login, team actions, restricted finance, modu
         assert.equal(expired.status(), 201);
         const denied = await expired.json();
         assert.equal(denied.allowed, false);
-        assert.equal(denied.denialReason, 'Credencial invalida ou expirada');
+        assert.equal(denied.denialReason, 'Credencial inválida ou expirada');
         assert.ok(!eventIds.includes(denied.eventId));
         await page.getByTestId('terminal-decision').getByText('Entrada negada', { exact: true }).waitFor();
         assert.equal(await prisma.accessEvent.count({
