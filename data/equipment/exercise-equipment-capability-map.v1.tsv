@@ -9,3 +9,444 @@ Agachamento Livre	rack_power	PRIMARY	10
 Agachamento Livre	rack_half	PRIMARY	20
 Agachamento Livre	rack_squat	PRIMARY	30
 Agachamento Livre	smith_machine	ALTERNATIVE	40
+Abdominal na polia ajoelhado	cable_single_column	PRIMARY	10
+Abdominal na polia ajoelhado	cable_crossover	ALTERNATIVE	20
+Abdominal na polia ajoelhado	cable_functional_trainer	ALTERNATIVE	30
+Abdominal na polia ajoelhado	cable_multi_station	ALTERNATIVE	40
+Abdominal supra na máquina	sel_abdominal_crunch	PRIMARY	10
+Abdução de quadril com miniband	resistance_bands	PRIMARY	10
+Abdução de quadril na máquina	sel_hip_abductor	PRIMARY	10
+Abdução de quadril na máquina	sel_abductor_adductor_combo	PRIMARY	20
+Abdução de quadril na máquina	sel_multi_hip	ALTERNATIVE	30
+Abdução de quadril na polia	cable_single_column	PRIMARY	10
+Abdução de quadril na polia	cable_crossover	ALTERNATIVE	20
+Abdução de quadril na polia	cable_functional_trainer	ALTERNATIVE	30
+Ab wheel rollout assistido	ab_wheel	PRIMARY	10
+Adução de quadril na polia	cable_single_column	PRIMARY	10
+Adução de quadril na polia	cable_crossover	ALTERNATIVE	20
+Adução de quadril na polia	cable_functional_trainer	ALTERNATIVE	30
+Cadeira adutora	sel_hip_adductor	PRIMARY	10
+Cadeira adutora	sel_abductor_adductor_combo	PRIMARY	20
+Cadeira adutora	sel_multi_hip	ALTERNATIVE	30
+Agachamento búlgaro	dumbbell_fixed	PRIMARY	10
+Agachamento búlgaro	dumbbell_adjustable	PRIMARY	20
+Agachamento búlgaro	bench_flat	ALTERNATIVE	30
+Agachamento búlgaro	bench_adjustable	ALTERNATIVE	40
+Agachamento frontal com barra	barbell_olympic	PRIMARY	10
+Agachamento frontal com barra	rack_power	PRIMARY	20
+Agachamento frontal com barra	rack_half	ALTERNATIVE	30
+Agachamento frontal com barra	rack_squat	ALTERNATIVE	40
+Agachamento frontal com barra	smith_machine	ALTERNATIVE	50
+Agachamento goblet	dumbbell_fixed	PRIMARY	10
+Agachamento goblet	kettlebell	PRIMARY	20
+Agachamento goblet	dumbbell_adjustable	ALTERNATIVE	30
+Agachamento hack	pl_hack_squat	PRIMARY	10
+Agachamento hack	pl_v_squat	ALTERNATIVE	20
+Agachamento livre com barra	barbell_olympic	PRIMARY	10
+Agachamento livre com barra	rack_power	PRIMARY	20
+Agachamento livre com barra	rack_half	PRIMARY	30
+Agachamento livre com barra	rack_squat	PRIMARY	40
+Agachamento livre com barra	smith_machine	ALTERNATIVE	50
+Agachamento na máquina pendular	pl_pendulum_squat	PRIMARY	10
+Agachamento no Smith	smith_machine	PRIMARY	10
+Agachamento no Smith	smith_counterbalanced	PRIMARY	20
+Agachamento no Smith	smith_cable_combo	ALTERNATIVE	30
+Agachamento sumô com barra	barbell_olympic	PRIMARY	10
+Agachamento sumô com barra	rack_power	ALTERNATIVE	20
+Agachamento sumô com barra	rack_squat	ALTERNATIVE	30
+Agachamento sumô com halter	dumbbell_fixed	PRIMARY	10
+Agachamento sumô com halter	dumbbell_adjustable	PRIMARY	20
+Agachamento sumô com halter	kettlebell	ALTERNATIVE	30
+Avanço caminhando	dumbbell_fixed	PRIMARY	10
+Avanço caminhando	dumbbell_adjustable	PRIMARY	20
+Barra fixa assistida	sel_assisted_chin_dip	PRIMARY	10
+Barra fixa assistida	resistance_bands	ALTERNATIVE	20
+Barra fixa assistida	pullup_station	ALTERNATIVE	30
+Barra fixa neutra	pullup_station	PRIMARY	10
+Barra fixa neutra	rack_power	ALTERNATIVE	20
+Barra fixa pronada	pullup_station	PRIMARY	10
+Barra fixa pronada	rack_power	ALTERNATIVE	20
+Barra fixa supinada	pullup_station	PRIMARY	10
+Barra fixa supinada	rack_power	ALTERNATIVE	20
+Battle rope ondas alternadas	battle_rope	PRIMARY	10
+Battle rope ondas simultâneas	battle_rope	PRIMARY	10
+Bicicleta ergométrica horizontal	bike_recumbent	PRIMARY	10
+Bicicleta ergométrica horizontal	bike_ergometer	ALTERNATIVE	20
+Bicicleta ergométrica vertical	bike_upright	PRIMARY	10
+Bicicleta ergométrica vertical	bike_ergometer	ALTERNATIVE	20
+Bicicleta ergométrica vertical	bike_indoor_cycle	ALTERNATIVE	30
+Cadeira extensora	sel_leg_extension	PRIMARY	10
+Cadeira extensora	pl_leg_extension	PRIMARY	20
+Cadeira extensora unilateral	sel_leg_extension	PRIMARY	10
+Cadeira extensora unilateral	pl_leg_extension	PRIMARY	20
+Cadeira flexora sentada	sel_leg_curl_seated	PRIMARY	10
+Cadeira flexora sentada	pl_leg_curl	ALTERNATIVE	20
+Caminhada inclinada na esteira	treadmill_motorized	PRIMARY	10
+Caminhada inclinada na esteira	treadmill_curved_manual	ALTERNATIVE	20
+Caminhada inclinada na esteira	treadmill_slat_belt	ALTERNATIVE	30
+Caminhada na esteira	treadmill_motorized	PRIMARY	10
+Caminhada na esteira	treadmill_curved_manual	ALTERNATIVE	20
+Caminhada na esteira	treadmill_slat_belt	ALTERNATIVE	30
+Chest press unilateral na máquina	sel_chest_press	PRIMARY	10
+Chest press unilateral na máquina	pl_chest_press	PRIMARY	20
+Chest press unilateral na máquina	pl_converging_chest_press	ALTERNATIVE	30
+Clamshell com miniband	resistance_bands	PRIMARY	10
+Clean and press com halteres	dumbbell_fixed	PRIMARY	10
+Clean and press com halteres	dumbbell_adjustable	PRIMARY	20
+Coice na máquina	sel_glute_kickback	PRIMARY	10
+Coice na máquina	sel_multi_hip	ALTERNATIVE	20
+Coice na polia	cable_single_column	PRIMARY	10
+Coice na polia	cable_crossover	ALTERNATIVE	20
+Coice na polia	cable_functional_trainer	ALTERNATIVE	30
+Corrida intervalada na esteira	treadmill_motorized	PRIMARY	10
+Corrida intervalada na esteira	treadmill_curved_manual	PRIMARY	20
+Corrida intervalada na esteira	treadmill_slat_belt	ALTERNATIVE	30
+Corrida na esteira	treadmill_motorized	PRIMARY	10
+Corrida na esteira	treadmill_curved_manual	PRIMARY	20
+Corrida na esteira	treadmill_slat_belt	ALTERNATIVE	30
+Crossover alto para baixo	cable_crossover	PRIMARY	10
+Crossover alto para baixo	cable_functional_trainer	ALTERNATIVE	20
+Crossover alto para baixo	cable_dual_adjustable_pulley	ALTERNATIVE	30
+Crossover baixo para cima	cable_crossover	PRIMARY	10
+Crossover baixo para cima	cable_functional_trainer	ALTERNATIVE	20
+Crossover baixo para cima	cable_dual_adjustable_pulley	ALTERNATIVE	30
+Crossover na linha do peito	cable_crossover	PRIMARY	10
+Crossover na linha do peito	cable_functional_trainer	ALTERNATIVE	20
+Crossover na linha do peito	cable_dual_adjustable_pulley	ALTERNATIVE	30
+Crucifixo inclinado com halteres	dumbbell_fixed	PRIMARY	10
+Crucifixo inclinado com halteres	dumbbell_adjustable	PRIMARY	20
+Crucifixo inclinado com halteres	bench_incline	PRIMARY	30
+Crucifixo inclinado com halteres	bench_adjustable	PRIMARY	40
+Crucifixo inverso com halteres	dumbbell_fixed	PRIMARY	10
+Crucifixo inverso com halteres	dumbbell_adjustable	PRIMARY	20
+Crucifixo inverso com halteres	bench_incline	ALTERNATIVE	30
+Crucifixo inverso com halteres	bench_adjustable	ALTERNATIVE	40
+Crucifixo inverso na máquina	sel_rear_delt	PRIMARY	10
+Crucifixo inverso na máquina	sel_pec_rear_combo	PRIMARY	20
+Crucifixo na máquina	sel_pec_fly	PRIMARY	10
+Crucifixo na máquina	sel_pec_rear_combo	PRIMARY	20
+Crucifixo reto com halteres	dumbbell_fixed	PRIMARY	10
+Crucifixo reto com halteres	dumbbell_adjustable	PRIMARY	20
+Crucifixo reto com halteres	bench_flat	PRIMARY	30
+Crucifixo reto com halteres	bench_adjustable	ALTERNATIVE	40
+Crunch na bola suíça	stability_ball	PRIMARY	10
+Desenvolvimento Arnold	dumbbell_fixed	PRIMARY	10
+Desenvolvimento Arnold	dumbbell_adjustable	PRIMARY	20
+Desenvolvimento Arnold	bench_adjustable	ALTERNATIVE	30
+Desenvolvimento com barra em pé	barbell_olympic	PRIMARY	10
+Desenvolvimento com barra em pé	rack_power	ALTERNATIVE	20
+Desenvolvimento com barra em pé	rack_squat	ALTERNATIVE	30
+Desenvolvimento com barra sentado	barbell_olympic	PRIMARY	10
+Desenvolvimento com barra sentado	bench_adjustable	PRIMARY	20
+Desenvolvimento com barra sentado	smith_machine	ALTERNATIVE	30
+Desenvolvimento com halteres sentado	dumbbell_fixed	PRIMARY	10
+Desenvolvimento com halteres sentado	dumbbell_adjustable	PRIMARY	20
+Desenvolvimento com halteres sentado	bench_adjustable	PRIMARY	30
+Desenvolvimento na máquina	sel_shoulder_press	PRIMARY	10
+Desenvolvimento na máquina	pl_shoulder_press	PRIMARY	20
+Elevação de joelhos na barra	pullup_station	PRIMARY	10
+Elevação de joelhos na barra	captains_chair	PRIMARY	20
+Elevação de pernas na barra	pullup_station	PRIMARY	10
+Elevação de pernas na barra	captains_chair	ALTERNATIVE	20
+Elevação de tibial anterior	pl_tibialis	PRIMARY	10
+Elevação em Y no banco inclinado	dumbbell_fixed	PRIMARY	10
+Elevação em Y no banco inclinado	dumbbell_adjustable	PRIMARY	20
+Elevação em Y no banco inclinado	bench_incline	PRIMARY	30
+Elevação em Y no banco inclinado	bench_adjustable	PRIMARY	40
+Elevação frontal com barra	barbell_olympic	PRIMARY	10
+Elevação frontal com barra	barbell_fixed	PRIMARY	20
+Elevação frontal com barra	barbell_ez	ALTERNATIVE	30
+Elevação frontal com halteres	dumbbell_fixed	PRIMARY	10
+Elevação frontal com halteres	dumbbell_adjustable	PRIMARY	20
+Elevação frontal na polia	cable_single_column	PRIMARY	10
+Elevação frontal na polia	cable_crossover	ALTERNATIVE	20
+Elevação frontal na polia	cable_functional_trainer	ALTERNATIVE	30
+Elevação lateral com halteres	dumbbell_fixed	PRIMARY	10
+Elevação lateral com halteres	dumbbell_adjustable	PRIMARY	20
+Elevação lateral na máquina	sel_lateral_raise	PRIMARY	10
+Elevação lateral na máquina	pl_lateral_raise	PRIMARY	20
+Elevação lateral unilateral na polia	cable_single_column	PRIMARY	10
+Elevação lateral unilateral na polia	cable_crossover	ALTERNATIVE	20
+Elevação lateral unilateral na polia	cable_functional_trainer	ALTERNATIVE	30
+Elevação pélvica com barra	barbell_olympic	PRIMARY	10
+Elevação pélvica com barra	hip_thrust_bench	PRIMARY	20
+Elevação pélvica com barra	bench_flat	ALTERNATIVE	30
+Elevação pélvica com barra	pl_hip_thrust	ALTERNATIVE	40
+Elevação pélvica na máquina	pl_hip_thrust	PRIMARY	10
+Elíptico	elliptical	PRIMARY	10
+Elíptico	cross_trainer_ascent	ALTERNATIVE	20
+Elíptico	adaptive_motion_trainer	ALTERNATIVE	30
+Encolhimento com barra	barbell_olympic	PRIMARY	10
+Encolhimento com barra	barbell_trap	ALTERNATIVE	20
+Encolhimento com barra	pl_shrug	ALTERNATIVE	30
+Encolhimento com halteres	dumbbell_fixed	PRIMARY	10
+Encolhimento com halteres	dumbbell_adjustable	PRIMARY	20
+Encolhimento com halteres	pl_shrug	ALTERNATIVE	30
+Escada ergométrica	stair_climber	PRIMARY	10
+Escada ergométrica	stepper	ALTERNATIVE	20
+Extensão de quadril no banco	roman_chair	PRIMARY	10
+Extensão de quadril no banco	reverse_hyper	ALTERNATIVE	20
+Extensão de quadril no banco	ghd	ALTERNATIVE	30
+Extensão lombar no banco romano	roman_chair	PRIMARY	10
+Extensão lombar no banco romano	sel_back_extension	ALTERNATIVE	20
+Extensão lombar no banco romano	ghd	ALTERNATIVE	30
+Extensão unilateral de tríceps na polia	cable_single_column	PRIMARY	10
+Extensão unilateral de tríceps na polia	cable_crossover	ALTERNATIVE	20
+Extensão unilateral de tríceps na polia	cable_functional_trainer	ALTERNATIVE	30
+Face pull na polia	cable_single_column	PRIMARY	10
+Face pull na polia	cable_crossover	ALTERNATIVE	20
+Face pull na polia	cable_functional_trainer	ALTERNATIVE	30
+Farmer carry	farmers_handles	PRIMARY	10
+Farmer carry	dumbbell_fixed	PRIMARY	20
+Farmer carry	kettlebell	ALTERNATIVE	30
+Farmer walk com kettlebell	kettlebell	PRIMARY	10
+Flexão de joelhos com bola suíça	stability_ball	PRIMARY	10
+Flexora em pé unilateral	sel_leg_curl_standing	PRIMARY	10
+Flexora unilateral deitada	sel_leg_curl_lying	PRIMARY	10
+Flexora unilateral deitada	pl_leg_curl	ALTERNATIVE	20
+Glute ham raise assistido	ghd	PRIMARY	10
+Glute ham raise assistido	nordic_bench	ALTERNATIVE	20
+Good morning com barra	barbell_olympic	PRIMARY	10
+Good morning com barra	rack_power	ALTERNATIVE	20
+Good morning com barra	rack_squat	ALTERNATIVE	30
+Hiperextensão com ênfase em glúteos	roman_chair	PRIMARY	10
+Hiperextensão com ênfase em glúteos	ghd	ALTERNATIVE	20
+Kettlebell clean	kettlebell	PRIMARY	10
+Kettlebell deadlift	kettlebell	PRIMARY	10
+Kettlebell goblet squat	kettlebell	PRIMARY	10
+Kettlebell snatch	kettlebell	PRIMARY	10
+Kettlebell swing	kettlebell	PRIMARY	10
+Landmine press	landmine	PRIMARY	10
+Landmine press	barbell_olympic	PRIMARY	20
+Landmine rotation	landmine	PRIMARY	10
+Landmine rotation	barbell_olympic	PRIMARY	20
+Leg press 45 graus	pl_leg_press_45	PRIMARY	10
+Leg press 45 graus	sel_leg_press	ALTERNATIVE	20
+Leg press horizontal	pl_leg_press_horizontal	PRIMARY	10
+Leg press horizontal	sel_leg_press	PRIMARY	20
+Leg press unilateral	pl_leg_press_unilateral	PRIMARY	10
+Leg press unilateral	pl_leg_press_45	ALTERNATIVE	20
+Leg press unilateral	sel_leg_press	ALTERNATIVE	30
+Leg press vertical	pl_leg_press_vertical	PRIMARY	10
+Levantamento terra romeno com barra	barbell_olympic	PRIMARY	10
+Levantamento terra romeno com barra	barbell_trap	ALTERNATIVE	20
+Levantamento terra romeno com halteres	dumbbell_fixed	PRIMARY	10
+Levantamento terra romeno com halteres	dumbbell_adjustable	PRIMARY	20
+Medicine ball arremesso na parede	medicine_ball	PRIMARY	10
+Medicine ball slam	slam_ball	PRIMARY	10
+Medicine ball slam	medicine_ball	ALTERNATIVE	20
+Mergulho em banco	bench_flat	PRIMARY	10
+Mergulho nas paralelas com ênfase em peito	dip_station	PRIMARY	10
+Mergulho nas paralelas com ênfase em peito	sel_assisted_chin_dip	ALTERNATIVE	20
+Mergulho nas paralelas com ênfase em tríceps	dip_station	PRIMARY	10
+Mergulho nas paralelas com ênfase em tríceps	sel_assisted_chin_dip	ALTERNATIVE	20
+Mergulho nas paralelas com ênfase em tríceps	pl_triceps_dip	ALTERNATIVE	30
+Mesa flexora deitada	sel_leg_curl_lying	PRIMARY	10
+Mesa flexora deitada	pl_leg_curl	ALTERNATIVE	20
+Nordic curl assistido	nordic_bench	PRIMARY	10
+Nordic curl assistido	ghd	ALTERNATIVE	20
+Pallof press	cable_single_column	PRIMARY	10
+Pallof press	resistance_bands	ALTERNATIVE	20
+Pallof press	cable_functional_trainer	ALTERNATIVE	30
+Panturrilha em pé com halteres	dumbbell_fixed	PRIMARY	10
+Panturrilha em pé com halteres	dumbbell_adjustable	PRIMARY	20
+Panturrilha em pé com halteres	step_platform	OPTIONAL	30
+Panturrilha em pé na máquina	sel_calf_standing	PRIMARY	10
+Panturrilha em pé na máquina	pl_calf_standing	PRIMARY	20
+Panturrilha no hack	pl_hack_squat	PRIMARY	10
+Panturrilha no leg press	pl_leg_press_45	PRIMARY	10
+Panturrilha no leg press	sel_leg_press	PRIMARY	20
+Panturrilha no leg press	pl_leg_press_horizontal	ALTERNATIVE	30
+Panturrilha no Smith	smith_machine	PRIMARY	10
+Panturrilha sentada na máquina	sel_calf_seated	PRIMARY	10
+Panturrilha sentada na máquina	pl_calf_seated	PRIMARY	20
+Passada com halteres	dumbbell_fixed	PRIMARY	10
+Passada com halteres	dumbbell_adjustable	PRIMARY	20
+Passada lateral com miniband	resistance_bands	PRIMARY	10
+Pulldown com braços estendidos	cable_single_column	PRIMARY	10
+Pulldown com braços estendidos	cable_crossover	ALTERNATIVE	20
+Pulldown com braços estendidos	cable_functional_trainer	ALTERNATIVE	30
+Pullover com halter	dumbbell_fixed	PRIMARY	10
+Pullover com halter	bench_flat	PRIMARY	20
+Pullover com halter	dumbbell_adjustable	ALTERNATIVE	30
+Pullover na polia	cable_single_column	PRIMARY	10
+Pullover na polia	cable_crossover	ALTERNATIVE	20
+Pullover na polia	sel_pullover	ALTERNATIVE	30
+Pull-through na polia	cable_single_column	PRIMARY	10
+Pull-through na polia	cable_functional_trainer	ALTERNATIVE	20
+Puxada frontal pegada aberta	sel_lat_pulldown	PRIMARY	10
+Puxada frontal pegada aberta	pl_lat_pulldown	PRIMARY	20
+Puxada frontal pegada aberta	cable_lat_low_row_combo	PRIMARY	30
+Puxada frontal pegada neutra	sel_lat_pulldown	PRIMARY	10
+Puxada frontal pegada neutra	pl_lat_pulldown	PRIMARY	20
+Puxada frontal pegada neutra	cable_lat_low_row_combo	PRIMARY	30
+Puxada frontal pegada supinada	sel_lat_pulldown	PRIMARY	10
+Puxada frontal pegada supinada	pl_lat_pulldown	PRIMARY	20
+Puxada frontal pegada supinada	cable_lat_low_row_combo	PRIMARY	30
+Puxada unilateral na polia	cable_single_column	PRIMARY	10
+Puxada unilateral na polia	sel_lat_pulldown	ALTERNATIVE	20
+Puxada unilateral na polia	cable_functional_trainer	ALTERNATIVE	30
+Remada alta com barra	barbell_olympic	PRIMARY	10
+Remada alta com barra	barbell_ez	ALTERNATIVE	20
+Remada articulada na máquina	pl_seated_row	PRIMARY	10
+Remada articulada na máquina	pl_low_row	PRIMARY	20
+Remada articulada na máquina	pl_high_row	ALTERNATIVE	30
+Remada articulada na máquina	sel_seated_row	ALTERNATIVE	40
+Remada baixa pegada aberta	sel_seated_row	PRIMARY	10
+Remada baixa pegada aberta	cable_lat_low_row_combo	PRIMARY	20
+Remada baixa pegada aberta	pl_low_row	ALTERNATIVE	30
+Remada baixa pegada neutra	sel_seated_row	PRIMARY	10
+Remada baixa pegada neutra	cable_lat_low_row_combo	PRIMARY	20
+Remada baixa pegada neutra	pl_low_row	ALTERNATIVE	30
+Remada cavalinho	landmine	PRIMARY	10
+Remada cavalinho	barbell_olympic	PRIMARY	20
+Remada curvada com barra	barbell_olympic	PRIMARY	10
+Remada curvada com barra	barbell_fixed	ALTERNATIVE	20
+Remada curvada com barra	smith_machine	ALTERNATIVE	30
+Remada curvada supinada	barbell_olympic	PRIMARY	10
+Remada curvada supinada	barbell_fixed	ALTERNATIVE	20
+Remada invertida	smith_machine	PRIMARY	10
+Remada invertida	rack_power	PRIMARY	20
+Remada invertida	suspension_trainer	ALTERNATIVE	30
+Remada no banco inclinado	dumbbell_fixed	PRIMARY	10
+Remada no banco inclinado	dumbbell_adjustable	PRIMARY	20
+Remada no banco inclinado	bench_incline	PRIMARY	30
+Remada no banco inclinado	bench_adjustable	PRIMARY	40
+Remada serrote apoiada	dumbbell_fixed	PRIMARY	10
+Remada serrote apoiada	dumbbell_adjustable	PRIMARY	20
+Remada serrote apoiada	bench_flat	PRIMARY	30
+Remada unilateral com halter	dumbbell_fixed	PRIMARY	10
+Remada unilateral com halter	dumbbell_adjustable	PRIMARY	20
+Remada unilateral com halter	bench_flat	PRIMARY	30
+Remada unilateral com halter	bench_adjustable	ALTERNATIVE	40
+Remo ergométrico	row_ergometer	PRIMARY	10
+Rosca 21	barbell_ez	PRIMARY	10
+Rosca 21	barbell_fixed	PRIMARY	20
+Rosca 21	barbell_olympic	ALTERNATIVE	30
+Rosca alternada com halteres	dumbbell_fixed	PRIMARY	10
+Rosca alternada com halteres	dumbbell_adjustable	PRIMARY	20
+Rosca concentrada	dumbbell_fixed	PRIMARY	10
+Rosca concentrada	dumbbell_adjustable	PRIMARY	20
+Rosca concentrada	bench_flat	ALTERNATIVE	30
+Rosca direta com barra reta	barbell_olympic	PRIMARY	10
+Rosca direta com barra reta	barbell_fixed	PRIMARY	20
+Rosca direta com barra W	barbell_ez	PRIMARY	10
+Rosca direta com barra W	barbell_fixed	ALTERNATIVE	20
+Rosca inclinada com halteres	dumbbell_fixed	PRIMARY	10
+Rosca inclinada com halteres	dumbbell_adjustable	PRIMARY	20
+Rosca inclinada com halteres	bench_incline	PRIMARY	30
+Rosca inclinada com halteres	bench_adjustable	PRIMARY	40
+Rosca inversa com barra	barbell_ez	PRIMARY	10
+Rosca inversa com barra	barbell_fixed	PRIMARY	20
+Rosca inversa com barra	barbell_olympic	ALTERNATIVE	30
+Rosca martelo com halteres	dumbbell_fixed	PRIMARY	10
+Rosca martelo com halteres	dumbbell_adjustable	PRIMARY	20
+Rosca martelo na corda	cable_single_column	PRIMARY	10
+Rosca martelo na corda	cable_crossover	ALTERNATIVE	20
+Rosca na polia baixa	cable_single_column	PRIMARY	10
+Rosca na polia baixa	cable_crossover	ALTERNATIVE	20
+Rosca na polia baixa	cable_functional_trainer	ALTERNATIVE	30
+Rosca Scott com barra W	bench_preacher	PRIMARY	10
+Rosca Scott com barra W	barbell_ez	PRIMARY	20
+Rosca Scott na máquina	sel_biceps_curl	PRIMARY	10
+Rosca Scott na máquina	pl_biceps_curl	PRIMARY	20
+Rosca spider com halteres	dumbbell_fixed	PRIMARY	10
+Rosca spider com halteres	dumbbell_adjustable	PRIMARY	20
+Rosca spider com halteres	bench_incline	PRIMARY	30
+Rosca spider com halteres	bench_adjustable	PRIMARY	40
+Rosca unilateral na polia	cable_single_column	PRIMARY	10
+Rosca unilateral na polia	cable_crossover	ALTERNATIVE	20
+Rosca Zottman	dumbbell_fixed	PRIMARY	10
+Rosca Zottman	dumbbell_adjustable	PRIMARY	20
+Salto na caixa	plyo_box	PRIMARY	10
+Simulador de esqui ergométrico	ski_ergometer	PRIMARY	10
+Sled pull	sled_push_pull	PRIMARY	10
+Sled push	sled_push_pull	PRIMARY	10
+Spinning	bike_indoor_cycle	PRIMARY	10
+Spinning	bike_upright	ALTERNATIVE	20
+Step lateral	step_platform	PRIMARY	10
+Step-up no banco	bench_flat	PRIMARY	10
+Step-up no banco	plyo_box	ALTERNATIVE	20
+Step-up no banco	step_platform	ALTERNATIVE	30
+Stiff com barra	barbell_olympic	PRIMARY	10
+Stiff com barra	barbell_fixed	ALTERNATIVE	20
+Stiff com halteres	dumbbell_fixed	PRIMARY	10
+Stiff com halteres	dumbbell_adjustable	PRIMARY	20
+Supino declinado com barra	bench_olympic_decline	PRIMARY	10
+Supino declinado com barra	barbell_olympic	PRIMARY	20
+Supino declinado com barra	smith_machine	ALTERNATIVE	30
+Supino declinado com halteres	dumbbell_fixed	PRIMARY	10
+Supino declinado com halteres	dumbbell_adjustable	PRIMARY	20
+Supino declinado com halteres	bench_decline	PRIMARY	30
+Supino declinado com halteres	bench_adjustable	ALTERNATIVE	40
+Supino fechado com barra	bench_olympic_flat	PRIMARY	10
+Supino fechado com barra	barbell_olympic	PRIMARY	20
+Supino fechado com barra	smith_machine	ALTERNATIVE	30
+Supino inclinado com barra	bench_olympic_incline	PRIMARY	10
+Supino inclinado com barra	barbell_olympic	PRIMARY	20
+Supino inclinado com barra	smith_machine	ALTERNATIVE	30
+Supino inclinado com halteres	dumbbell_fixed	PRIMARY	10
+Supino inclinado com halteres	dumbbell_adjustable	PRIMARY	20
+Supino inclinado com halteres	bench_incline	PRIMARY	30
+Supino inclinado com halteres	bench_adjustable	PRIMARY	40
+Supino máquina horizontal	sel_chest_press	PRIMARY	10
+Supino máquina horizontal	pl_chest_press	PRIMARY	20
+Supino máquina horizontal	pl_converging_chest_press	ALTERNATIVE	30
+Supino máquina inclinado	sel_incline_chest_press	PRIMARY	10
+Supino máquina inclinado	pl_incline_chest_press	PRIMARY	20
+Supino reto com barra	bench_olympic_flat	PRIMARY	10
+Supino reto com barra	barbell_olympic	PRIMARY	20
+Supino reto com barra	smith_machine	ALTERNATIVE	30
+Supino Reto com Barra	bench_olympic_flat	PRIMARY	10
+Supino Reto com Barra	barbell_olympic	PRIMARY	20
+Supino Reto com Barra	smith_machine	ALTERNATIVE	30
+Supino reto com halteres	dumbbell_fixed	PRIMARY	10
+Supino reto com halteres	dumbbell_adjustable	PRIMARY	20
+Supino reto com halteres	bench_flat	PRIMARY	30
+Supino reto com halteres	bench_adjustable	ALTERNATIVE	40
+Terra convencional	barbell_olympic	PRIMARY	10
+Terra convencional	platform_olympic	ALTERNATIVE	20
+Terra convencional	barbell_trap	ALTERNATIVE	30
+Terra sumô	barbell_olympic	PRIMARY	10
+Terra sumô	platform_olympic	ALTERNATIVE	20
+Thruster com barra	barbell_olympic	PRIMARY	10
+Thruster com halteres	dumbbell_fixed	PRIMARY	10
+Thruster com halteres	dumbbell_adjustable	PRIMARY	20
+Tríceps acima da cabeça na polia	cable_single_column	PRIMARY	10
+Tríceps acima da cabeça na polia	cable_crossover	ALTERNATIVE	20
+Tríceps acima da cabeça na polia	cable_functional_trainer	ALTERNATIVE	30
+Tríceps coice com halter	dumbbell_fixed	PRIMARY	10
+Tríceps coice com halter	dumbbell_adjustable	PRIMARY	20
+Tríceps coice com halter	bench_flat	ALTERNATIVE	30
+Tríceps francês bilateral com halter	dumbbell_fixed	PRIMARY	10
+Tríceps francês bilateral com halter	dumbbell_adjustable	PRIMARY	20
+Tríceps francês bilateral com halter	bench_adjustable	ALTERNATIVE	30
+Tríceps francês unilateral com halter	dumbbell_fixed	PRIMARY	10
+Tríceps francês unilateral com halter	dumbbell_adjustable	PRIMARY	20
+Tríceps na máquina	sel_triceps_extension	PRIMARY	10
+Tríceps na máquina	pl_triceps_dip	ALTERNATIVE	20
+Tríceps na polia com barra	cable_single_column	PRIMARY	10
+Tríceps na polia com barra	cable_crossover	ALTERNATIVE	20
+Tríceps na polia com barra	cable_functional_trainer	ALTERNATIVE	30
+Tríceps na polia com corda	cable_single_column	PRIMARY	10
+Tríceps na polia com corda	cable_crossover	ALTERNATIVE	20
+Tríceps na polia com corda	cable_functional_trainer	ALTERNATIVE	30
+Tríceps na polia pegada inversa	cable_single_column	PRIMARY	10
+Tríceps na polia pegada inversa	cable_crossover	ALTERNATIVE	20
+Tríceps testa com barra W	barbell_ez	PRIMARY	10
+Tríceps testa com barra W	bench_flat	PRIMARY	20
+Tríceps testa com halteres	dumbbell_fixed	PRIMARY	10
+Tríceps testa com halteres	dumbbell_adjustable	PRIMARY	20
+Tríceps testa com halteres	bench_flat	PRIMARY	30
+TRX agachamento	suspension_trainer	PRIMARY	10
+TRX flexão	suspension_trainer	PRIMARY	10
+TRX prancha	suspension_trainer	PRIMARY	10
+TRX remada	suspension_trainer	PRIMARY	10
+Turkish get-up	kettlebell	PRIMARY	10
+Turkish get-up	dumbbell_fixed	ALTERNATIVE	20
+Woodchopper na polia	cable_single_column	PRIMARY	10
+Woodchopper na polia	cable_functional_trainer	ALTERNATIVE	20
+Woodchopper na polia	cable_crossover	ALTERNATIVE	30
+Suitcase carry	dumbbell_fixed	PRIMARY	10
+Suitcase carry	kettlebell	PRIMARY	20
+Suitcase carry	farmers_handles	ALTERNATIVE	30

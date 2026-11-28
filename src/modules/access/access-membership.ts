@@ -9,7 +9,7 @@ export async function accessMembershipDenial(db: PrismaService | Prisma.Transact
       OR: [{ nextBillingAt: null }, { nextBillingAt: { gt: now } }] },
     select: { id: true },
   });
-  if (!membership) return 'Plano do aluno nao elegivel';
+  if (!membership) return 'Plano do aluno não elegível';
   const overdue = await db.charge.findFirst({
     where: { gymId, studentId, status: { in: ['PENDING', 'PROCESSING'] }, dueDate: { lt: now } },
     select: { id: true },

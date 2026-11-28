@@ -52,6 +52,12 @@ export class StudentsController {
     );
   }
 
+  @Post(':id/access-invite')
+  @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')
+  reissueAccessInvite(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.studentsService.reissueAccessInvite(id, user.activeGymId ?? user.gymId, user.id);
+  }
+
   @Patch(':id/consents')
   @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')
   updateConsents(
