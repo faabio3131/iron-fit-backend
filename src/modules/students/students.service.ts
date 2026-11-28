@@ -21,6 +21,7 @@ import { TenantProductEntitlementsService } from '../product-entitlements/tenant
 
 const STUDENT_ONBOARDING_SESSION = 'STUDENT_ONBOARDING';
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
+const ACCESS_INVITE_REISSUE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const TRIAL_STUDENT_LIMIT_FEATURE = 'commercial.trial_students_max';
 const PAID_STUDENT_LIMIT_FEATURE = 'commercial.students_max';
 const METERED_PAID_PLANS = new Set(['IRON_START', 'IRON_GROWTH', 'IRON_SCALE', 'IRON_ENTERPRISE']);
@@ -289,6 +290,44 @@ export class StudentsService {
     }
 
     throw new ConflictException('Falha de concorrencia ao cadastrar aluno');
+  }
+
+  /**
+   * Gera um novo link de primeiro acesso para um aluno da academia que ainda
+   * não ativou a conta. Revoga convites anteriores. Contas já ativas usam a
+   * recuperação de senha, nunca um convite.
+   */
+  async reissueAccessInvite(studentId: string, userGymId: string | undefined, actorUserId?: string) {
+    if (!userGymId) throw new NotFoundException('Academia nao encontrada');
+    const student = await this.prisma.student.findFirst({
+      where: { id: studentId, gymId: userGymId },
+      include: { user: { select: { id: true, active: true, email: true } } },
+    });
+    if (!student?.user) throw new NotFoundException('Aluno não encontrado nesta academia');
+    if (student.user.active) {
+      throw new ConflictException('O aluno já ativou o acesso. Para trocar a senha, use "Esqueci minha senha" no login.');
+    }
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + ACCESS_INVITE_REISSUE_TTL_MS);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.session.updateMany({
+        where: { userId: student.user!.id, deviceName: STUDENT_ONBOARDING_SESSION, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.session.create({
+        data: { userId: student.user!.id, refreshTokenHash: tokenHash, deviceName: STUDENT_ONBOARDING_SESSION, expiresAt },
+      });
+      await this.audit.record({
+        gymId: userGymId,
+        userId: actorUserId ?? null,
+        action: 'STUDENT_ACCESS_INVITE_REISSUED',
+        entity: 'Student',
+        entityId: student.id,
+        next: { expiresAt },
+      }, tx);
+    });
+    return { required: true, token, expiresAt };
   }
 
   async acceptInvite(dto: AcceptStudentInviteDto) {

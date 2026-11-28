@@ -79,7 +79,7 @@ export class AccessService {
     const to = this.parseDateFilter(filters.to, 'final');
     if (from && to && from.getTime() > to.getTime()) {
       throw new BadRequestException(
-        'Data inicial nao pode ser posterior a data final',
+        'Data inicial não pode ser posterior à data final',
       );
     }
 
@@ -181,7 +181,7 @@ export class AccessService {
           },
         });
         if (!credential) {
-          throw new NotFoundException('Credencial nao encontrada');
+          throw new NotFoundException('Credencial não encontrada');
         }
 
         // Revocation is idempotent. A lost race must not generate a false
@@ -266,7 +266,7 @@ export class AccessService {
     });
 
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
 
     const rawToken = randomBytes(24).toString('hex');
@@ -301,7 +301,7 @@ export class AccessService {
       qrToken: rawToken,
       type: credential.type,
       active: credential.active,
-      aviso: 'Guarde o qrToken: ele vira o QR Code e nao sera exibido novamente',
+      aviso: 'Guarde o qrToken: ele vira o QR Code e não será exibido novamente',
     };
   }
 
@@ -321,7 +321,7 @@ export class AccessService {
           select: { id: true, manufacturer: true },
         });
         if (!device) {
-          throw new NotFoundException('Dispositivo nao encontrado');
+          throw new NotFoundException('Dispositivo não encontrado');
         }
         if (!allowInactiveEnrollment && device.manufacturer) {
           throw new ForbiddenException('Token de catraca fisica exige provisionamento protegido pelo proprietario');
@@ -359,7 +359,7 @@ export class AccessService {
     return {
       deviceId,
       deviceToken: rawToken,
-      aviso: 'Guarde o deviceToken: ele nao sera exibido novamente',
+      aviso: 'Guarde o deviceToken: ele não será exibido novamente',
     };
   }
 
@@ -376,7 +376,7 @@ export class AccessService {
     });
 
     if (!device) {
-      return { allowed: false, denialReason: 'Dispositivo invalido', eventId: null, student: null };
+      return { allowed: false, denialReason: 'Dispositivo inválido', eventId: null, student: null };
     }
 
     if (!device.active) {
