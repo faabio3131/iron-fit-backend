@@ -18,7 +18,7 @@ export class AssessmentsService {
 
   private requireGymId(userGymId?: string) {
     if (!userGymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return userGymId;
   }
@@ -34,7 +34,7 @@ export class AssessmentsService {
     });
 
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
 
     if (
@@ -47,7 +47,7 @@ export class AssessmentsService {
         dto.bodyFatPercent > 100
       ))
     ) {
-      throw new BadRequestException('Medidas da avaliacao invalidas');
+      throw new BadRequestException('Medidas da avaliação inválidas');
     }
 
     let calculatedBmi = dto.bmi;
@@ -88,7 +88,7 @@ export class AssessmentsService {
 
     return {
       id: assessment.id,
-      studentName: studentUser ? studentUser.name : 'Sem usuario',
+      studentName: studentUser ? studentUser.name : 'Sem usuário',
       studentEmail: studentUser ? studentUser.email : null,
       weight: assessment.weight,
       height: assessment.height,
@@ -112,7 +112,7 @@ export class AssessmentsService {
     });
 
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
 
     const assessments = await this.prisma.assessment.findMany({
@@ -149,14 +149,14 @@ export class AssessmentsService {
     });
 
     if (!assessment || assessment.student.gymId !== gymId) {
-      throw new NotFoundException('Avaliacao nao encontrada');
+      throw new NotFoundException('Avaliação não encontrada');
     }
 
     const studentUser = assessment.student.user;
 
     return {
       id: assessment.id,
-      studentName: studentUser ? studentUser.name : 'Sem usuario',
+      studentName: studentUser ? studentUser.name : 'Sem usuário',
       studentEmail: studentUser ? studentUser.email : null,
       weight: assessment.weight,
       height: assessment.height,

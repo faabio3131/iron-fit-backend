@@ -77,7 +77,7 @@ export class NativeSdkVendorBridge implements VendorProtocolBridge {
     private readonly receiveEvidence: (event: PhysicalPassageEvent) => Promise<SignedSdkPassage | null>,
   ) {
     if (sdk.manufacturer !== manufacturer || !sdk.gatewayId || !sdk.sdkVersion || !sdk.attested || signingKey.byteLength < 32) {
-      throw new PhysicalDeviceUnavailableError(manufacturer, 'SDK local nao atestado');
+      throw new PhysicalDeviceUnavailableError(manufacturer, 'SDK local não atestado');
     }
     this.manufacturer = manufacturer;
   }
@@ -91,7 +91,7 @@ export class NativeSdkVendorBridge implements VendorProtocolBridge {
 
   async open(device: PhysicalDeviceDescriptor, command: PhysicalReleaseCommand): Promise<PhysicalReleaseReceipt> {
     if (device.manufacturer !== this.manufacturer || !this.supportsModel(device.model, device.protocolVersion)) {
-      throw new PhysicalDeviceUnavailableError(this.manufacturer, 'modelo/firmware nao certificado');
+      throw new PhysicalDeviceUnavailableError(this.manufacturer, 'modelo/firmware não certificado');
     }
     if (command.deviceId !== device.deviceId || command.expiresAt <= new Date()) {
       throw new PhysicalDeviceUnavailableError(this.manufacturer, 'comando expirado ou divergente');
@@ -105,7 +105,7 @@ export class NativeSdkVendorBridge implements VendorProtocolBridge {
       expiresAt: command.expiresAt.toISOString(),
     });
     if (!result?.accepted || result.authorizationId !== command.authorizationId) {
-      throw new PhysicalDeviceUnavailableError(this.manufacturer, 'SDK nao confirmou comando');
+      throw new PhysicalDeviceUnavailableError(this.manufacturer, 'SDK não confirmou comando');
     }
     return {
       authorizationId: command.authorizationId,

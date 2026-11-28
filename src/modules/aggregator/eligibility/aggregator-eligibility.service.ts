@@ -126,7 +126,7 @@ export class AggregatorEligibilityService {
 
   private requireGym(gymId?: string) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return gymId;
   }
@@ -145,7 +145,7 @@ export class AggregatorEligibilityService {
       }
     }
 
-    throw new ConflictException('Falha de concorrencia na elegibilidade');
+    throw new ConflictException('Falha de concorrência na elegibilidade');
   }
 
   async recordProviderEvidence(
@@ -157,11 +157,11 @@ export class AggregatorEligibilityService {
     const now = new Date();
 
     if (!input.source.trim()) {
-      throw new BadRequestException('Fonte da evidencia de elegibilidade obrigatoria');
+      throw new BadRequestException('Fonte da evidência de elegibilidade obrigatória');
     }
 
     if (input.verifiedAt.getTime() > now.getTime() + MAX_FUTURE_CLOCK_SKEW_MS) {
-      throw new BadRequestException('Momento de verificacao de elegibilidade invalido');
+      throw new BadRequestException('Momento de verificação de elegibilidade inválido');
     }
 
     if (
@@ -169,7 +169,7 @@ export class AggregatorEligibilityService {
       (!input.validUntil || input.validUntil <= input.verifiedAt)
     ) {
       throw new BadRequestException(
-        'Evidencia ELIGIBLE exige uma validade posterior ao momento verificado',
+        'Evidência ELIGIBLE exige uma validade posterior ao momento verificado',
       );
     }
 
@@ -188,7 +188,7 @@ export class AggregatorEligibilityService {
           });
 
           if (!member) {
-            throw new NotFoundException('Membro agregador nao encontrado');
+            throw new NotFoundException('Membro agregador não encontrado');
           }
 
           if (input.membershipId) {
@@ -200,7 +200,7 @@ export class AggregatorEligibilityService {
               select: { id: true },
             });
             if (!membership) {
-              throw new NotFoundException('Vinculo agregador nao encontrado');
+              throw new NotFoundException('Vínculo agregador não encontrado');
             }
           }
 
@@ -230,7 +230,7 @@ export class AggregatorEligibilityService {
               }
 
               throw new ConflictException(
-                'Identificador de verificacao ja registrado com outra evidencia',
+                'Identificador de verificação já registrado com outra evidência',
               );
             }
           }
@@ -296,7 +296,7 @@ export class AggregatorEligibilityService {
     });
 
     if (!member) {
-      throw new NotFoundException('Membro agregador nao encontrado');
+      throw new NotFoundException('Membro agregador não encontrado');
     }
 
     const check = await this.prisma.aggregatorEligibilityCheck.findFirst({

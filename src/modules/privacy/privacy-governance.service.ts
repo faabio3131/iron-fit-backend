@@ -42,7 +42,7 @@ export class PrivacyGovernanceService {
     });
     if (active) {
       throw new ConflictException(
-        'Ja existe solicitacao LGPD ativa deste tipo',
+        'Já existe solicitação LGPD ativa deste tipo',
       );
     }
 
@@ -80,11 +80,11 @@ export class PrivacyGovernanceService {
       where: { id: requestId, userId },
     });
     if (!request) {
-      throw new NotFoundException('Solicitacao LGPD nao encontrada');
+      throw new NotFoundException('Solicitação LGPD não encontrada');
     }
     if (request.status !== DataSubjectRequestStatus.OPEN) {
       throw new ConflictException(
-        'Somente solicitacao OPEN pode ser cancelada pelo titular',
+        'Somente solicitação OPEN pode ser cancelada pelo titular',
       );
     }
 
@@ -167,7 +167,7 @@ export class PrivacyGovernanceService {
       },
     });
     if (!previous) {
-      throw new NotFoundException('Perfil de aluno nao encontrado');
+      throw new NotFoundException('Perfil de aluno não encontrado');
     }
 
     const next = {
@@ -257,7 +257,7 @@ export class PrivacyGovernanceService {
     });
     if (!document) {
       throw new BadRequestException(
-        'Documento legal nao esta aprovado/vigente',
+        'Documento legal não esta aprovado/vigente',
       );
     }
 
@@ -348,7 +348,7 @@ export class PrivacyGovernanceService {
     ]);
     if (!allowed.has(dto.status)) {
       throw new BadRequestException(
-        'Status operacional de DSR invalido',
+        'Status operacional de DSR inválido',
       );
     }
 
@@ -356,7 +356,7 @@ export class PrivacyGovernanceService {
       where: { id: requestId },
     });
     if (!request) {
-      throw new NotFoundException('Solicitacao LGPD nao encontrada');
+      throw new NotFoundException('Solicitação LGPD não encontrada');
     }
     if (
       request.status === DataSubjectRequestStatus.CANCELLED ||
@@ -364,7 +364,7 @@ export class PrivacyGovernanceService {
       request.status === DataSubjectRequestStatus.REJECTED
     ) {
       throw new ConflictException(
-        'Solicitacao LGPD ja esta em estado terminal',
+        'Solicitação LGPD já esta em estado terminal',
       );
     }
 
@@ -378,7 +378,7 @@ export class PrivacyGovernanceService {
       !dto.resolutionCode?.trim()
     ) {
       throw new BadRequestException(
-        'Rejeicao exige resolutionCode operacional',
+        'Rejeição exige resolutionCode operacional',
       );
     }
 

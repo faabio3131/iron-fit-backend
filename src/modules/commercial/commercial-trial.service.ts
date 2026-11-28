@@ -55,7 +55,7 @@ export class CommercialTrialService {
       (policy.trialDays ?? 0) > 90
     ) {
       throw new ServiceUnavailableException(
-        'Trial comercial nao habilitado na Launch Matrix APPROVED',
+        'Trial comercial não habilitado na Launch Matrix APPROVED',
       );
     }
     return {
@@ -106,7 +106,7 @@ export class CommercialTrialService {
     });
     if (!previous) return null;
     if (previous.requestFingerprint !== requestFingerprint) {
-      throw new ConflictException('Chave de idempotencia reutilizada com dados diferentes');
+      throw new ConflictException('Chave de idempotência reutilizada com dados diferentes');
     }
     return {
       requestId,
@@ -128,7 +128,7 @@ export class CommercialTrialService {
     const passwordViolations = passwordPolicyViolations(dto.password);
     if (passwordViolations.length > 0) {
       throw new BadRequestException(
-        'Senha deve ter 12-128 caracteres com maiuscula, minuscula, numero e simbolo',
+        'Senha deve ter 12-128 caracteres com maiúscula, minúscula, número e símbolo',
       );
     }
     const name = dto.name.trim();
@@ -136,7 +136,7 @@ export class CommercialTrialService {
     const gymName = dto.gymName.trim();
     const timezone = dto.timezone?.trim() || 'America/Sao_Paulo';
     if (!this.validTimezone(timezone)) {
-      throw new BadRequestException('Timezone invalido');
+      throw new BadRequestException('Timezone inválido');
     }
     const cnpj = dto.cnpj ? normalizeTrialCnpj(dto.cnpj) : null;
     if (dto.cnpj && !cnpj) throw new BadRequestException('Informe um CNPJ válido');
@@ -170,20 +170,20 @@ export class CommercialTrialService {
           const usedCnpj = await tx.commercialTrialProvisioning.findUnique({
             where: { cnpj }, select: { requestId: true },
           });
-          if (usedCnpj) throw new ConflictException('Cadastro indisponivel para estes dados');
+          if (usedCnpj) throw new ConflictException('Cadastro indisponível para estes dados');
 
           const existingUser = await tx.user.findUnique({ where: { email } });
           if (existingUser) {
-            throw new ConflictException('Cadastro indisponivel para estes dados');
+            throw new ConflictException('Cadastro indisponível para estes dados');
           }
 
           const existingGym = await tx.gym.findUnique({ where: { slug } });
           if (existingGym) {
-            throw new ConflictException('Cadastro indisponivel para estes dados');
+            throw new ConflictException('Cadastro indisponível para estes dados');
           }
 
           const ownerRole = await tx.role.findUnique({ where: { name: 'OWNER' } });
-          if (!ownerRole) throw new ServiceUnavailableException('RBAC OWNER nao configurado');
+          if (!ownerRole) throw new ServiceUnavailableException('RBAC OWNER não configurado');
 
           const planVersion = await tx.productPlanVersion.findUnique({
             where: { id: config.planVersionId },
@@ -194,7 +194,7 @@ export class CommercialTrialService {
             planVersion.status !== ProductPlanVersionStatus.PUBLISHED
           ) {
             throw new ServiceUnavailableException(
-              'Plano de trial da Launch Matrix nao esta PUBLISHED',
+              'Plano de trial da Launch Matrix não esta PUBLISHED',
             );
           }
 
@@ -269,21 +269,21 @@ export class CommercialTrialService {
         if (this.retryable(error) && attempt < SERIALIZABLE_ATTEMPTS) continue;
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
           if (error.code === 'P2002') {
-            throw new ConflictException('Cadastro indisponivel para estes dados');
+            throw new ConflictException('Cadastro indisponível para estes dados');
           }
           if (error.code === 'P2034') {
-            throw new ConflictException('Falha de concorrencia ao provisionar trial');
+            throw new ConflictException('Falha de concorrência ao provisionar trial');
           }
         }
         throw error;
       }
     }
 
-    throw new ConflictException('Falha de concorrencia ao provisionar trial');
+    throw new ConflictException('Falha de concorrência ao provisionar trial');
   }
 
   async synchronizeTrial(gymId?: string, userId?: string) {
-    if (!gymId) throw new BadRequestException('Tenant ativo obrigatorio');
+    if (!gymId) throw new BadRequestException('Tenant ativo obrigatório');
     const subscription = await this.prisma.tenantProductSubscription.findFirst({
       where: { gymId, status: TenantProductSubscriptionStatus.ACTIVE },
       orderBy: { effectiveFrom: 'desc' },
@@ -358,17 +358,17 @@ export class CommercialTrialService {
   }
 
   async getOnboarding(gymId?: string) {
-    if (!gymId) throw new BadRequestException('Tenant ativo obrigatorio');
+    if (!gymId) throw new BadRequestException('Tenant ativo obrigatório');
     const gym = await this.prisma.gym.findUnique({
       where: { id: gymId },
       select: { id: true, active: true },
     });
-    if (!gym?.active) throw new NotFoundException('Gym ativa nao encontrada');
+    if (!gym?.active) throw new NotFoundException('Gym ativa não encontrada');
     return this.onboardingState(await this.completedSteps(gymId));
   }
 
   async updateOnboarding(gymId: string | undefined, userId: string | undefined, dto: UpdateOnboardingDto) {
-    if (!gymId || !userId) throw new BadRequestException('Tenant e usuario autenticados obrigatorios');
+    if (!gymId || !userId) throw new BadRequestException('Tenant e usuário autenticados obrigatórios');
 
     for (let attempt = 1; attempt <= SERIALIZABLE_ATTEMPTS; attempt += 1) {
       try {
@@ -377,7 +377,7 @@ export class CommercialTrialService {
             where: { id: gymId },
             select: { id: true, active: true },
           });
-          if (!gym?.active) throw new NotFoundException('Gym ativa nao encontrada');
+          if (!gym?.active) throw new NotFoundException('Gym ativa não encontrada');
 
           const current = await this.completedSteps(gymId, tx);
           if (current.has(dto.step)) return this.onboardingState(current);
@@ -385,14 +385,14 @@ export class CommercialTrialService {
           const index = COMMERCIAL_ONBOARDING_STEPS.indexOf(dto.step);
           const required = COMMERCIAL_ONBOARDING_STEPS.slice(0, index);
           if (required.some((step) => !current.has(step))) {
-            throw new ConflictException('Etapas anteriores do onboarding ainda nao foram concluidas');
+            throw new ConflictException('Etapas anteriores do onboarding ainda não foram concluidas');
           }
 
           if (dto.step === 'ACADEMY_PROFILE') {
             const name = typeof dto.data?.name === 'string' ? dto.data.name.trim() : '';
             const timezone = typeof dto.data?.timezone === 'string' ? dto.data.timezone.trim() : '';
             if (name.length < 2 || !this.validTimezone(timezone)) {
-              throw new BadRequestException('Perfil da academia invalido');
+              throw new BadRequestException('Perfil da academia inválido');
             }
             await tx.gym.update({ where: { id: gymId }, data: { name, timezone } });
           }
@@ -422,12 +422,12 @@ export class CommercialTrialService {
         if (this.retryable(error) && attempt < SERIALIZABLE_ATTEMPTS) continue;
         if (error instanceof Prisma.PrismaClientKnownRequestError &&
           (error.code === 'P2002' || error.code === 'P2034')) {
-          throw new ConflictException('Falha de concorrencia ao atualizar onboarding');
+          throw new ConflictException('Falha de concorrência ao atualizar onboarding');
         }
         throw error;
       }
     }
 
-    throw new ConflictException('Falha de concorrencia ao atualizar onboarding');
+    throw new ConflictException('Falha de concorrência ao atualizar onboarding');
   }
 }

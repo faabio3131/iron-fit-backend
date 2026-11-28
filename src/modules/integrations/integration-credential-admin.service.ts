@@ -135,7 +135,7 @@ export class IntegrationCredentialAdminService {
     const featureKey = provider.tenantEntitlementFeatureKey;
     if (!featureKey) {
       throw new ForbiddenException(
-        'Provider nao possui entitlement comercial configurado para tenant',
+        'Provider não possui entitlement comercial configurado para tenant',
       );
     }
 
@@ -145,7 +145,7 @@ export class IntegrationCredentialAdminService {
     );
     if (resolution.kind !== 'FEATURE' || resolution.value !== true) {
       throw new ForbiddenException(
-        'Plano/configuracao do tenant nao autoriza esta integracao',
+        'Plano/configuração do tenant não autoriza esta integração',
       );
     }
   }
@@ -236,21 +236,21 @@ export class IntegrationCredentialAdminService {
 
     if (!provider.environments.includes(environment)) {
       throw new BadRequestException(
-        'Provider nao homologado para o ambiente ativo',
+        'Provider não homologado para o ambiente ativo',
       );
     }
     if (!provider.authModels.includes(dto.authModel)) {
-      throw new BadRequestException('authModel nao suportado pelo provider');
+      throw new BadRequestException('authModel não suportado pelo provider');
     }
 
     const capabilities = [...new Set(dto.capabilities.map(assertCapability))];
     if (capabilities.length === 0) {
-      throw new BadRequestException('Conexao exige ao menos uma capability');
+      throw new BadRequestException('Conexão exige ao menos uma capability');
     }
     for (const capability of capabilities) {
       if (!provider.capabilities.includes(capability)) {
         throw new BadRequestException(
-          'Capability ' + capability + ' nao suportada pelo provider',
+          'Capability ' + capability + ' não suportada pelo provider',
         );
       }
     }
@@ -306,7 +306,7 @@ export class IntegrationCredentialAdminService {
         });
         if (changed.count !== 1) {
           throw new ConflictException(
-            'Connection mudou durante configuracao de credencial',
+            'Connection mudou durante configuração de credencial',
           );
         }
 
@@ -376,7 +376,7 @@ export class IntegrationCredentialAdminService {
     });
     if (!connection) {
       throw new BadRequestException(
-        'Integration connection indisponivel no escopo/ambiente ativo',
+        'Integration connection indisponível no escopo/ambiente ativo',
       );
     }
     return { connection, where };
@@ -407,7 +407,7 @@ export class IntegrationCredentialAdminService {
       connection.secretRevokedAt
     ) {
       throw new ConflictException(
-        'Conexao nao possui credencial ativa para troca',
+        'Conexão não possui credencial ativa para troca',
       );
     }
 
@@ -568,14 +568,14 @@ export class IntegrationCredentialAdminService {
       connection.secretRevokedAt
     ) {
       throw new ConflictException(
-        'Conexao sem credencial ativa para verificacao',
+        'Conexão sem credencial ativa para verificação',
       );
     }
 
     const physical = await this.vault.getSecret(connection.secretReference);
     if (physical.version !== connection.secretVersion) {
       throw new ServiceUnavailableException(
-        'Versao fisica da credencial diverge do estado canonico',
+        'Versão física da credencial diverge do estado canonico',
       );
     }
 
@@ -613,7 +613,7 @@ export class IntegrationCredentialAdminService {
       });
       if (changed.count !== 1) {
         throw new ConflictException(
-          'Credencial mudou durante a verificacao do provider',
+          'Credencial mudou durante a verificação do provider',
         );
       }
 
@@ -655,7 +655,7 @@ export class IntegrationCredentialAdminService {
       connectionId,
     );
     if (!connection.secretReference) {
-      throw new ConflictException('Conexao sem credencial para revogacao');
+      throw new ConflictException('Conexão sem credencial para revogação');
     }
 
     if (
@@ -729,7 +729,7 @@ export class IntegrationCredentialAdminService {
       });
       if (changed.count !== 1) {
         throw new ConflictException(
-          'Connection mudou durante revogacao',
+          'Connection mudou durante revogação',
         );
       }
 

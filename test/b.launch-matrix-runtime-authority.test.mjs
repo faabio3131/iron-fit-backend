@@ -22,7 +22,7 @@ test('B launch runtime authority is persisted and approval is fail-closed', asyn
   assert.match(service, /CommercialLaunchMatrixStatus\.APPROVED/);
   assert.match(service, /snapshotHash/);
   assert.match(service, /Launch Matrix possui item UNDECIDED/);
-  assert.match(service, /Politica comercial\/fiscal do launch ainda incompleta/);
+  assert.match(service, /Política comercial\/fiscal do launch ainda incompleta/);
   assert.match(service, /Launch exige ao menos um offering/);
   assert.match(service, /this\.authSecurity\.assertStepUp/);
 });

@@ -35,7 +35,7 @@ export class SaasBillingProviderRegistry {
     const adapter = this.adapters.get(this.key(code));
     if (!adapter) {
       throw new ServiceUnavailableException(
-        'Provider SaaS billing configurado ainda nao possui adapter homologado',
+        'Provider SaaS billing configurado ainda não possui adapter homologado',
       );
     }
     return adapter;

@@ -48,7 +48,7 @@ export class ExerciseContentPublishingController {
       return { scope: CreatorRightsScope.TENANT, gymId: user.activeGymId };
     }
 
-    throw new ForbiddenException('Mapping scope invalido');
+    throw new ForbiddenException('Mapping scope inválido');
   }
 
   private audienceRole(user: any) {
@@ -56,7 +56,7 @@ export class ExerciseContentPublishingController {
     for (const role of ['STUDENT', 'TRAINER', 'MANAGER', 'OWNER']) {
       if (roles.includes(role)) return role;
     }
-    throw new ForbiddenException('Usuario sem papel elegivel para consumo de conteudo');
+    throw new ForbiddenException('Usuário sem papel elegível para consumo de conteúdo');
   }
 
   @Get(':scope/:exerciseId/content-mappings')
@@ -127,7 +127,7 @@ export class ExerciseContentPublishingController {
     @CurrentUser() user: any,
   ) {
     if (!user.activeGymId || user.isSuperAdmin) {
-      throw new ForbiddenException('Resolucao exige tenant autenticado');
+      throw new ForbiddenException('Resolução exige tenant autenticado');
     }
     return this.usage.resolveExerciseContent(
       user.activeGymId,

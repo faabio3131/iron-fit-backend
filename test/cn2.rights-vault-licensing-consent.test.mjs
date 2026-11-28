@@ -116,7 +116,7 @@ test('CN2 version activation requires latest DRAFT and atomically supersedes pri
 
   assert.match(
     service,
-    /target\.status !== CreatorRightsGrantStatus\.DRAFT[\s\S]*Somente a versao mais recente pode ser ativada/,
+    /target\.status !== CreatorRightsGrantStatus\.DRAFT[\s\S]*Somente a versão mais recente pode ser ativada/,
   );
   assert.match(
     service,
@@ -128,8 +128,8 @@ test('CN2 version activation requires latest DRAFT and atomically supersedes pri
 test('CN2 activation and resume fail closed on holder, validity and required consent', async () => {
   const service = await source(SERVICE);
 
-  assert.match(service, /Rights holder nao esta ACTIVE/);
-  assert.match(service, /Rights grant ainda nao esta vigente/);
+  assert.match(service, /Rights holder não esta ACTIVE/);
+  assert.match(service, /Rights grant ainda não esta vigente/);
   assert.match(service, /Rights grant expirou/);
   assert.match(
     service,

@@ -142,12 +142,12 @@ export class TransactionalEmailDispatchService
       kind === AuthActionTokenKind.PASSWORD_RESET
         ? {
             subject: 'Redefina sua senha do IRON',
-            intro: 'Foi solicitada a redefinicao da sua senha do IRON.',
+            intro: 'Foi solicitada a redefinição da sua senha do IRON.',
             cta: 'Redefinir senha',
           }
         : kind === AuthActionTokenKind.EMAIL_CHANGE
           ? {
-              subject: 'Confirme a alteracao do seu e-mail no IRON',
+              subject: 'Confirme a alteração do seu e-mail no IRON',
               intro: 'Confirme o novo e-mail associado a sua conta IRON.',
               cta: 'Confirmar novo e-mail',
             }
@@ -163,7 +163,7 @@ export class TransactionalEmailDispatchService
       copy.cta +
       ': ' +
       actionUrl +
-      '\n\nSe voce nao iniciou esta acao, ignore esta mensagem.';
+      '\n\nSe você não iniciou esta ação, ignore esta mensagem.';
 
     const safeUrl = escapeHtml(actionUrl);
     const htmlBody =
@@ -173,7 +173,7 @@ export class TransactionalEmailDispatchService
       safeUrl +
       '">' +
       escapeHtml(copy.cta) +
-      '</a></p><p>Se voce nao iniciou esta acao, ignore esta mensagem.</p>';
+      '</a></p><p>Se você não iniciou esta ação, ignore esta mensagem.</p>';
 
     return { subject: copy.subject, textBody, htmlBody };
   }

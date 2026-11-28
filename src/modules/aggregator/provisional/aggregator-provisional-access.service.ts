@@ -132,7 +132,7 @@ export class AggregatorProvisionalAccessService {
 
   private requireGym(gymId?: string) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return gymId;
   }
@@ -140,7 +140,7 @@ export class AggregatorProvisionalAccessService {
   private requireOperator(actorUserId?: string) {
     if (!actorUserId) {
       throw new BadRequestException(
-        'Operador autenticado obrigatorio para acesso provisório',
+        'Operador autenticado obrigatório para acesso provisório',
       );
     }
     return actorUserId;
@@ -160,7 +160,7 @@ export class AggregatorProvisionalAccessService {
       }
     }
 
-    throw new ConflictException('Falha de concorrencia no acesso provisório');
+    throw new ConflictException('Falha de concorrência no acesso provisório');
   }
 
   private async recordDeniedDecision(
@@ -253,7 +253,7 @@ export class AggregatorProvisionalAccessService {
           });
 
           if (!authorization) {
-            throw new NotFoundException('Autorizacao de visita nao encontrada');
+            throw new NotFoundException('Autorização de visita não encontrada');
           }
 
           if (authorization.provisionalDecision) {
@@ -505,7 +505,7 @@ export class AggregatorProvisionalAccessService {
           });
 
           if (!authorization) {
-            throw new NotFoundException('Autorizacao de visita nao encontrada');
+            throw new NotFoundException('Autorização de visita não encontrada');
           }
 
           const decision = authorization.provisionalDecision;
@@ -514,12 +514,12 @@ export class AggregatorProvisionalAccessService {
             !decision ||
             decision.status !== AggregatorProvisionalDecisionStatus.APPROVED
           ) {
-            throw new ConflictException('Visita nao esta em estado provisório revalidavel');
+            throw new ConflictException('Visita não esta em estado provisório revalidável');
           }
 
           const snapshot = readPolicySnapshot(decision.metadata);
           if (!snapshot || !decision.expiresAt) {
-            throw new ConflictException('Snapshot da politica provisória invalido');
+            throw new ConflictException('Snapshot da política provisória inválido');
           }
 
           const now = new Date();

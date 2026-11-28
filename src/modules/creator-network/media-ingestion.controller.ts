@@ -40,7 +40,7 @@ export class MediaIngestionController {
       return { scope: CreatorRightsScope.TENANT, gymId: user.activeGymId };
     }
 
-    throw new ForbiddenException('Media scope invalido');
+    throw new ForbiddenException('Media scope inválido');
   }
 
   @Post(':scope/items/:contentId/assets/:assetId/ingestions')

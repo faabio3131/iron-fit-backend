@@ -35,7 +35,7 @@ export class FiscalA1DelegationService {
     });
     const cnpj = normalizeTrialCnpj(profile?.taxID ?? '');
     if (!cnpj) {
-      throw new ConflictException('CNPJ fiscal da academia nao verificado');
+      throw new ConflictException('CNPJ fiscal da academia não verificado');
     }
     const trial = await this.prisma.commercialTrialProvisioning.findFirst({
       where: { gymId, cnpj: { not: null } }, select: { cnpj: true },
@@ -50,21 +50,21 @@ export class FiscalA1DelegationService {
   private async connection(gymId: string) {
     if (this.runtime.current() !== IntegrationEnvironment.HOMOLOG) {
       throw new ServiceUnavailableException(
-        'Cadastro A1 delegado permitido apenas em homologacao',
+        'Cadastro A1 delegado permitido apenas em homologação',
       );
     }
     try {
       return await this.dispatch.resolveBridgeContext(gymId);
     } catch {
       throw new ServiceUnavailableException(
-        'Conexao fiscal canônica indisponivel',
+        'Conexão fiscal canônica indisponível',
       );
     }
   }
 
   async prepare(gymId: string, actorUserId: string) {
     if (!actorUserId || actorUserId.length > 128) {
-      throw new ConflictException('Usuario autorizado invalido');
+      throw new ConflictException('Usuário autorizado inválido');
     }
     const cnpj = await this.issuer(gymId);
     const connection = await this.connection(gymId);
@@ -77,7 +77,7 @@ export class FiscalA1DelegationService {
       );
     } catch {
       throw new ServiceUnavailableException(
-        'NFCore nao confirmou a delegacao segura A1',
+        'NFCore não confirmou a delegação segura A1',
       );
     }
     const token = response.delegation_token;
@@ -86,13 +86,13 @@ export class FiscalA1DelegationService {
         response.upload_path !== DIRECT_UPLOAD_PATH ||
         typeof token !== 'string' || !TOKEN.test(token) ||
         typeof expires !== 'string') {
-      throw new ServiceUnavailableException('Contrato de delegacao A1 invalido');
+      throw new ServiceUnavailableException('Contrato de delegação A1 inválido');
     }
     const expiresAt = Date.parse(expires);
     const now = Date.now();
     if (!Number.isFinite(expiresAt) || expiresAt <= now ||
         expiresAt > now + TTL_MS + 30_000) {
-      throw new ServiceUnavailableException('Delegacao A1 expirada ou divergente');
+      throw new ServiceUnavailableException('Delegação A1 expirada ou divergente');
     }
 
     const baseUrl = connection.context.configuration.baseUrl;
@@ -101,7 +101,7 @@ export class FiscalA1DelegationService {
     if (uploadUrl.protocol !== 'https:' || uploadUrl.origin !== base.origin ||
         uploadUrl.pathname !== DIRECT_UPLOAD_PATH ||
         uploadUrl.search || uploadUrl.hash) {
-      throw new ServiceUnavailableException('Destino de cofre A1 invalido');
+      throw new ServiceUnavailableException('Destino de cofre A1 inválido');
     }
     // Deliberately exclude token from audit/event/DB. It is returned only over
     // authenticated TLS to the requesting step-up OWNER, never as a URL query.
@@ -126,7 +126,7 @@ export class FiscalA1DelegationService {
   async withdraw(gymId: string, actorUserId: string, requestId: string) {
     if (!actorUserId || actorUserId.length > 128 ||
         typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
-      throw new ConflictException('Solicitacao de retirada A1 invalida');
+      throw new ConflictException('Solicitação de retirada A1 inválida');
     }
     const cnpj = await this.issuer(gymId);
     const connection = await this.connection(gymId);
@@ -139,11 +139,11 @@ export class FiscalA1DelegationService {
       );
     } catch {
       // Do not retry a destructive operation on an uncertain network outcome.
-      throw new ServiceUnavailableException('Retirada A1 nao confirmada; consulte o cofre antes de nova solicitacao');
+      throw new ServiceUnavailableException('Retirada A1 não confirmada; consulte o cofre antes de nova solicitação');
     }
     if (response.status !== 'WITHDRAWN' || response.official_revocation !== 'NOT_PERFORMED' ||
         response.official_homologation !== 'NOT_VERIFIED') {
-      throw new ServiceUnavailableException('Contrato de retirada A1 invalido');
+      throw new ServiceUnavailableException('Contrato de retirada A1 inválido');
     }
     await this.audit.record({
       gymId, userId: actorUserId, action: 'FISCAL_A1_VAULT_WITHDRAWN',
@@ -167,7 +167,7 @@ export class FiscalA1DelegationService {
         connection.context, randomUUID(),
       );
     } catch {
-      throw new ServiceUnavailableException('Leitura A1 no NFCore indisponivel');
+      throw new ServiceUnavailableException('Leitura A1 no NFCore indisponível');
     }
     const expires = response.expires_at;
     if ((response.status !== 'STORED' && response.status !== 'ABSENT') ||

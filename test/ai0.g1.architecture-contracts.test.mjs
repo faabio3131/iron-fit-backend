@@ -75,7 +75,7 @@ test('AI0 G1 validates zero-code GLOBAL and TENANT configuration contracts', () 
         scope: 'GLOBAL',
         tenantId: 'forbidden',
       }),
-    /GLOBAL nao aceita tenantId/,
+    /GLOBAL não aceita tenantId/,
   );
   assert.throws(
     () =>

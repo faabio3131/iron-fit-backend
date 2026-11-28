@@ -14,12 +14,12 @@ export class SchedulesService {
     });
 
     if (!gym) {
-      throw new NotFoundException('Academia nao encontrada');
+      throw new NotFoundException('Academia não encontrada');
     }
 
     if (dto.startTime >= dto.endTime) {
       throw new BadRequestException(
-        'Horario inicial deve ser anterior ao horario final',
+        'Horário inicial deve ser anterior ao horário final',
       );
     }
 
@@ -62,7 +62,7 @@ export class SchedulesService {
       'CANCELED',
     ]);
     if (filters.status && !allowedStatuses.has(filters.status)) {
-      throw new BadRequestException('Status de agendamento invalido');
+      throw new BadRequestException('Status de agendamento inválido');
     }
 
     const parseBoundary = (value: string | undefined, label: string) => {
@@ -70,7 +70,7 @@ export class SchedulesService {
       const parsed = new Date(value);
       if (Number.isNaN(parsed.getTime())) {
         throw new BadRequestException(
-          `Data ${label} invalida para consulta da agenda`,
+          `Data ${label} inválida para consulta da agenda`,
         );
       }
       return parsed;
@@ -80,7 +80,7 @@ export class SchedulesService {
     const to = parseBoundary(filters.to, 'final');
     if (from && to && from.getTime() > to.getTime()) {
       throw new BadRequestException(
-        'Data inicial nao pode ser posterior a data final',
+        'Data inicial não pode ser posterior a data final',
       );
     }
 
@@ -115,7 +115,7 @@ export class SchedulesService {
       select: { id: true },
     });
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
 
     return this.prisma.studentSchedule.findMany({
@@ -142,7 +142,7 @@ export class SchedulesService {
             });
 
             if (!student) {
-              throw new NotFoundException('Aluno nao encontrado');
+              throw new NotFoundException('Aluno não encontrado');
             }
 
             const slot = await tx.scheduleSlot.findFirst({
@@ -150,13 +150,13 @@ export class SchedulesService {
             });
 
             if (!slot) {
-              throw new NotFoundException('Horario nao encontrado');
+              throw new NotFoundException('Horário não encontrado');
             }
 
             const calendarDate = new Date(`${dto.date.slice(0, 10)}T00:00:00.000Z`);
             if (calendarDate.getUTCDay() !== slot.weekday) {
               throw new BadRequestException(
-                'Data escolhida nao corresponde ao dia da semana do horario',
+                'Data escolhida não corresponde ao dia da semana do horário',
               );
             }
 
@@ -170,7 +170,7 @@ export class SchedulesService {
             });
 
             if (existing) {
-              throw new BadRequestException('Aluno ja agendado neste horario');
+              throw new BadRequestException('Aluno já agendado neste horário');
             }
 
             const booked = await tx.studentSchedule.count({
@@ -207,7 +207,7 @@ export class SchedulesService {
       }
     }
 
-    throw new BadRequestException('Nao foi possivel concluir o agendamento');
+    throw new BadRequestException('Não foi possível concluir o agendamento');
   }
 
   async checkIn(id: string, gymId: string) {
@@ -221,11 +221,11 @@ export class SchedulesService {
     });
 
     if (!schedule) {
-      throw new NotFoundException('Agendamento nao encontrado');
+      throw new NotFoundException('Agendamento não encontrado');
     }
 
     if (schedule.status !== 'SCHEDULED') {
-      throw new BadRequestException('Agendamento nao pode receber check-in');
+      throw new BadRequestException('Agendamento não pode receber check-in');
     }
 
     // Compare the status at write time: concurrent check-ins must not both
@@ -238,7 +238,7 @@ export class SchedulesService {
       });
     } catch (error: any) {
       if (error?.code === 'P2025') {
-        throw new BadRequestException('Agendamento nao pode receber check-in');
+        throw new BadRequestException('Agendamento não pode receber check-in');
       }
       throw error;
     }

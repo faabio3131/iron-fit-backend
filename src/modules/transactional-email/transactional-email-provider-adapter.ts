@@ -57,7 +57,7 @@ export class TransactionalEmailProviderAdapterRegistry {
     const adapter = this.adapters.get(normalized);
     if (!adapter) {
       throw new ServiceUnavailableException(
-        'Adapter de e-mail nao implementado para ' + normalized,
+        'Adapter de e-mail não implementado para ' + normalized,
       );
     }
     return adapter;

@@ -104,7 +104,7 @@ test('CN3 requires a same-scope effective CN2 rights grant before cataloging man
     service,
     /requiresCreatorConsent[\s\S]*CreatorRightsConsentStatus\.ACTIVE/,
   );
-  assert.match(service, /Rights grant nao esta EFFECTIVE para catalogacao/);
+  assert.match(service, /Rights grant não esta EFFECTIVE para catalogação/);
 });
 
 test('CN3 creator association is authorship metadata and new association requires Creator ACTIVE', async () => {
@@ -116,7 +116,7 @@ test('CN3 creator association is authorship metadata and new association require
   assert.match(content, /rightsGrantId\s+String/);
   assert.match(
     service,
-    /dto\.creatorId[\s\S]*CreatorStatus\.ACTIVE[\s\S]*Novo conteudo associado a creator exige Creator ACTIVE/,
+    /dto\.creatorId[\s\S]*CreatorStatus\.ACTIVE[\s\S]*Novo conteúdo associado a creator exige Creator ACTIVE/,
   );
 });
 
@@ -129,7 +129,7 @@ test('CN3 canonical content creation is deterministic, idempotent and rejects di
   );
   assert.match(service, /creatorContent\.findUnique\([\s\S]*fingerprint/);
   assert.match(service, /sameDefinition/);
-  assert.match(service, /canonicalKey ja existe no escopo com definicao diferente/);
+  assert.match(service, /canonicalKey já existe no escopo com definição diferente/);
 });
 
 test('CN3 Media Asset is provider-neutral logical metadata with durable integrity identity', async () => {
@@ -161,7 +161,7 @@ test('CN3 revalidates effective rights before registering each Media Asset', asy
   assert.match(register, /scopedContent\(tx, context, contentId\)/);
   assert.match(register, /assertEffectiveRights\([\s\S]*content\.rightsGrantId[\s\S]*content\.relationKind/);
   assert.match(register, /contentId_integritySha256/);
-  assert.match(register, /Media asset com mesmo hash ja existe com metadados diferentes/);
+  assert.match(register, /Media asset com mesmo hash já existe com metadados diferentes/);
 });
 
 test('CN3 mutations are Serializable, retry known conflicts and audit content plus asset atomically', async () => {

@@ -173,7 +173,7 @@ test('cross-tenant gymId in student payload is rejected', async () => {
 
   await assert.rejects(
     () => service.create({ gymId: 'gym-b', name: 'A', email: 'a@b.com' }, 'gym-a'),
-    /Academia nao encontrada/,
+    /Academia não encontrada/,
   );
 });
 
@@ -185,7 +185,7 @@ test('invalid or already-used onboarding token is rejected', async () => {
 
   await assert.rejects(
     () => service.acceptInvite({ token: 'x'.repeat(43), password: 'SenhaNova123!' }),
-    /Convite invalido ou expirado/,
+    /Convite inválido ou expirado/,
   );
 });
 
@@ -304,7 +304,7 @@ test('student invite is atomically claimed before activation; replay cannot over
   const service = new StudentsService(prisma, auditMock(), entitlementsMock());
   const body = { token: 'a'.repeat(43), password: 'SenhaNova123!' };
   assert.deepEqual(await service.acceptInvite(body), { activated: true, userId: 'student-a' });
-  await assert.rejects(() => service.acceptInvite(body), /Convite invalido ou expirado/);
+  await assert.rejects(() => service.acceptInvite(body), /Convite inválido ou expirado/);
   assert.equal(claimCount, 2);
   assert.equal(passwordUpdates, 1);
 });

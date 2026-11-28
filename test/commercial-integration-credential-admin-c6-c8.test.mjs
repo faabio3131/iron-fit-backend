@@ -99,7 +99,7 @@ test('C6 tenant integration is gated by configurable effective plan entitlement'
   await assert.rejects(service.create(
     { scope:'TENANT', gymId:'gym-a' }, 'u',
     { currentPassword:'Strong-Pass-2026!', providerCode:'example_pay', authModel:'API_KEY', capabilities:['payments.charge'], secret:'s' },
-  ), /nao autoriza esta integracao/);
+  ), /não autoriza esta integração/);
   assert.equal(vaultCalls, 0);
 });
 

@@ -59,7 +59,7 @@ export class CreatorCommercialService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia no dominio comercial CN8');
+    throw new ConflictException('Falha de concorrência no domínio comercial CN8');
   }
 
   private fingerprint(payload: unknown) {
@@ -72,7 +72,7 @@ export class CreatorCommercialService {
   ) {
     if (context.scope === CreatorRightsScope.GLOBAL) {
       if (context.gymId !== null) {
-        throw new BadRequestException('Commercial GLOBAL nao aceita gymId');
+        throw new BadRequestException('Commercial GLOBAL não aceita gymId');
       }
       return;
     }
@@ -83,13 +83,13 @@ export class CreatorCommercialService {
       where: { id: context.gymId, active: true },
       select: { id: true },
     });
-    if (!gym) throw new ForbiddenException('Tenant ativo nao encontrado');
+    if (!gym) throw new ForbiddenException('Tenant ativo não encontrado');
   }
 
   private normalizeCurrency(currency: string) {
     const normalized = currency.trim().toUpperCase();
     if (!/^[A-Z]{3}$/.test(normalized)) {
-      throw new BadRequestException('currency deve usar codigo ISO de 3 letras');
+      throw new BadRequestException('currency deve usar código ISO de 3 letras');
     }
     return normalized;
   }
@@ -107,7 +107,7 @@ export class CreatorCommercialService {
       },
     });
     if (!agreement) {
-      throw new NotFoundException('Commercial agreement nao encontrado no escopo');
+      throw new NotFoundException('Commercial agreement não encontrado no escopo');
     }
     return agreement;
   }
@@ -140,7 +140,7 @@ export class CreatorCommercialService {
         },
       });
       if (!content) {
-        throw new NotFoundException('CreatorContent nao encontrado no escopo comercial');
+        throw new NotFoundException('CreatorContent não encontrado no escopo comercial');
       }
       const activeRights = content.rightsGrant.versions[0];
       if (!activeRights) {
@@ -148,7 +148,7 @@ export class CreatorCommercialService {
       }
       const now = new Date();
       if (activeRights.rightsHolder.status !== CreatorRightsHolderStatus.ACTIVE) {
-        throw new ConflictException('Beneficiario de rights nao esta ACTIVE');
+        throw new ConflictException('Beneficiário de rights não esta ACTIVE');
       }
       if (
         activeRights.validFrom > now ||
@@ -171,7 +171,7 @@ export class CreatorCommercialService {
       }
       if (activeRights.rightsHolderId !== dto.beneficiaryRightsHolderId) {
         throw new ConflictException(
-          'Beneficiario comercial deve ser o Rights Holder ACTIVE do conteudo',
+          'Beneficiário comercial deve ser o Rights Holder ACTIVE do conteúdo',
         );
       }
 
@@ -231,7 +231,7 @@ export class CreatorCommercialService {
     if (compensationMode === CreatorCompensationMode.FIXED_PER_EVENT) {
       if (!dto.fixedAmountMinor || dto.revenueShareBps !== undefined) {
         throw new BadRequestException(
-          'FIXED_PER_EVENT exige fixedAmountMinor e nao aceita revenueShareBps',
+          'FIXED_PER_EVENT exige fixedAmountMinor e não aceita revenueShareBps',
         );
       }
       return {
@@ -247,7 +247,7 @@ export class CreatorCommercialService {
     }
     if (dto.fixedAmountMinor !== undefined || !dto.revenueShareBps) {
       throw new BadRequestException(
-        'REVENUE_SHARE_BPS exige revenueShareBps e nao aceita fixedAmountMinor',
+        'REVENUE_SHARE_BPS exige revenueShareBps e não aceita fixedAmountMinor',
       );
     }
     return {
@@ -289,7 +289,7 @@ export class CreatorCommercialService {
           draft.termsSha256 === normalized.termsSha256;
         if (exact) return draft;
         throw new ConflictException(
-          'Agreement ja possui DRAFT diferente; nova alteracao exige resolver o DRAFT atual',
+          'Agreement já possui DRAFT diferente; nova alteração exige resolver o DRAFT atual',
         );
       }
       const latest = await tx.creatorCommercialRuleVersion.findFirst({
@@ -352,7 +352,7 @@ export class CreatorCommercialService {
       const target = await tx.creatorCommercialRuleVersion.findFirst({
         where: { id: ruleVersionId, agreementId },
       });
-      if (!target) throw new NotFoundException('Rule version nao encontrada');
+      if (!target) throw new NotFoundException('Rule version não encontrada');
       if (target.status === CreatorCommercialRuleStatus.ACTIVE) return target;
       if (target.status !== CreatorCommercialRuleStatus.DRAFT) {
         throw new ConflictException('Somente DRAFT pode ser ativado');
@@ -360,11 +360,11 @@ export class CreatorCommercialService {
       const now = new Date();
       if (target.effectiveFrom > now) {
         throw new ConflictException(
-          'Rule futura deve permanecer DRAFT ate effectiveFrom',
+          'Rule futura deve permanecer DRAFT até effectiveFrom',
         );
       }
       if (target.effectiveUntil && target.effectiveUntil <= now) {
-        throw new ConflictException('Rule ja expirou e nao pode ser ativada');
+        throw new ConflictException('Rule já expirou e não pode ser ativada');
       }
 
       const active = await tx.creatorCommercialRuleVersion.findFirst({
@@ -419,13 +419,13 @@ export class CreatorCommercialService {
       const target = await tx.creatorCommercialRuleVersion.findFirst({
         where: { id: ruleVersionId, agreementId },
       });
-      if (!target) throw new NotFoundException('Rule version nao encontrada');
+      if (!target) throw new NotFoundException('Rule version não encontrada');
       if (target.status === CreatorCommercialRuleStatus.REVOKED) {
         if (target.revocationReason === reason) return target;
-        throw new ConflictException('Rule ja REVOKED com motivo diferente');
+        throw new ConflictException('Rule já REVOKED com motivo diferente');
       }
       if (target.status === CreatorCommercialRuleStatus.SUPERSEDED) {
-        throw new ConflictException('Rule SUPERSEDED e historica/imutavel');
+        throw new ConflictException('Rule SUPERSEDED e historica/imutável');
       }
       const revoked = await tx.creatorCommercialRuleVersion.update({
         where: { id: target.id },
@@ -471,11 +471,11 @@ export class CreatorCommercialService {
         dto.revenueEvidenceSha256 !== undefined
       ) {
         throw new BadRequestException(
-          'FIXED_PER_EVENT nao aceita base de receita externa',
+          'FIXED_PER_EVENT não aceita base de receita externa',
         );
       }
       if (!rule.fixedAmountMinor || rule.fixedAmountMinor <= 0) {
-        throw new ConflictException('Rule FIXED persistida possui forma invalida');
+        throw new ConflictException('Rule FIXED persistida possui forma inválida');
       }
       return {
         fixedAmountMinor: rule.fixedAmountMinor as number,
@@ -495,17 +495,17 @@ export class CreatorCommercialService {
       !dto.revenueEvidenceSha256
     ) {
       throw new BadRequestException(
-        'REVENUE_SHARE_BPS exige receita elegivel e proveniencia completa',
+        'REVENUE_SHARE_BPS exige receita elegível e proveniência completa',
       );
     }
     if (!rule.revenueShareBps || rule.revenueShareBps < 1) {
-      throw new ConflictException('Rule REVENUE_SHARE persistida possui forma invalida');
+      throw new ConflictException('Rule REVENUE_SHARE persistida possui forma inválida');
     }
     const amountMinor = Math.floor(
       (dto.eligibleRevenueMinor * rule.revenueShareBps) / 10000,
     );
     if (amountMinor > MAX_MINOR_AMOUNT) {
-      throw new BadRequestException('Accrual excede limite monetario suportado');
+      throw new BadRequestException('Accrual excede limite monetário suportado');
     }
     return {
       fixedAmountMinor: null,
@@ -535,7 +535,7 @@ export class CreatorCommercialService {
           },
         },
       });
-      if (!event) throw new NotFoundException('CN7 usage event nao encontrado');
+      if (!event) throw new NotFoundException('CN7 usage event não encontrado');
       const session = event.usageSession;
       const attribution = session.attributionSnapshot;
       if (
@@ -555,7 +555,7 @@ export class CreatorCommercialService {
         throw new ForbiddenException('Usage event pertence a outro tenant');
       }
       if (session.contentId !== agreement.contentId) {
-        throw new ConflictException('Usage event nao pertence ao conteudo do agreement');
+        throw new ConflictException('Usage event não pertence ao conteúdo do agreement');
       }
       if (
         attribution.contentId !== session.contentId ||
@@ -567,7 +567,7 @@ export class CreatorCommercialService {
         attribution.rightsHolderId !== agreement.beneficiaryRightsHolderId
       ) {
         throw new ConflictException(
-          'Attribution Rights Holder diverge do beneficiario comercial',
+          'Attribution Rights Holder diverge do beneficiário comercial',
         );
       }
 
@@ -590,7 +590,7 @@ export class CreatorCommercialService {
       );
       if (!rule) {
         throw new ConflictException(
-          'Nenhuma rule comercial ativa e historicamente aplicavel ao evento CN7',
+          'Nenhuma rule comercial ativa e historicamente aplicável ao evento CN7',
         );
       }
 
@@ -622,7 +622,7 @@ export class CreatorCommercialService {
           return { accrual: existing, idempotent: true };
         }
         throw new ConflictException(
-          'Evento CN7 ja possui accrual divergente para esta rule',
+          'Evento CN7 já possui accrual divergente para esta rule',
         );
       }
 
@@ -708,7 +708,7 @@ export class CreatorCommercialService {
           replay.periodEnd.getTime() === periodEnd.getTime();
         if (exact) return { settlement: replay, idempotent: true };
         throw new ConflictException(
-          'settlementKey ja utilizado com parametros divergentes',
+          'settlementKey já utilizado com parâmetros divergentes',
         );
       }
 
@@ -720,7 +720,7 @@ export class CreatorCommercialService {
         },
       });
       if (!beneficiary) {
-        throw new NotFoundException('Beneficiario nao encontrado no escopo comercial');
+        throw new NotFoundException('Beneficiário não encontrado no escopo comercial');
       }
 
       const candidates = await tx.creatorCommercialAccrual.findMany({
@@ -738,7 +738,7 @@ export class CreatorCommercialService {
       const accruals = candidates.filter((item) => !item.settlementItem);
       if (accruals.length === 0) {
         throw new ConflictException(
-          'Nenhum accrual positivo e ainda nao liquidado no periodo',
+          'Nenhum accrual positivo e ainda não liquidado no período',
         );
       }
       const totalAmountMinor = accruals.reduce(
@@ -747,7 +747,7 @@ export class CreatorCommercialService {
       );
       if (totalAmountMinor > MAX_MINOR_AMOUNT) {
         throw new ConflictException(
-          'Settlement excede limite monetario; divida o periodo em lotes menores',
+          'Settlement excede limite monetário; divida o período em lotes menores',
         );
       }
       const fingerprint = this.fingerprint({
@@ -826,7 +826,7 @@ export class CreatorCommercialService {
     const settlementEvidenceSha256 = dto.settlementEvidenceSha256.toLowerCase();
     const settledAt = dto.settledAt ? new Date(dto.settledAt) : new Date();
     if (settledAt > new Date()) {
-      throw new BadRequestException('settledAt nao pode estar no futuro');
+      throw new BadRequestException('settledAt não pode estar no futuro');
     }
 
     return this.serializable(async (tx) => {
@@ -839,7 +839,7 @@ export class CreatorCommercialService {
         },
       });
       if (!settlement) {
-        throw new NotFoundException('Creator settlement nao encontrado no escopo');
+        throw new NotFoundException('Creator settlement não encontrado no escopo');
       }
       if (settlement.status === CreatorSettlementStatus.SETTLED) {
         const exact =
@@ -847,7 +847,7 @@ export class CreatorCommercialService {
           settlement.externalSettlementId === externalSettlementId &&
           settlement.settlementEvidenceSha256 === settlementEvidenceSha256;
         if (exact) return { settlement, idempotent: true };
-        throw new ConflictException('Settlement ja SETTLED com evidencia diferente');
+        throw new ConflictException('Settlement já SETTLED com evidência diferente');
       }
 
       const reusedExternalReference = await tx.creatorSettlementBatch.findFirst({
@@ -860,7 +860,7 @@ export class CreatorCommercialService {
       });
       if (reusedExternalReference) {
         throw new ConflictException(
-          'Referencia externa de settlement ja utilizada por outro lote',
+          'Referência externa de settlement já utilizada por outro lote',
         );
       }
 

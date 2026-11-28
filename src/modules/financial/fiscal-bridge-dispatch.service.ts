@@ -106,7 +106,7 @@ export class FiscalBridgeDispatchService {
     if (capable.length !== 1) {
       throw new ServiceUnavailableException(
         capable.length === 0
-          ? 'FM Fiscal Bridge GLOBAL nao configurado/homologado'
+          ? 'FM Fiscal Bridge GLOBAL não configurado/homologado'
           : 'FM Fiscal Bridge GLOBAL ambiguo',
       );
     }

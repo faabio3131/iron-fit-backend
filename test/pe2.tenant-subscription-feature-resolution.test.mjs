@@ -25,7 +25,7 @@ function makeService({ gym, subscription, transaction } = {}) {
   const capabilities = {
     requireForResolution: async (key) => {
       const definition = PRODUCT_FEATURE_CATALOG_V1.find((item) => item.key === key);
-      if (!definition) throw new Error('Capability nao canonica: ' + key);
+      if (!definition) throw new Error('Capability não canonica: ' + key);
       return definition;
     },
     listForResolution: async () => PRODUCT_FEATURE_CATALOG_V1,

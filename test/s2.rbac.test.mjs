@@ -106,7 +106,7 @@ test('Gym A actor cannot read Gym B through GET /gyms/:id service path', async (
 
   await assert.rejects(
     () => service.findOne('gym-b', 'gym-a', false),
-    /Academia nao encontrada/,
+    /Academia não encontrada/,
   );
 });
 
@@ -130,11 +130,11 @@ test('SUPER_ADMIN bound to Gym A cannot override selected tenant via query', () 
   }), 'gym-a');
   assert.throws(() => resolveTenantOperationGymId({
     activeGymId: 'gym-a', requestedGymId: 'gym-b', isSuperAdmin: true,
-  }), /Academia nao encontrada/);
+  }), /Academia não encontrada/);
   assert.equal(resolveTenantOperationGymId({
     activeGymId: null, requestedGymId: 'gym-b', isSuperAdmin: true,
   }), 'gym-b');
   assert.throws(() => resolveTenantOperationGymId({
     activeGymId: null, isSuperAdmin: true,
-  }), /Academia obrigatoria/);
+  }), /Academia obrigatória/);
 });

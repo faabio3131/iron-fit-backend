@@ -231,7 +231,7 @@ test('B Launch Matrix approval fails when a required human decision is missing',
       currentPassword: 'Strong-Pass-2026!',
       confirmation: 'APPROVE_LAUNCH_MATRIX',
     }),
-    /Decisao humana pendente: mobile\.android/,
+    /Decisão humana pendente: mobile\.android/,
   );
 });
 
@@ -262,7 +262,7 @@ test('B Launch Matrix approval rejects OUT capability still granted by a launch 
       currentPassword: 'Strong-Pass-2026!',
       confirmation: 'APPROVE_LAUNCH_MATRIX',
     }),
-    /provider\.wellhub nao e LAUNCH, mas capability continua concedida/,
+    /provider\.wellhub não e LAUNCH, mas capability continua concedida/,
   );
 });
 
@@ -311,7 +311,7 @@ test('B Launch Matrix approved matrices are immutable', async () => {
       decision: 'OUT',
       rationale: 'Explicitly outside launch scope',
     }, 'admin-a'),
-    /imutavel/,
+    /imutável/,
   );
 });
 

@@ -12,7 +12,7 @@ export class AccessTerminalService {
   constructor(private readonly db: PrismaService, private readonly access: AccessService) {}
 
   private async authorize(tx: Prisma.TransactionClient, gymId: string, actor: string, roles: RoleName[]) {
-    if (!gymId || !actor) throw new ForbiddenException('Academia e operador autenticados obrigatorios');
+    if (!gymId || !actor) throw new ForbiddenException('Academia e operador autenticados obrigatórios');
     const membership = await tx.userRole.findFirst({ where: {
       gymId, userId: actor, active: true, user: { active: true }, gym: { active: true },
       role: { name: { in: roles } },
@@ -26,7 +26,7 @@ export class AccessTerminalService {
         return await this.db.$transaction(action, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       } catch (error) {
         if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !['P2034', 'P2002'].includes(error.code)) throw error;
-        if (attempt === 2) throw new ConflictException('Operacao concorrente; repita com o mesmo identificador');
+        if (attempt === 2) throw new ConflictException('Operação concorrente; repita com o mesmo identificador');
       }
     }
     throw new ConflictException('Operação não confirmada');
@@ -39,7 +39,7 @@ export class AccessTerminalService {
       await this.authorize(tx, gymId, actor, ['OWNER', 'MANAGER', 'RECEPTION']);
       const previous = await tx.accessEvent.findUnique({ where: { gymId_requestId: { gymId, requestId: dto.requestId } } });
       if (previous) {
-        if (previous.requestFingerprint !== fingerprint) throw new ConflictException('Identificador ja utilizado para outra operacao');
+        if (previous.requestFingerprint !== fingerprint) throw new ConflictException('Identificador já utilizado para outra operação');
         return this.response(tx, gymId, previous);
       }
       const now = new Date();
@@ -50,12 +50,12 @@ export class AccessTerminalService {
           where: { tokenHash: createHash('sha256').update(dto.qrToken).digest('hex'), student: { gymId } },
           select: { studentId: true, active: true, expiresAt: true },
         });
-        if (!credential || !credential.active || (credential.expiresAt && credential.expiresAt <= now)) denial = 'Credencial invalida ou expirada';
+        if (!credential || !credential.active || (credential.expiresAt && credential.expiresAt <= now)) denial = 'Credencial inválida ou expirada';
         else studentId = credential.studentId;
       }
       const student = studentId ? await tx.student.findFirst({ where: { id: studentId, gymId }, select: { id: true, status: true } }) : null;
       if (!denial && !student) denial = 'Aluno não encontrado nesta academia';
-      if (!denial && student?.status !== 'ACTIVE') denial = 'Matricula inativa';
+      if (!denial && student?.status !== 'ACTIVE') denial = 'Matrícula inativa';
       if (!denial && student) denial = await accessMembershipDenial(tx, gymId, student.id, now);
       const assessed = !denial && student ? await tx.assessment.findFirst({ where: { studentId: student.id, student: { gymId } }, select: { id: true } }) : null;
       const warning = !denial && !assessed ? 'Avaliação física não cadastrada' : null;

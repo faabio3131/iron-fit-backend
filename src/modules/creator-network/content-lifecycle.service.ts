@@ -53,7 +53,7 @@ export class ContentLifecycleService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia no lifecycle de conteudo');
+    throw new ConflictException('Falha de concorrência no lifecycle de conteúdo');
   }
 
   private async assertContext(
@@ -62,7 +62,7 @@ export class ContentLifecycleService {
   ) {
     if (context.scope === CreatorRightsScope.GLOBAL) {
       if (context.gymId !== null) {
-        throw new BadRequestException('Lifecycle GLOBAL nao aceita gymId');
+        throw new BadRequestException('Lifecycle GLOBAL não aceita gymId');
       }
       return;
     }
@@ -74,7 +74,7 @@ export class ContentLifecycleService {
       where: { id: context.gymId, active: true },
       select: { id: true },
     });
-    if (!gym) throw new ForbiddenException('Tenant ativo nao encontrado');
+    if (!gym) throw new ForbiddenException('Tenant ativo não encontrado');
   }
 
   private fingerprint(payload: unknown) {
@@ -89,9 +89,9 @@ export class ContentLifecycleService {
     const content = await tx.creatorContent.findUnique({
       where: { id: contentId },
     });
-    if (!content) throw new NotFoundException('CreatorContent nao encontrado');
+    if (!content) throw new NotFoundException('CreatorContent não encontrado');
     if (content.scope !== context.scope || content.gymId !== context.gymId) {
-      throw new NotFoundException('CreatorContent nao encontrado no escopo ativo');
+      throw new NotFoundException('CreatorContent não encontrado no escopo ativo');
     }
     return content;
   }
@@ -119,18 +119,18 @@ export class ContentLifecycleService {
     });
     const active = grant?.versions[0];
     if (!grant || !active) {
-      throw new ConflictException('Rights grant nao esta EFFECTIVE para lifecycle');
+      throw new ConflictException('Rights grant não esta EFFECTIVE para lifecycle');
     }
 
     const now = new Date();
     if (active.rightsHolder.status !== CreatorRightsHolderStatus.ACTIVE) {
-      throw new ConflictException('Rights holder do conteudo nao esta ACTIVE');
+      throw new ConflictException('Rights holder do conteúdo não esta ACTIVE');
     }
     if (active.validFrom > now) {
-      throw new ConflictException('Rights grant ainda nao esta vigente');
+      throw new ConflictException('Rights grant ainda não esta vigente');
     }
     if (active.validUntil && active.validUntil <= now) {
-      throw new ConflictException('Rights grant do conteudo expirou');
+      throw new ConflictException('Rights grant do conteúdo expirou');
     }
     if (active.requiresCreatorConsent) {
       const validConsent = active.consents.some(
@@ -161,7 +161,7 @@ export class ContentLifecycleService {
     });
     if (!storage) {
       throw new ConflictException(
-        'Certificacao exige Media Asset com storage CN4 verificado no provider configurado',
+        'Certificação exige Media Asset com storage CN4 verificado no provider configurado',
       );
     }
     return storage;
@@ -239,7 +239,7 @@ export class ContentLifecycleService {
       orderBy: { version: 'desc' },
     });
     if (!version) {
-      throw new ConflictException('Conteudo nao possui versao APPROVED');
+      throw new ConflictException('Conteúdo não possui versão APPROVED');
     }
     return version;
   }
@@ -300,7 +300,7 @@ export class ContentLifecycleService {
         },
       },
     });
-    if (!content) throw new NotFoundException('CreatorContent nao encontrado');
+    if (!content) throw new NotFoundException('CreatorContent não encontrado');
     return content;
   }
 
@@ -312,14 +312,14 @@ export class ContentLifecycleService {
   ) {
     const editorialTitle = dto.editorialTitle.trim();
     if (!editorialTitle) {
-      throw new BadRequestException('editorialTitle nao pode ser vazio');
+      throw new BadRequestException('editorialTitle não pode ser vazio');
     }
 
     return this.serializable(async (tx) => {
       await this.assertContext(tx, context);
       const content = await this.scopedContent(tx, context, contentId);
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.RETIRED) {
-        throw new ConflictException('Conteudo RETIRED e terminal');
+        throw new ConflictException('Conteúdo RETIRED e terminal');
       }
 
       const existingDraft = await tx.creatorContentVersion.findFirst({
@@ -331,7 +331,7 @@ export class ContentLifecycleService {
       });
       if (existingDraft) {
         throw new ConflictException(
-          'Conteudo ja possui uma versao DRAFT aguardando review',
+          'Conteúdo já possui uma versão DRAFT aguardando review',
         );
       }
 
@@ -339,7 +339,7 @@ export class ContentLifecycleService {
         where: { id: dto.mediaAssetId },
       });
       if (!mediaAsset || mediaAsset.contentId !== contentId) {
-        throw new ConflictException('Media Asset nao pertence ao CreatorContent');
+        throw new ConflictException('Media Asset não pertence ao CreatorContent');
       }
 
       const latest = await tx.creatorContentVersion.findFirst({
@@ -401,14 +401,14 @@ export class ContentLifecycleService {
       await this.assertContext(tx, context);
       const content = await this.scopedContent(tx, context, contentId);
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.RETIRED) {
-        throw new ConflictException('Conteudo RETIRED nao aceita novo review');
+        throw new ConflictException('Conteúdo RETIRED não aceita novo review');
       }
 
       const version = await tx.creatorContentVersion.findFirst({
         where: { id: versionId, contentId },
         include: { review: true, mediaAsset: true },
       });
-      if (!version) throw new NotFoundException('Versao de conteudo nao encontrada');
+      if (!version) throw new NotFoundException('Versão de conteúdo não encontrada');
 
       if (version.status !== CreatorContentVersionStatus.DRAFT) {
         const existing = version.review;
@@ -432,7 +432,7 @@ export class ContentLifecycleService {
         ) {
           return { version, review: existing, idempotent: true };
         }
-        throw new ConflictException('Review de versao e imutavel');
+        throw new ConflictException('Review de versão e imutável');
       }
 
       if (quality.decision === CreatorContentModerationDecision.APPROVE) {
@@ -528,10 +528,10 @@ export class ContentLifecycleService {
         return content;
       }
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.SUSPENDED) {
-        throw new ConflictException('Conteudo SUSPENDED exige reativacao explicita');
+        throw new ConflictException('Conteúdo SUSPENDED exige reativação explicita');
       }
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.RETIRED) {
-        throw new ConflictException('Conteudo RETIRED e terminal');
+        throw new ConflictException('Conteúdo RETIRED e terminal');
       }
 
       const certification = await this.assertCertification(tx, context, content);
@@ -578,14 +578,14 @@ export class ContentLifecycleService {
       await this.assertContext(tx, context);
       const content = await this.scopedContent(tx, context, contentId);
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.RETIRED) {
-        throw new ConflictException('Conteudo RETIRED e terminal');
+        throw new ConflictException('Conteúdo RETIRED e terminal');
       }
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.DRAFT) {
-        throw new ConflictException('Conteudo DRAFT nao pode ser suspenso');
+        throw new ConflictException('Conteúdo DRAFT não pode ser suspenso');
       }
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.SUSPENDED) {
         if (content.lifecycleReason === reason) return content;
-        throw new ConflictException('Conteudo ja SUSPENDED com motivo diferente');
+        throw new ConflictException('Conteúdo já SUSPENDED com motivo diferente');
       }
 
       const invalidated = await this.unpublishMappings(
@@ -633,10 +633,10 @@ export class ContentLifecycleService {
         return content;
       }
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.DRAFT) {
-        throw new ConflictException('Conteudo DRAFT exige activate, nao reactivate');
+        throw new ConflictException('Conteúdo DRAFT exige activate, não reactivate');
       }
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.RETIRED) {
-        throw new ConflictException('Conteudo RETIRED e terminal');
+        throw new ConflictException('Conteúdo RETIRED e terminal');
       }
 
       const certification = await this.assertCertification(tx, context, content);
@@ -687,7 +687,7 @@ export class ContentLifecycleService {
       const content = await this.scopedContent(tx, context, contentId);
       if (content.lifecycleStatus === CreatorContentLifecycleStatus.RETIRED) {
         if (content.lifecycleReason === reason) return content;
-        throw new ConflictException('Conteudo RETIRED e terminal');
+        throw new ConflictException('Conteúdo RETIRED e terminal');
       }
 
       const invalidated = await this.unpublishMappings(

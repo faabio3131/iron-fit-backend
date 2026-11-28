@@ -50,7 +50,7 @@ export class CreatorOperationsController {
         gymId: user.activeGymId,
       };
     }
-    throw new ForbiddenException('Creator Operations scope invalido');
+    throw new ForbiddenException('Creator Operations scope inválido');
   }
 
   @Get(':scope/overview')

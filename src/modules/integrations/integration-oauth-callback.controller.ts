@@ -20,7 +20,7 @@ export class IntegrationOAuthCallbackController {
   ) {
     if (providerError) {
       throw new BadRequestException(
-        'Autorizacao OAuth nao concluida pelo provider',
+        'Autorização OAuth não concluída pelo provider',
       );
     }
     if (!state || !code) {

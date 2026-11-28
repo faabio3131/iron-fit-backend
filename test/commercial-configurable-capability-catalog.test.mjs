@@ -195,7 +195,7 @@ test('retiring capability blocks new plans but preserves historical resolution s
   await service.retire(record.key, 'super-admin-a');
   await assert.rejects(
     service.requireActive(record.key),
-    /aposentada nao pode entrar em novo plano/,
+    /aposentada não pode entrar em novo plano/,
   );
 
   const historical = await service.requireForResolution(record.key);

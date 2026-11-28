@@ -105,7 +105,7 @@ test('C14 requester cannot approve own break-glass request', async () => {
       mfaCode: '123456',
       confirmation: 'APPROVE_BREAK_GLASS',
     }),
-    /nao pode aprovar o proprio/,
+    /não pode aprovar o próprio/,
   );
 });
 
@@ -319,7 +319,7 @@ test('C14 rejects likely secret material in human justification', async () => {
       reason: 'Incident requires token=super-secret-value for diagnosis',
       ttlSeconds: 120,
     }),
-    /nao pode conter credenciais/,
+    /não pode conter credenciais/,
   );
   assert.equal(connectionRead, false);
 });

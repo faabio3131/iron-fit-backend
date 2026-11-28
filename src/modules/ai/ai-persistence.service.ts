@@ -44,7 +44,7 @@ export class AiPersistenceService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia na persistencia AI0');
+    throw new ConflictException('Falha de concorrência na persistência AI0');
   }
 
   async createConfigurationProfile(
@@ -59,7 +59,7 @@ export class AiPersistenceService {
           where: { id: validated.tenantId, active: true },
           select: { id: true },
         });
-        if (!gym) throw new ForbiddenException('Tenant ativo nao encontrado');
+        if (!gym) throw new ForbiddenException('Tenant ativo não encontrado');
       }
 
       const latest = await tx.aiConfigurationProfile.findFirst({
@@ -74,7 +74,7 @@ export class AiPersistenceService {
       const expectedVersion = (latest?.version ?? 0) + 1;
       if (validated.version !== expectedVersion) {
         throw new ConflictException(
-          `Versao de configuracao invalida; esperado ${expectedVersion}`,
+          `Versão de configuração inválida; esperado ${expectedVersion}`,
         );
       }
 
@@ -144,7 +144,7 @@ export class AiPersistenceService {
           existing.capability === input.capability &&
           existing.inputHash === input.inputHash;
         if (!sameFact) {
-          throw new ConflictException('requestId ja vinculado a outra execucao de IA');
+          throw new ConflictException('requestId já vinculado a outra execução de IA');
         }
         return existing;
       }
@@ -153,7 +153,7 @@ export class AiPersistenceService {
         const profile = await tx.aiConfigurationProfile.findUnique({
           where: { id: input.configurationProfileId },
         });
-        if (!profile) throw new ConflictException('Perfil de configuracao nao encontrado');
+        if (!profile) throw new ConflictException('Perfil de configuração não encontrado');
         const scopeMatches =
           profile.scope === (input.configurationScope as PrismaAiConfigurationScope) &&
           (profile.scope === PrismaAiConfigurationScope.GLOBAL || profile.gymId === input.tenantId);
@@ -163,7 +163,7 @@ export class AiPersistenceService {
           profile.modelCode === input.modelCode &&
           profile.version === input.configurationVersion;
         if (!scopeMatches || !provenanceMatches) {
-          throw new ConflictException('Perfil de configuracao nao corresponde a proveniencia');
+          throw new ConflictException('Perfil de configuração não corresponde a proveniência');
         }
       }
 
@@ -233,7 +233,7 @@ export class AiPersistenceService {
       throw new ConflictException('outputHash deve ser SHA-256 hexadecimal');
     }
     if (!Number.isInteger(input.latencyMs) || input.latencyMs < 0) {
-      throw new ConflictException('latencyMs invalido');
+      throw new ConflictException('latencyMs inválido');
     }
     if (input.confidence !== undefined && (input.confidence < 0 || input.confidence > 1)) {
       throw new ConflictException('confidence fora do intervalo 0..1');

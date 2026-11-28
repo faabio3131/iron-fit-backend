@@ -94,7 +94,7 @@ test('real communication, integration and security sources preserve provenance a
   assert.equal(queries.message.where.status, 'FAILED');
   assert.deepEqual(queries.message.where.channel.in, ['EMAIL', 'WHATSAPP']);
   assert.deepEqual(queries.integration.where, { scope: 'TENANT', gymId: { not: null }, environment: 'HOMOLOG', status: 'DEGRADED' });
-  assert.deepEqual(queries.access.where, { allowed: false, denialReason: { in: ['Replay detectado', 'Autenticacao do dispositivo invalida'] } });
+  assert.deepEqual(queries.access.where, { allowed: false, denialReason: { in: ['Replay detectado', 'Autenticação do dispositivo inválida'] } });
   assert.deepEqual(calls.map((c) => c.gymId).sort(), ['a', 'b', 'c']);
   assert.equal(calls.find((c) => c.key === 'suspiciousAccess').resourceType, 'AccessEvent');
   for (const q of Object.values(queries)) {

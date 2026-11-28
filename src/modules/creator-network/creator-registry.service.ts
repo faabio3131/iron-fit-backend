@@ -40,7 +40,7 @@ export class CreatorRegistryService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia ao governar creator');
+    throw new ConflictException('Falha de concorrência ao governar creator');
   }
 
   async findAll() {
@@ -63,7 +63,7 @@ export class CreatorRegistryService {
         },
       },
     });
-    if (!creator) throw new NotFoundException('Creator nao encontrado');
+    if (!creator) throw new NotFoundException('Creator não encontrado');
     return creator;
   }
 
@@ -76,7 +76,7 @@ export class CreatorRegistryService {
       const existing = await tx.creator.findUnique({ where: { slug } });
       if (existing) {
         if (existing.displayName === displayName && existing.bio === bio) return existing;
-        throw new ConflictException('creator slug ja existe com definicao diferente');
+        throw new ConflictException('creator slug já existe com definição diferente');
       }
 
       const creator = await tx.creator.create({
@@ -118,7 +118,7 @@ export class CreatorRegistryService {
 
     return this.serializable(async (tx) => {
       const creator = await tx.creator.findUnique({ where: { id: creatorId } });
-      if (!creator) throw new NotFoundException('Creator nao encontrado');
+      if (!creator) throw new NotFoundException('Creator não encontrado');
       if (creator.status === target) return creator;
       if (creator.status === CreatorStatus.RETIRED) {
         throw new ConflictException('Creator RETIRED possui lifecycle terminal');
@@ -129,7 +129,7 @@ export class CreatorRegistryService {
           creator.status !== CreatorStatus.PENDING &&
           creator.status !== CreatorStatus.SUSPENDED
         ) {
-          throw new ConflictException('Transicao para ACTIVE nao autorizada');
+          throw new ConflictException('Transição para ACTIVE não autorizada');
         }
         const verifiedIdentities = await tx.creatorIdentity.count({
           where: {
@@ -149,12 +149,12 @@ export class CreatorRegistryService {
           throw new ConflictException('Somente Creator ACTIVE pode ser suspenso');
         }
         if (!reason) {
-          throw new BadRequestException('Suspensao exige motivo auditavel');
+          throw new BadRequestException('Suspensão exige motivo auditável');
         }
       }
 
       if (target === CreatorStatus.RETIRED && !reason) {
-        throw new BadRequestException('Retirement exige motivo auditavel');
+        throw new BadRequestException('Retirement exige motivo auditável');
       }
 
       const updated = await tx.creator.update({
@@ -191,9 +191,9 @@ export class CreatorRegistryService {
 
     return this.serializable(async (tx) => {
       const creator = await tx.creator.findUnique({ where: { id: creatorId } });
-      if (!creator) throw new NotFoundException('Creator nao encontrado');
+      if (!creator) throw new NotFoundException('Creator não encontrado');
       if (creator.status === CreatorStatus.RETIRED) {
-        throw new ConflictException('Creator RETIRED nao recebe nova identidade');
+        throw new ConflictException('Creator RETIRED não recebe nova identidade');
       }
 
       const existing = await tx.creatorIdentity.findUnique({
@@ -206,7 +206,7 @@ export class CreatorRegistryService {
       });
       if (existing) {
         if (existing.creatorId === creatorId) return existing;
-        throw new ConflictException('Identidade ja vinculada a outro Creator');
+        throw new ConflictException('Identidade já vinculada a outro Creator');
       }
 
       const identity = await tx.creatorIdentity.create({
@@ -250,15 +250,15 @@ export class CreatorRegistryService {
   ) {
     return this.serializable(async (tx) => {
       const creator = await tx.creator.findUnique({ where: { id: creatorId } });
-      if (!creator) throw new NotFoundException('Creator nao encontrado');
+      if (!creator) throw new NotFoundException('Creator não encontrado');
       if (creator.status === CreatorStatus.RETIRED) {
-        throw new ConflictException('Creator RETIRED nao pode verificar identidade');
+        throw new ConflictException('Creator RETIRED não pode verificar identidade');
       }
 
       const identity = await tx.creatorIdentity.findFirst({
         where: { id: identityId, creatorId },
       });
-      if (!identity) throw new NotFoundException('CreatorIdentity nao encontrada');
+      if (!identity) throw new NotFoundException('CreatorIdentity não encontrada');
       if (identity.status === CreatorIdentityStatus.VERIFIED) return identity;
       if (identity.status === CreatorIdentityStatus.REVOKED) {
         throw new ConflictException('Identidade REVOKED possui lifecycle terminal');
@@ -303,12 +303,12 @@ export class CreatorRegistryService {
 
     return this.serializable(async (tx) => {
       const creator = await tx.creator.findUnique({ where: { id: creatorId } });
-      if (!creator) throw new NotFoundException('Creator nao encontrado');
+      if (!creator) throw new NotFoundException('Creator não encontrado');
 
       const identity = await tx.creatorIdentity.findFirst({
         where: { id: identityId, creatorId },
       });
-      if (!identity) throw new NotFoundException('CreatorIdentity nao encontrada');
+      if (!identity) throw new NotFoundException('CreatorIdentity não encontrada');
 
       if (identity.status === CreatorIdentityStatus.REVOKED) {
         return { creator, identity };

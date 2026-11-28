@@ -37,7 +37,7 @@ test('new four-tier student enrollment fails closed on missing or noncanonical c
   {kind:'LIMIT',source:'PLAN_ENTITLEMENT',value:null},
  ]) {
   const {service}=harness('IRON_ENTERPRISE',entitlement);
-  await assert.rejects(()=>service.activeStudentLimit('gym-one'),/Limite de alunos do plano nao configurado/);
+  await assert.rejects(()=>service.activeStudentLimit('gym-one'),/Limite de alunos do plano não configurado/);
  }
 });
 

@@ -173,11 +173,11 @@ export class AiMonthlyQuotaService {
     if (!units || input.paymentStatus !== 'PAID'
       || !/^[A-Za-z0-9:_-]{8,160}$/.test(input.sourceInvoiceId ?? '')
       || !input.tenantId?.trim()) {
-      throw new BadRequestException('Pacote IA ou comprovacao financeira invalida');
+      throw new BadRequestException('Pacote IA ou comprovação financeira inválida');
     }
     const snapshot = await this.usage(input.tenantId, 'WORKOUT_GENERATION');
     if (!snapshot.periodStart || !snapshot.periodEnd)
-      throw new BadRequestException('Academia sem assinatura ativa para creditos de IA');
+      throw new BadRequestException('Academia sem assinatura ativa para créditos de IA');
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       try {
         return await this.prisma.$transaction(async (tx) => {
@@ -185,14 +185,14 @@ export class AiMonthlyQuotaService {
           const reversal = await tx.aiCreditRevocation.findUnique({
             where: { sourceInvoiceId: input.sourceInvoiceId },
           });
-          if (reversal) throw new ConflictException('Referencia financeira de IA revogada');
+          if (reversal) throw new ConflictException('Referência financeira de IA revogada');
           const existing = await tx.aiCreditGrant.findUnique({
             where: { sourceInvoiceId: input.sourceInvoiceId },
           });
           if (existing) {
             if (existing.tenantId !== input.tenantId
               || existing.packageCode !== input.packageCode || existing.revokedAt)
-              throw new ConflictException('Referencia financeira de IA ja utilizada');
+              throw new ConflictException('Referência financeira de IA já utilizada');
             return { idempotent: true, grantId: existing.id, units: existing.units };
           }
           // Never accept settled money and then refuse the matching finite credit pack.
@@ -216,13 +216,13 @@ export class AiMonthlyQuotaService {
         throw error;
       }
     }
-    throw new ConflictException('Concorrencia no credito adicional de IA');
+    throw new ConflictException('Concorrência no crédito adicional de IA');
   }
 
   /** Refund/reversal sent by FM Command invalidates unused extra credits, without deleting the audit trail. */
   async revokePaidWorkoutPack(input: { tenantId: string; sourceInvoiceId: string }) {
     if (!input.tenantId?.trim() || !/^[A-Za-z0-9:_-]{8,160}$/.test(input.sourceInvoiceId ?? ''))
-      throw new BadRequestException('Referencia financeira invalida');
+      throw new BadRequestException('Referência financeira inválida');
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       try {
         return await this.prisma.$transaction(async (tx) => {
@@ -230,7 +230,7 @@ export class AiMonthlyQuotaService {
           const reversal = await tx.aiCreditRevocation.findUnique({ where: { sourceInvoiceId: input.sourceInvoiceId } });
           if ((grant && grant.tenantId !== input.tenantId) ||
               (reversal && reversal.tenantId !== input.tenantId))
-            throw new ConflictException('Credito pertence a outra academia');
+            throw new ConflictException('Crédito pertence a outra academia');
           // Record a tombstone even if no GRANT has arrived. Serializable
           // isolation and retry cover a concurrent grant/refund write skew.
           if (!reversal) {
@@ -261,6 +261,6 @@ export class AiMonthlyQuotaService {
         throw error;
       }
     }
-    throw new ConflictException('Concorrencia na revogacao de credito de IA');
+    throw new ConflictException('Concorrência na revogação de crédito de IA');
   }
 }

@@ -45,9 +45,9 @@ function sameSecret(left: string, right: string): boolean {
 
 function assertValue(value: string): Buffer {
   const bytes = Buffer.from(value ?? '', 'utf8');
-  if (!bytes.length) throw new ConflictException('Segredo de integracao vazio');
+  if (!bytes.length) throw new ConflictException('Segredo de integração vazio');
   if (bytes.length > MAX_SECRET_BYTES) {
-    throw new ConflictException('Segredo de integracao excede limite de 25 KB');
+    throw new ConflictException('Segredo de integração excede limite de 25 KB');
   }
   return bytes;
 }
@@ -66,16 +66,16 @@ export class LocalEncryptedIntegrationSecretVaultAdapter implements IntegrationS
     try {
       const metadata = await stat(settings.masterKeyFile);
       if (!metadata.isFile() || (metadata.mode & 0o077) !== 0) {
-        throw new Error('permissoes inseguras');
+        throw new Error('permissões inseguras');
       }
       const raw = (await readFile(settings.masterKeyFile, 'utf8')).trim();
       const key = /^[a-f0-9]{64}$/i.test(raw)
         ? Buffer.from(raw, 'hex')
         : Buffer.from(raw, 'base64');
-      if (key.length !== 32) throw new Error('tamanho invalido');
+      if (key.length !== 32) throw new Error('tamanho inválido');
       return key;
     } catch {
-      throw new ServiceUnavailableException('Chave mestra do LOCAL_ENCRYPTED Vault indisponivel');
+      throw new ServiceUnavailableException('Chave mestra do LOCAL_ENCRYPTED Vault indisponível');
     }
   }
 
@@ -86,10 +86,10 @@ export class LocalEncryptedIntegrationSecretVaultAdapter implements IntegrationS
       await access(settings.directory, fsConstants.R_OK | fsConstants.W_OK | fsConstants.X_OK);
       const metadata = await stat(settings.directory);
       if (!metadata.isDirectory() || (metadata.mode & 0o077) !== 0) {
-        throw new Error('diretorio inseguro');
+        throw new Error('diretório inseguro');
       }
     } catch {
-      throw new ServiceUnavailableException('Diretorio do LOCAL_ENCRYPTED Vault indisponivel');
+      throw new ServiceUnavailableException('Diretório do LOCAL_ENCRYPTED Vault indisponível');
     }
     return { settings, key: await this.key(settings) };
   }
@@ -118,7 +118,7 @@ export class LocalEncryptedIntegrationSecretVaultAdapter implements IntegrationS
   private decrypt(record: EncryptedRecord, expectedReference: string, key: Buffer): string {
     if (record.format !== RECORD_FORMAT || record.algorithm !== 'aes-256-gcm'
       || record.reference !== expectedReference || !Number.isSafeInteger(record.version)
-      || record.version < 1) throw new Error('registro invalido');
+      || record.version < 1) throw new Error('registro inválido');
     const decipher = createDecipheriv(
       'aes-256-gcm', key, Buffer.from(record.nonce, 'base64'),
     );
@@ -136,7 +136,7 @@ export class LocalEncryptedIntegrationSecretVaultAdapter implements IntegrationS
       const record = JSON.parse(serialized) as EncryptedRecord;
       return { record, value: this.decrypt(record, reference, key) };
     } catch {
-      throw new ServiceUnavailableException('Segredo indisponivel no LOCAL_ENCRYPTED Vault');
+      throw new ServiceUnavailableException('Segredo indisponível no LOCAL_ENCRYPTED Vault');
     }
   }
 
@@ -184,7 +184,7 @@ export class LocalEncryptedIntegrationSecretVaultAdapter implements IntegrationS
       if (input.expectedVersion === undefined) {
         if (existing) {
           if (!sameSecret(existing.value, input.value)) {
-            throw new ConflictException('secretReference ja existe com outro conteudo');
+            throw new ConflictException('secretReference já existe com outro conteúdo');
           }
           return { version: existing.record.version, expiresAt: null };
         }
@@ -193,7 +193,7 @@ export class LocalEncryptedIntegrationSecretVaultAdapter implements IntegrationS
       }
 
       if (!existing || existing.record.version !== input.expectedVersion) {
-        throw new ConflictException('Versao esperada do segredo diverge do Vault');
+        throw new ConflictException('Versão esperada do segredo diverge do Vault');
       }
       const version = input.expectedVersion + 1;
       await this.atomicWrite(path, this.encrypt(reference, version, value, key));

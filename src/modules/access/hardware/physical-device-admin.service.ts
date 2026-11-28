@@ -20,7 +20,7 @@ export class PhysicalDeviceAdminService {
   }
 
   async register(gymId: string, actorId: string, dto: RegisterPhysicalDeviceDto) {
-    if (!gymId || !actorId) throw new ConflictException('Identidade/academia obrigatoria');
+    if (!gymId || !actorId) throw new ConflictException('Identidade/academia obrigatória');
     const device = await this.prisma.accessDevice.create({
       data: {
         gymId,
@@ -48,15 +48,15 @@ export class PhysicalDeviceAdminService {
     deviceId: string,
     dto: ConfigurePhysicalFirmwareDto,
   ) {
-    if (!gymId || !actorId) throw new ConflictException('Identidade/academia obrigatoria');
+    if (!gymId || !actorId) throw new ConflictException('Identidade/academia obrigatória');
     const firmwareVersion = dto.firmwareVersion.trim();
-    if (!firmwareVersion) throw new ConflictException('Versao do firmware obrigatoria');
+    if (!firmwareVersion) throw new ConflictException('Versão do firmware obrigatória');
     return this.prisma.$transaction(async (tx) => {
       const device = await tx.accessDevice.findFirst({
         where: { id: deviceId, gymId, active: false },
         select: { id: true, firmwareVersion: true },
       });
-      if (!device) throw new NotFoundException('Dispositivo inativo nao encontrado');
+      if (!device) throw new NotFoundException('Dispositivo inativo não encontrado');
       if (device.firmwareVersion === firmwareVersion) return { id: device.id, firmwareVersion };
       const updated = await tx.accessDevice.updateMany({
         where: { id: device.id, gymId, active: false },
@@ -66,7 +66,7 @@ export class PhysicalDeviceAdminService {
           certificationRef: null,
         },
       });
-      if (updated.count !== 1) throw new ConflictException('Dispositivo alterado durante a configuracao');
+      if (updated.count !== 1) throw new ConflictException('Dispositivo alterado durante a configuração');
       await this.audit.record({
         gymId, userId: actorId, action: 'ACCESS_DEVICE_FIRMWARE_CONFIGURED',
         entity: 'AccessDevice', entityId: device.id,
@@ -78,19 +78,19 @@ export class PhysicalDeviceAdminService {
   }
 
   async setActive(gymId: string, actorId: string, deviceId: string, active: boolean) {
-    if (!gymId || !actorId) throw new ConflictException('Identidade/academia obrigatoria');
+    if (!gymId || !actorId) throw new ConflictException('Identidade/academia obrigatória');
     const device = await this.prisma.accessDevice.findFirst({
       where: { id: deviceId, gymId },
     });
-    if (!device) throw new NotFoundException('Dispositivo nao encontrado');
+    if (!device) throw new NotFoundException('Dispositivo não encontrado');
     if (device.active === active) return { id: device.id, active };
     if (active) {
       if (!device.deviceTokenHash || !device.manufacturer || !device.model || !device.firmwareVersion) {
-        throw new ConflictException('Dispositivo ainda nao provisionado');
+        throw new ConflictException('Dispositivo ainda não provisionado');
       }
       // No tenant may activate unverified hardware by merely selecting a brand.
       if (device.certificationStatus !== 'PRODUCTION_HOMOLOGATED' || !device.certificationRef) {
-        throw new ConflictException('Homologacao externa do modelo/firmware obrigatoria');
+        throw new ConflictException('Homologação externa do modelo/firmware obrigatória');
       }
       if (['TOPDATA', 'HENRY', 'DIMEP'].includes(device.manufacturer)) {
         // The SDK runs in the gym LAN; its reverse-poll client does not exist
@@ -104,7 +104,7 @@ export class PhysicalDeviceAdminService {
         model: device.model,
         protocolVersion: device.firmwareVersion,
       })) {
-        throw new ConflictException('Modelo ou firmware de catraca nao homologado');
+        throw new ConflictException('Modelo ou firmware de catraca não homologado');
       }
       }
     }

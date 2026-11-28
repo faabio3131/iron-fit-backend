@@ -28,8 +28,8 @@ test('staff readback requires scoped student and never returns data for another 
   assert.deepEqual(calls[1][1].take,30);
   assert.deepEqual(Object.keys(calls[1][1].select).sort(),
     ['completedAt','completedSets','id','sessionId','sessionName','source','workoutGoal','workoutId']);
-  await assert.rejects(()=>service.getWorkoutExecutions('student-a','gym-b'),/Aluno nao encontrado/);
-  await assert.rejects(()=>service.getWorkoutExecutions('student-a',null),/Aluno nao encontrado/);
+  await assert.rejects(()=>service.getWorkoutExecutions('student-a','gym-b'),/Aluno não encontrado/);
+  await assert.rejects(()=>service.getWorkoutExecutions('student-a',null),/Aluno não encontrado/);
   assert.equal(calls.filter(([key])=>key==='executions').length,1);
 });
 

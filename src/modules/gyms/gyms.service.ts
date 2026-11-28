@@ -17,7 +17,7 @@ export class GymsService {
     });
 
     if (existing) {
-      throw new ConflictException('Slug ja existe');
+      throw new ConflictException('Slug já existe');
     }
 
     const gym = await this.prisma.gym.create({
@@ -58,7 +58,7 @@ export class GymsService {
     isSuperAdmin = false,
   ) {
     if (!isSuperAdmin && (!activeGymId || id !== activeGymId)) {
-      throw new NotFoundException('Academia nao encontrada');
+      throw new NotFoundException('Academia não encontrada');
     }
 
     const gym = await this.prisma.gym.findUnique({
@@ -66,7 +66,7 @@ export class GymsService {
     });
 
     if (!gym) {
-      throw new NotFoundException('Academia nao encontrada');
+      throw new NotFoundException('Academia não encontrada');
     }
 
     return gym;

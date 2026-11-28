@@ -14,11 +14,11 @@ export class CreatorMediaProviderRegistry {
   register(provider: CreatorMediaProvider) {
     const providerCode = provider.providerCode.trim().toLowerCase();
     if (!PROVIDER_CODE_PATTERN.test(providerCode)) {
-      throw new ConflictException('Media providerCode invalido');
+      throw new ConflictException('Media providerCode inválido');
     }
     if (this.providers.has(providerCode)) {
       throw new ConflictException(
-        `Media provider ${providerCode} ja esta registrado`,
+        `Media provider ${providerCode} já esta registrado`,
       );
     }
     this.providers.set(providerCode, provider);
@@ -30,7 +30,7 @@ export class CreatorMediaProviderRegistry {
       .toLowerCase();
     if (!providerCode) {
       throw new ServiceUnavailableException(
-        'Media provider IRON ainda nao esta configurado/homologado',
+        'Media provider IRON ainda não esta configurado/homologado',
       );
     }
     return this.getByCode(providerCode);
@@ -41,7 +41,7 @@ export class CreatorMediaProviderRegistry {
     const provider = this.providers.get(normalized);
     if (!provider) {
       throw new ServiceUnavailableException(
-        `Media provider ${normalized} nao esta registrado/homologado`,
+        `Media provider ${normalized} não esta registrado/homologado`,
       );
     }
     return provider;

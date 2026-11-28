@@ -16,7 +16,7 @@ export class CommunicationService {
     });
 
     if (!gym) {
-      throw new NotFoundException('Academia nao encontrada');
+      throw new NotFoundException('Academia não encontrada');
     }
 
     return this.prisma.communicationTemplate.create({
@@ -44,14 +44,14 @@ export class CommunicationService {
     });
 
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
     // A queue entry is itself a persisted communication request. Enforce
     // enrollment and the student's express communication consent at intake,
     // not solely in the later dispatch worker or browser. The dispatcher
     // must keep rechecking consent because it can be revoked after intake.
     if (student.status !== 'ACTIVE' || student.consentComm !== true) {
-      throw new BadRequestException('Aluno sem matricula ativa ou consentimento para comunicacao');
+      throw new BadRequestException('Aluno sem matrícula ativa ou consentimento para comunicação');
     }
 
     if (dto.templateId) {
@@ -60,7 +60,7 @@ export class CommunicationService {
       });
 
       if (!template) {
-        throw new NotFoundException('Template nao encontrado');
+        throw new NotFoundException('Template não encontrado');
       }
     }
 
@@ -95,7 +95,7 @@ export class CommunicationService {
     });
 
     if (!gym) {
-      throw new NotFoundException('Academia nao encontrada');
+      throw new NotFoundException('Academia não encontrada');
     }
 
     return this.prisma.communicationAutomation.create({

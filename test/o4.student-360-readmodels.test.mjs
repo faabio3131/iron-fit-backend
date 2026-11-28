@@ -25,7 +25,7 @@ test('O4 student schedule history is tenant-scoped before reading bookings', asy
     student: { gymId: 'gym-1' },
     slot: { gymId: 'gym-1' },
   });
-  await assert.rejects(() => service.findByStudent('student-1', 'gym-2'), /Aluno nao encontrado/);
+  await assert.rejects(() => service.findByStudent('student-1', 'gym-2'), /Aluno não encontrado/);
 });
 
 test('O4 access history filter cannot remove tenant scope', async () => {

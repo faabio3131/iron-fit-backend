@@ -86,14 +86,14 @@ export class TenantProductEntitlementsService {
 
   private requireGymId(gymId?: string): string {
     if (!gymId?.trim()) {
-      throw new BadRequestException('Tenant ativo obrigatorio para resolver entitlements');
+      throw new BadRequestException('Tenant ativo obrigatório para resolver entitlements');
     }
     return gymId;
   }
 
   private requireUserId(userId?: string): string {
     if (!userId?.trim()) {
-      throw new BadRequestException('Usuario autenticado obrigatorio');
+      throw new BadRequestException('Usuário autenticado obrigatório');
     }
     return userId;
   }
@@ -112,8 +112,8 @@ export class TenantProductEntitlementsService {
       (definition.kind === 'POLICY' && TENANT_OPERATIONAL_POLICY_KEYS.has(definition.key));
     if (!allowed) {
       throw new ForbiddenException(
-        'Direitos e limites comerciais sao geridos pela FM Tecnologia IA. ' +
-          'Configure a operacao no modulo proprio ou consulte o plano.',
+        'Direitos e limites comerciais são geridos pela FM Tecnologia IA. ' +
+          'Configure a operação no modulo próprio ou consulte o plano.',
       );
     }
   }
@@ -133,7 +133,7 @@ export class TenantProductEntitlementsService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia em product entitlements');
+    throw new ConflictException('Falha de concorrência em product entitlements');
   }
 
   private extractEntitlementValue(
@@ -429,7 +429,7 @@ export class TenantProductEntitlementsService {
         dto.policyValues !== undefined
       ) {
         throw new BadRequestException(
-          `LIMIT ${definition.key} exige somente limitValue inteiro nao negativo`,
+          `LIMIT ${definition.key} exige somente limitValue inteiro não negativo`,
         );
       }
       return {
@@ -459,7 +459,7 @@ export class TenantProductEntitlementsService {
     }
     const allowed = new Set(definition.allowedPolicyValues ?? []);
     if (values.some((value) => !allowed.has(value))) {
-      throw new BadRequestException(`POLICY ${definition.key} contem valor nao autorizado`);
+      throw new BadRequestException(`POLICY ${definition.key} contem valor não autorizado`);
     }
 
     return {
@@ -579,7 +579,7 @@ export class TenantProductEntitlementsService {
       select: { id: true },
     });
     if (!student) {
-      throw new ForbiddenException('Preferencia restrita ao aluno do tenant ativo');
+      throw new ForbiddenException('Preferência restrita ao aluno do tenant ativo');
     }
     return student;
   }
@@ -635,8 +635,8 @@ export class TenantProductEntitlementsService {
   ) {
     return this.serializable(async (tx) => {
       const gym = await tx.gym.findUnique({ where: { id: dto.gymId } });
-      if (!gym) throw new NotFoundException('Gym nao encontrada');
-      if (!gym.active) throw new ConflictException('Gym inativa nao pode receber plano SaaS');
+      if (!gym) throw new NotFoundException('Gym não encontrada');
+      if (!gym.active) throw new ConflictException('Gym inativa não pode receber plano SaaS');
 
       const version = await tx.productPlanVersion.findFirst({
         where: {
@@ -645,9 +645,9 @@ export class TenantProductEntitlementsService {
         },
         include: { productPlan: true },
       });
-      if (!version) throw new NotFoundException('Versao de ProductPlan nao encontrada');
+      if (!version) throw new NotFoundException('Versão de ProductPlan não encontrada');
       if (version.status !== ProductPlanVersionStatus.PUBLISHED) {
-        throw new ConflictException('Somente versao PUBLISHED pode receber nova assinatura tenant');
+        throw new ConflictException('Somente versão PUBLISHED pode receber nova assinatura tenant');
       }
 
       const existing = await tx.tenantProductSubscription.findFirst({
@@ -660,7 +660,7 @@ export class TenantProductEntitlementsService {
       if (existing) {
         if (existing.planVersionId === version.id) return existing;
         throw new ConflictException(
-          'Tenant ja possui plano ativo; upgrade/downgrade pertence ao IRON-PE4',
+          'Tenant já possui plano ativo; upgrade/downgrade pertence ao IRON-PE4',
         );
       }
 
@@ -699,7 +699,7 @@ export class TenantProductEntitlementsService {
     const scopedGymId = this.requireGymId(gymId);
     const context = await this.loadResolutionContext(scopedGymId);
     if (!context.gymActive) {
-      throw new NotFoundException('Tenant ativo nao encontrado');
+      throw new NotFoundException('Tenant ativo não encontrado');
     }
     return context.subscription;
   }
@@ -707,7 +707,7 @@ export class TenantProductEntitlementsService {
   async listTenantConfigurations(gymId?: string) {
     const scopedGymId = this.requireGymId(gymId);
     const context = await this.loadResolutionContext(scopedGymId);
-    if (!context.gymActive) throw new NotFoundException('Tenant ativo nao encontrado');
+    if (!context.gymActive) throw new NotFoundException('Tenant ativo não encontrado');
     return this.loadTenantConfigurations(this.prisma, scopedGymId);
   }
 
@@ -720,13 +720,13 @@ export class TenantProductEntitlementsService {
     const scopedGymId = this.requireGymId(gymId);
     return this.serializable(async (tx) => {
       const context = await this.loadResolutionContext(scopedGymId, tx);
-      if (!context.gymActive) throw new NotFoundException('Academia ativa nao encontrada');
+      if (!context.gymActive) throw new NotFoundException('Academia ativa não encontrada');
       const rows = await tx.tenantProductConfiguration.findMany({
         where: { gymId: scopedGymId, kind: ProductEntitlementKind.LIMIT },
         orderBy: { featureKey: 'asc' },
         take: 513,
       });
-      if (rows.length > 512) throw new ConflictException('Limites legados excedem a janela de revisao');
+      if (rows.length > 512) throw new ConflictException('Limites legados excedem a janela de revisão');
       const definitions = await this.capabilities.listForResolution(tx);
       return Promise.all(rows.map(async (row) => {
         const definition = definitions.find((item) => item.key === row.featureKey);
@@ -786,11 +786,11 @@ export class TenantProductEntitlementsService {
     if (expected.confirm !== 'ALINHAR_AO_LIMITE_DO_PLANO' ||
         typeof expected.reason !== 'string' || expected.reason.trim().length < 10 ||
         expected.reason.length > 300 || !/^[A-Za-z0-9._:-]{1,128}$/.test(correlationId)) {
-      throw new BadRequestException('Revisao explicita do limite legado obrigatoria');
+      throw new BadRequestException('Revisão explicita do limite legado obrigatória');
     }
     return this.serializable(async (tx) => {
       const definition = await this.capabilities.requireActive(featureKey, tx);
-      if (definition.kind !== 'LIMIT') throw new BadRequestException('Revisao exclusiva de LIMIT');
+      if (definition.kind !== 'LIMIT') throw new BadRequestException('Revisão exclusiva de LIMIT');
       const context = await this.loadResolutionContext(scopedGymId, tx);
       const parent = this.resolvePlanFromContext(definition, context);
       const record = await this.loadTenantConfiguration(tx, scopedGymId, featureKey);
@@ -802,13 +802,13 @@ export class TenantProductEntitlementsService {
           parent.plan?.code !== expected.planCode ||
           parent.plan?.version !== expected.planVersion ||
           typeof parent.value !== 'number' || parent.value !== expected.planLimit) {
-        throw new ConflictException('Restricao ou plano mudou; consulte novamente antes de revisar');
+        throw new ConflictException('Restrição ou plano mudou; consulte novamente antes de revisar');
       }
       const effective = this.applyConfigurationLayer(definition, parent, record, 'TENANT_CONFIGURATION');
       if (effective.source !== 'TENANT_CONFIGURATION' ||
           effective.value !== expected.legacyLimit ||
           !canNarrowLimit(parent.value, expected.legacyLimit)) {
-        throw new ConflictException('Restricao invalida: preservada sem ampliacao de direitos');
+        throw new ConflictException('Restrição inválida: preservada sem ampliação de direitos');
       }
       await tx.tenantProductConfiguration.delete({ where: { id: record.id } });
       await this.audit.record({
@@ -845,12 +845,12 @@ export class TenantProductEntitlementsService {
       const parent = this.resolvePlanFromContext(definition, context);
       if (parent.source === 'FAIL_CLOSED_DEFAULT') {
         throw new ConflictException(
-          `Capability ${featureKey} nao esta disponivel no plano efetivo`,
+          `Capability ${featureKey} não esta disponível no plano efetivo`,
         );
       }
       if (!this.isNarrowingAllowed(definition, parent.value, built.value)) {
         throw new ConflictException(
-          `Configuracao do tenant nao pode ampliar ${featureKey} alem do plano`,
+          `Configuração do tenant não pode ampliar ${featureKey} alem do plano`,
         );
       }
 
@@ -945,12 +945,12 @@ export class TenantProductEntitlementsService {
       );
       if (parent.source === 'FAIL_CLOSED_DEFAULT') {
         throw new ConflictException(
-          `Capability ${featureKey} nao esta disponivel para preferencia`,
+          `Capability ${featureKey} não esta disponível para preferência`,
         );
       }
       if (!this.isNarrowingAllowed(definition, parent.value, built.value)) {
         throw new ConflictException(
-          `Preferencia do aluno nao pode ampliar ${featureKey} alem da configuracao do tenant`,
+          `Preferência do aluno não pode ampliar ${featureKey} alem da configuração do tenant`,
         );
       }
 

@@ -87,7 +87,7 @@ test('C02 concurrent student check-ins only allow a single successful mutation',
 test('C02 suspended student cannot access self check-in even with a booking', async () => {
   const x = fixture({ studentStatus: 'SUSPENDED' });
   await assert.rejects(
-    () => x.service.checkIn('user-a', 'gym-a'), /Matricula inativa nao permite check-in/,
+    () => x.service.checkIn('user-a', 'gym-a'), /Matrícula inativa não permite check-in/,
   );
   assert.equal(x.calls.lookups.length, 0);
   assert.equal(x.calls.updates.length, 0);

@@ -21,12 +21,12 @@ export class ReceptionService {
   constructor(private readonly db: PrismaService, private readonly finance: FinancialService, private readonly audit: AuditService) {}
 
   private async authorize(db: Prisma.TransactionClient | PrismaService, gymId: string, actor: string, ownerOnly = false) {
-    if (!gymId || !actor) throw new ForbiddenException('Academia e operador autenticados obrigatorios');
+    if (!gymId || !actor) throw new ForbiddenException('Academia e operador autenticados obrigatórios');
     const member = await db.userRole.findFirst({ where: {
       gymId, userId: actor, active: true, user: { active: true }, gym: { active: true },
       role: { name: { in: ownerOnly ? ['OWNER'] : ['OWNER', 'RECEPTION'] } },
     } });
-    if (!member) throw new ForbiddenException('Operacao de balcao nao autorizada');
+    if (!member) throw new ForbiddenException('Operação de balcão não autorizada');
   }
 
   async catalog(gymId: string, actor: string) {
@@ -50,7 +50,7 @@ export class ReceptionService {
     return this.db.$transaction(async tx => {
       await this.authorize(tx, gymId, actor, true);
       const account = await tx.financialAccount.findFirst({ where: { id: dto.accountId, gymId, active: true } });
-      if (!account) throw new NotFoundException('Conta da academia nao encontrada');
+      if (!account) throw new NotFoundException('Conta da academia não encontrada');
       const policy = await tx.receptionDeskPolicy.upsert({ where: { gymId },
         create: { gymId, accountId: account.id, enabled: dto.enabled, updatedByUserId: actor },
         update: { accountId: account.id, enabled: dto.enabled, updatedByUserId: actor },
@@ -73,7 +73,7 @@ export class ReceptionService {
     return this.db.$transaction(async tx => {
       await this.authorize(tx, gymId, actor, true);
       const changed = await tx.membershipPlan.updateMany({ where: { id, gymId }, data: { active } });
-      if (changed.count !== 1) throw new NotFoundException('Plano nao encontrado');
+      if (changed.count !== 1) throw new NotFoundException('Plano não encontrado');
       await this.audit.record({ gymId, userId: actor, action: 'MEMBERSHIP_PLAN_STATUS_UPDATED', entity: 'MembershipPlan', entityId: id, next: { active } }, tx);
       return { id, active };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -84,16 +84,16 @@ export class ReceptionService {
       throw new BadRequestException('Confirme recebimento presencial e meio de pagamento');
     }
     const due = new Date(dto.dueDate);
-    if (!Number.isFinite(due.getTime())) throw new BadRequestException('Vencimento invalido');
+    if (!Number.isFinite(due.getTime())) throw new BadRequestException('Vencimento inválido');
     const fingerprint = createHash('sha256').update(JSON.stringify({ actor, studentId: dto.studentId, planId: dto.planId, dueDate: due.toISOString(), paymentMethod: dto.paymentMethod })).digest('hex');
     for (let attempt = 0; attempt < 6; attempt++) {
       try {
         return await this.db.$transaction(async tx => {
           await this.authorize(tx, gymId, actor);
           const policy = await tx.receptionDeskPolicy.findUnique({ where: { gymId } });
-          if (!policy?.enabled) throw new ForbiddenException('Caixa de balcao desabilitado pelo proprietario');
+          if (!policy?.enabled) throw new ForbiddenException('Caixa de balcão desabilitado pelo proprietário');
           const account = await tx.financialAccount.findFirst({ where: { id: policy.accountId, gymId, active: true } });
-          if (!account) throw new ForbiddenException('Conta de recebimento indisponivel');
+          if (!account) throw new ForbiddenException('Conta de recebimento indisponível');
           const previous = await tx.deskReceipt.findUnique({ where: { gymId_requestId: { gymId, requestId: dto.requestId } }, include: { charge: true, subscription: true } });
           if (previous) {
             if (previous.fingerprint !== fingerprint) throw new ConflictException('Chave reutilizada com outros dados');
@@ -101,11 +101,11 @@ export class ReceptionService {
           }
           const student = await tx.student.findFirst({ where: { id: dto.studentId, gymId, status: 'ACTIVE' } });
           const plan = await tx.membershipPlan.findFirst({ where: { id: dto.planId, gymId, active: true } });
-          if (!student || !plan) throw new NotFoundException('Aluno ou plano nao encontrado');
+          if (!student || !plan) throw new NotFoundException('Aluno ou plano não encontrado');
           const existing = await tx.subscription.findFirst({ where: { gymId, studentId: student.id, status: { in: ['ACTIVE', 'TRIALING'] } } });
-          if (existing) throw new ConflictException('Aluno ja possui plano ativo; solicite revisao ao proprietario');
+          if (existing) throw new ConflictException('Aluno já possui plano ativo; solicite revisão ao proprietário');
           const nextBillingAt = nextMembershipBilling(due, plan.intervalMonths);
-          if (nextBillingAt <= new Date() || due.getTime() > Date.now() + 90 * 86400000) throw new BadRequestException('Vencimento fora do periodo permitido');
+          if (nextBillingAt <= new Date() || due.getTime() > Date.now() + 90 * 86400000) throw new BadRequestException('Vencimento fora do período permitido');
           const subscription = await tx.subscription.create({ data: { gymId, studentId: student.id, planName: plan.name, amount: plan.amount, nextBillingAt } });
           const charge = await tx.charge.create({ data: { gymId, studentId: student.id, subscriptionId: subscription.id, amount: plan.amount, dueDate: due, paymentMethod: dto.paymentMethod } });
           const settled = await this.finance.payCharge(charge.id, { accountId: account.id, paymentMethod: dto.paymentMethod }, gymId, actor, undefined, tx);
@@ -130,19 +130,19 @@ export class ReceptionService {
             subscription: committed.subscription, idempotent: true };
         }
         if (attempt === 5)
-          throw new ConflictException('Conflito de concorrencia ao registrar matricula');
+          throw new ConflictException('Conflito de concorrência ao registrar matrícula');
         // Bounded backoff improves liveness without broadening permissions,
         // relaxing the isolation level or duplicating financial settlement.
         await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 15));
       }
     }
-    throw new ConflictException('Conflito ao registrar matricula');
+    throw new ConflictException('Conflito ao registrar matrícula');
   }
 
   async studentCharges(gymId: string, actor: string, studentId: string) {
     await this.authorize(this.db, gymId, actor);
     const student = await this.db.student.findFirst({ where: { id: studentId, gymId } });
-    if (!student) throw new NotFoundException('Aluno nao encontrado');
+    if (!student) throw new NotFoundException('Aluno não encontrado');
     return this.db.charge.findMany({ where: { gymId, studentId, status: 'PENDING' },
       select: { id: true, amount: true, dueDate: true, status: true, gatewayRequestId: true }, orderBy: { dueDate: 'asc' }, take: 100 });
   }
@@ -157,15 +157,15 @@ export class ReceptionService {
         return await this.db.$transaction(async tx => {
           await this.authorize(tx, gymId, actor);
           const policy = await tx.receptionDeskPolicy.findUnique({ where: { gymId } });
-          if (!policy?.enabled) throw new ForbiddenException('Caixa de balcao desabilitado pelo proprietario');
+          if (!policy?.enabled) throw new ForbiddenException('Caixa de balcão desabilitado pelo proprietário');
           const previous = await tx.deskReceipt.findUnique({ where: { gymId_requestId: { gymId, requestId: dto.requestId } }, include: { charge: true } });
           if (previous) {
             if (previous.fingerprint !== fingerprint) throw new ConflictException('Chave reutilizada com outros dados');
             return { id: previous.id, charge: previous.charge, idempotent: true };
           }
           const charge = await tx.charge.findFirst({ where: { id: chargeId, gymId } });
-          if (!charge) throw new NotFoundException('Cobranca nao encontrada');
-          if (charge.status !== 'PENDING') throw new ConflictException('Cobranca ja recebida ou indisponivel');
+          if (!charge) throw new NotFoundException('Cobrança não encontrada');
+          if (charge.status !== 'PENDING') throw new ConflictException('Cobrança já recebida ou indisponível');
           // Canonical settlement also rejects gateway-backed charges. A human
           // checkbox never substitutes provider verification.
           const settled = await this.finance.payCharge(charge.id, { accountId: policy.accountId, paymentMethod: dto.paymentMethod }, gymId, actor, undefined, tx);
@@ -186,7 +186,7 @@ export class ReceptionService {
           return { id: committed.id, charge: committed.charge, idempotent: true };
         }
         if (attempt === 5)
-          throw new ConflictException('Conflito de concorrencia no recebimento');
+          throw new ConflictException('Conflito de concorrência no recebimento');
         await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 15));
       }
     }
@@ -197,7 +197,7 @@ export class ReceptionService {
     await this.authorize(this.db, gymId, actor);
     const from = new Date(fromValue), to = new Date(toValue);
     if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || to <= from || to.getTime() - from.getTime() > 32 * 86400000) {
-      throw new BadRequestException('Periodo invalido; maximo 32 dias');
+      throw new BadRequestException('Período inválido; máximo 32 dias');
     }
     const receipts = await this.db.deskReceipt.findMany({ where: { gymId, actorUserId: actor, charge: { paidAt: { gte: from, lt: to } } },
       include: { charge: { select: { id: true, amount: true, status: true, paymentMethod: true, paidAt: true } }, student: { select: { id: true, user: { select: { name: true } } } } }, orderBy: { createdAt: 'desc' } });

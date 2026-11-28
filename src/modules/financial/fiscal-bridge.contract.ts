@@ -97,7 +97,7 @@ function boundedString(
 ): string {
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (!value || value.length > max) {
-    throw new ServiceUnavailableException(field + ' invalido');
+    throw new ServiceUnavailableException(field + ' inválido');
   }
   return value;
 }
@@ -120,7 +120,7 @@ export function parseFiscalBridgePublicConfiguration(
   try {
     base = new URL(baseUrlRaw);
   } catch {
-    throw new ServiceUnavailableException('FM Fiscal baseUrl invalida');
+    throw new ServiceUnavailableException('FM Fiscal baseUrl inválida');
   }
   if (
     base.protocol !== 'https:' ||

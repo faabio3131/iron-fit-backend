@@ -76,7 +76,7 @@ test('CN7 resolution key is UUID validated and physically unique by tenant plus 
   const domain = await source(DOMAIN);
   const migration = await source(MIGRATION);
 
-  assert.match(service, /x-iron-usage-key deve ser UUID valido/);
+  assert.match(service, /x-iron-usage-key deve ser UUID válido/);
   assert.match(domain, /@@unique\(\[gymId, actorUserId, resolutionKey\]\)/);
   assert.match(migration, /CN7_usage_resolution_key_uuid_check/);
   assert.match(migration, /CreatorContentUsageSession_gym_actor_resolution_key/);
@@ -118,8 +118,8 @@ test('CN7 external references cannot fabricate progress or completion outside IR
   const service = await source(SERVICE);
   const migration = await source(MIGRATION);
 
-  assert.match(service, /Referencia externa nao permite alegar progresso\/completion/);
-  assert.match(service, /Referencia externa nao aceita progressPercent/);
+  assert.match(service, /Referência externa não permite alegar progresso\/completion/);
+  assert.match(service, /Referência externa não aceita progressPercent/);
   assert.match(service, /externalReferenceSource: 'Exercise\.videoUrl'/);
   assert.match(migration, /"externalReferenceSource" = 'Exercise\.videoUrl'/);
 });
@@ -138,7 +138,7 @@ test('CN7 engagement DTO and service enforce explicit event semantics', async ()
   }
   assert.match(service, /CONTENT_PROGRESS exige progressPercent entre 1 e 99/);
   assert.match(service, /CONTENT_COMPLETED exige progressPercent = 100/);
-  assert.match(service, /CONTENT_OPENED nao aceita progressPercent/);
+  assert.match(service, /CONTENT_OPENED não aceita progressPercent/);
 });
 
 test('CN7 engagement requires opened-before-progress, monotonic progress and one terminal event', async () => {
@@ -146,16 +146,16 @@ test('CN7 engagement requires opened-before-progress, monotonic progress and one
 
   assert.match(service, /Progress\/completion exige CONTENT_OPENED anterior/);
   assert.match(service, /CONTENT_PROGRESS deve ser monotonicamente crescente/);
-  assert.match(service, /Usage session ja possui evento terminal/);
-  assert.match(service, /CONTENT_DISMISSED nao pode regredir progressPercent observado/);
+  assert.match(service, /Usage session já possui evento terminal/);
+  assert.match(service, /CONTENT_DISMISSED não pode regredir progressPercent observado/);
 });
 
 test('CN7 session and event replay are exact-idempotent while divergent reuse fails closed', async () => {
   const service = await source(SERVICE);
   const domain = await source(DOMAIN);
 
-  assert.match(service, /x-iron-usage-key ja foi usado para outra resolucao/);
-  assert.match(service, /eventKey ja utilizado com payload divergente/);
+  assert.match(service, /x-iron-usage-key já foi usado para outra resolução/);
+  assert.match(service, /eventKey já utilizado com payload divergente/);
   assert.match(service, /idempotent: true/);
   assert.match(domain, /@@unique\(\[usageSessionId, eventKey\]\)/);
 });

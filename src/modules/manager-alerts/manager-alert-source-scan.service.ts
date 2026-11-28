@@ -126,7 +126,7 @@ export class ManagerAlertSourceScanService {
       where: {
         allowed: false,
         // Ordinary financial/plan denials must not be labelled attacks.
-        denialReason: { in: ['Replay detectado', 'Autenticacao do dispositivo invalida'] },
+        denialReason: { in: ['Replay detectado', 'Autenticação do dispositivo inválida'] },
         ...(this.accessCursor ? { id: { gt: this.accessCursor } } : {}),
       },
       orderBy: { id: 'asc' }, take,

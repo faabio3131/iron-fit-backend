@@ -20,19 +20,19 @@ export class FmCommandPlanGovernanceGuard implements CanActivate {
     const secret = process.env.FMCC_IRON_PLAN_GOVERNANCE_TOKEN?.trim();
     const billingSecret = process.env.FMCC_IRON_CONTROL_PLANE_TOKEN?.trim();
     if (!secret || secret.length < 32 || secret === billingSecret) {
-      throw new ServiceUnavailableException('Governanca de planos do Command nao configurada');
+      throw new ServiceUnavailableException('Governança de planos do Command não configurada');
     }
 
     const request = context.switchToHttp().getRequest();
     const authorization = String(request.headers?.authorization ?? '');
     const supplied = authorization.match(/^Bearer\s+([^\s]+)$/i)?.[1] ?? '';
     if (!supplied || !timingSafeEqual(hash(secret), hash(supplied))) {
-      throw new UnauthorizedException('Governanca de planos nao autorizada');
+      throw new UnauthorizedException('Governança de planos não autorizada');
     }
 
     const correlationId = String(request.headers?.['x-correlation-id'] ?? '');
     if (!/^[A-Za-z0-9._:-]{1,128}$/.test(correlationId)) {
-      throw new UnauthorizedException('Correlation ID obrigatorio');
+      throw new UnauthorizedException('Correlation ID obrigatório');
     }
     request.fmCommandCorrelationId = correlationId;
     return true;

@@ -26,7 +26,7 @@ export interface ParsedOAuthTokenBundle {
 function boundedSecret(raw: unknown, field: string): string {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > 32_768) {
     throw new ServiceUnavailableException(
-      'OAuth credential bundle invalido: ' + field,
+      'OAuth credential bundle inválido: ' + field,
     );
   }
   return raw;
@@ -36,13 +36,13 @@ function validDate(raw: unknown, field: string, optional: boolean): Date | null 
   if ((raw === null || raw === undefined || raw === '') && optional) return null;
   if (typeof raw !== 'string') {
     throw new ServiceUnavailableException(
-      'OAuth credential bundle invalido: ' + field,
+      'OAuth credential bundle inválido: ' + field,
     );
   }
   const date = new Date(raw);
   if (!Number.isFinite(date.getTime())) {
     throw new ServiceUnavailableException(
-      'OAuth credential bundle invalido: ' + field,
+      'OAuth credential bundle inválido: ' + field,
     );
   }
   return date;
@@ -75,12 +75,12 @@ export function parseOAuthTokenBundle(
     parsed = JSON.parse(raw);
   } catch {
     throw new ServiceUnavailableException(
-      'OAuth credential bundle invalido',
+      'OAuth credential bundle inválido',
     );
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new ServiceUnavailableException(
-      'OAuth credential bundle invalido',
+      'OAuth credential bundle inválido',
     );
   }
 
@@ -108,7 +108,7 @@ export function parseOAuthTokenBundle(
         : null;
   if (bundle.tokenType !== null && bundle.tokenType !== undefined && !tokenType) {
     throw new ServiceUnavailableException(
-      'OAuth credential bundle invalido: tokenType',
+      'OAuth credential bundle inválido: tokenType',
     );
   }
 
@@ -122,7 +122,7 @@ export function parseOAuthTokenBundle(
     )
   ) {
     throw new ServiceUnavailableException(
-      'OAuth credential bundle invalido: grantedScopes',
+      'OAuth credential bundle inválido: grantedScopes',
     );
   }
 

@@ -51,13 +51,13 @@ export interface IntegrationOAuthProviderAdapter {
 function httpsEndpoint(raw: unknown, field: string, optional = false): string | null {
   if ((raw === null || raw === undefined || raw === '') && optional) return null;
   if (typeof raw !== 'string' || !raw.trim()) {
-    throw new ServiceUnavailableException(field + ' nao configurado');
+    throw new ServiceUnavailableException(field + ' não configurado');
   }
   let parsed: URL;
   try {
     parsed = new URL(raw.trim());
   } catch {
-    throw new ServiceUnavailableException(field + ' invalido');
+    throw new ServiceUnavailableException(field + ' inválido');
   }
   if (parsed.protocol !== 'https:') {
     throw new ServiceUnavailableException(field + ' deve usar HTTPS');
@@ -79,7 +79,7 @@ export function parseOAuthAppPublicConfiguration(
       ? configuration.clientId.trim()
       : '';
   if (!clientId || clientId.length > 512) {
-    throw new ServiceUnavailableException('OAuth clientId global invalido');
+    throw new ServiceUnavailableException('OAuth clientId global inválido');
   }
 
   const authorizationParams: Record<string, string> = {};
@@ -90,7 +90,7 @@ export function parseOAuthAppPublicConfiguration(
       Array.isArray(configuration.authorizationParams)
     ) {
       throw new ServiceUnavailableException(
-        'OAuth authorizationParams global invalido',
+        'OAuth authorizationParams global inválido',
       );
     }
     for (const [key, value] of Object.entries(
@@ -98,7 +98,7 @@ export function parseOAuthAppPublicConfiguration(
     )) {
       if (typeof value !== 'string' || value.length > 512) {
         throw new ServiceUnavailableException(
-          'OAuth authorizationParams global contem entrada invalida',
+          'OAuth authorizationParams global contem entrada inválida',
         );
       }
       authorizationParams[key] = value;
@@ -162,21 +162,21 @@ export class IntegrationOAuthHttpTransport {
           payload = parsed as Record<string, unknown>;
         } catch {
           throw new ServiceUnavailableException(
-            'Provider OAuth retornou resposta invalida',
+            'Provider OAuth retornou resposta inválida',
           );
         }
       }
 
       if (!response.ok) {
         throw new ServiceUnavailableException(
-          'Provider OAuth rejeitou a operacao (HTTP ' + response.status + ')',
+          'Provider OAuth rejeitou a operação (HTTP ' + response.status + ')',
         );
       }
       return { status: response.status, payload };
     } catch (error) {
       if (error instanceof ServiceUnavailableException) throw error;
       throw new ServiceUnavailableException(
-        'Provider OAuth indisponivel ou timeout',
+        'Provider OAuth indisponível ou timeout',
       );
     } finally {
       clearTimeout(timeout);
@@ -194,7 +194,7 @@ function positiveExpiresIn(raw: unknown): number | null {
         : NaN;
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 315_360_000) {
     throw new ServiceUnavailableException(
-      'Provider OAuth retornou expires_in invalido',
+      'Provider OAuth retornou expires_in inválido',
     );
   }
   return seconds;
@@ -208,7 +208,7 @@ function tokenSet(
     typeof payload.access_token === 'string' ? payload.access_token.trim() : '';
   if (!accessToken || accessToken.length > 32_768) {
     throw new ServiceUnavailableException(
-      'Provider OAuth nao retornou access token valido',
+      'Provider OAuth não retornou access token válido',
     );
   }
 
@@ -239,7 +239,7 @@ function tokenSet(
     requestedScopes.some((scope) => !grantedScopes.includes(scope))
   ) {
     throw new ServiceUnavailableException(
-      'Provider OAuth nao concedeu todos os scopes governados',
+      'Provider OAuth não concedeu todos os scopes governados',
     );
   }
 
@@ -329,7 +329,7 @@ export class GoogleOAuthProviderAdapter
   async revoke(input: OAuthRevokeInput): Promise<void> {
     if (!input.configuration.revocationEndpoint) {
       throw new ServiceUnavailableException(
-        'Google OAuth revocationEndpoint nao configurado',
+        'Google OAuth revocationEndpoint não configurado',
       );
     }
     await this.http.postForm(input.configuration.revocationEndpoint, {
@@ -356,7 +356,7 @@ export class IntegrationOAuthProviderAdapterRegistry {
     const adapter = this.adapters.get(providerCode.trim().toLowerCase());
     if (!adapter) {
       throw new ServiceUnavailableException(
-        'OAuth adapter nao implementado para provider',
+        'OAuth adapter não implementado para provider',
       );
     }
     return adapter;

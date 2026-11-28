@@ -35,10 +35,10 @@ export function parseControlIdQrEvent(input: Record<string, unknown>): ControlId
   if (!Number.isSafeInteger(deviceId) || deviceId <= 0 ||
       !Number.isSafeInteger(portalId) || portalId <= 0 ||
       !Number.isSafeInteger(timestamp) || timestamp <= 0) {
-    throw new Error('Evento Control iD invalido');
+    throw new Error('Evento Control iD inválido');
   }
   if (typeof input.uuid !== 'string' || input.uuid.length < 16 || input.uuid.length > 128) {
-    throw new Error('Identificador do evento invalido');
+    throw new Error('Identificador do evento inválido');
   }
   if (typeof input.qrcode_value !== 'string' || !/^[a-f0-9]{48}$/i.test(input.qrcode_value)) {
     throw new Error('QR Code incompatível ou inválido');
@@ -57,9 +57,9 @@ export function controlIdOnlineDecision(
 ): ControlIdOnlineResponse {
   if (!Number.isSafeInteger(event.device_id) || event.device_id <= 0 ||
       !Number.isSafeInteger(event.portal_id) || event.portal_id <= 0) {
-    throw new Error('Identificacao do equipamento Control iD invalida');
+    throw new Error('Identificação do equipamento Control iD inválida');
   }
-  if (direction !== 'ENTRY' && direction !== 'EXIT') throw new Error('Sentido invalido');
+  if (direction !== 'ENTRY' && direction !== 'EXIT') throw new Error('Sentido inválido');
   const side = direction === 'ENTRY'
     ? (clockwiseIsEntry ? 'clockwise' : 'anticlockwise')
     : (clockwiseIsEntry ? 'anticlockwise' : 'clockwise');

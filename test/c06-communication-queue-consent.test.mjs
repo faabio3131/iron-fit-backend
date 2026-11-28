@@ -27,7 +27,7 @@ function fixture(student) {
 test('C06 intake blocks queue for inactive/suspended students even when consent is true', async () => {
   for (const status of ['INACTIVE', 'SUSPENDED']) {
     const { events, service } = fixture({ id: 'student-a', gymId: 'gym-a', status, consentComm: true });
-    await assert.rejects(service.sendMessage(dto, 'gym-a'), /sem matricula ativa ou consentimento/);
+    await assert.rejects(service.sendMessage(dto, 'gym-a'), /sem matrícula ativa ou consentimento/);
     assert.deepEqual(events.studentQuery, { where: { id: 'student-a', gymId: 'gym-a' } });
     assert.equal(events.queued.length, 0);
   }
@@ -36,7 +36,7 @@ test('C06 intake blocks queue for inactive/suspended students even when consent 
 test('C06 intake blocks missing or revoked communication consent even for ACTIVE students', async () => {
   for (const consentComm of [false, null, undefined]) {
     const { events, service } = fixture({ id: 'student-a', gymId: 'gym-a', status: 'ACTIVE', consentComm });
-    await assert.rejects(service.sendMessage(dto, 'gym-a'), /sem matricula ativa ou consentimento/);
+    await assert.rejects(service.sendMessage(dto, 'gym-a'), /sem matrícula ativa ou consentimento/);
     assert.equal(events.queued.length, 0);
   }
 });
@@ -57,7 +57,7 @@ test('C06 intake enqueues canonical scoped message for active consenting student
 
 test('C06 student not found inside tenant never queues; cross-tenant scope is not browser controlled', async () => {
   const { events, service } = fixture(null);
-  await assert.rejects(service.sendMessage(dto, 'gym-a'), /Aluno nao encontrado/);
+  await assert.rejects(service.sendMessage(dto, 'gym-a'), /Aluno não encontrado/);
   assert.equal(events.queued.length, 0);
   assert.deepEqual(events.studentQuery, { where: { id: 'student-a', gymId: 'gym-a' } });
 });

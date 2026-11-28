@@ -152,7 +152,7 @@ test('H1 optional provider pin cannot redirect webhook/checkout to a different p
 
   await assert.rejects(
     () => fx.service.resolve('other-provider'),
-    /nao autorizado/,
+    /não autorizado/,
   );
 
   const resolved = await fx.service.resolve('real-pay');

@@ -72,7 +72,7 @@ export class TenantPaymentProviderAdapterRegistry {
     const adapter = this.adapters.get(this.key(providerCode));
     if (!adapter) {
       throw new ServiceUnavailableException(
-        'Provider de pagamento tenant ainda nao possui adapter homologado',
+        'Provider de pagamento tenant ainda não possui adapter homologado',
       );
     }
     return adapter;

@@ -98,7 +98,7 @@ test('O11 malformed statuses, booleans and reversed date ranges fail before data
 
   await assert.rejects(
     () => service.findSubscriptions('gym-a', { status: 'UNKNOWN' }),
-    /Status da assinatura invalido/,
+    /Status da assinatura inválido/,
   );
   await assert.rejects(
     () => service.findAllCharges('gym-a', { overdue: 'yes' }),
@@ -109,7 +109,7 @@ test('O11 malformed statuses, booleans and reversed date ranges fail before data
       from: '2026-10-01',
       to: '2026-09-01',
     }),
-    /Data inicial nao pode ser posterior/,
+    /Data inicial não pode ser posterior/,
   );
 
   assert.equal(calls.subscriptions.length, 0);
@@ -126,7 +126,7 @@ test('O11 overdue=true rejects incompatible non-pending status', async () => {
       overdue: 'true',
       status: 'PAID',
     }),
-    /Filtro de inadimplencia exige cobranca PENDING/,
+    /Filtro de inadimplência exige cobrança PENDING/,
   );
   assert.equal(calls.charges.length, 0);
 });

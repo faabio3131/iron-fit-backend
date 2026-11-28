@@ -62,11 +62,11 @@ test('Evolution control plane keeps the global key server-side and isolates inst
 test('individual preferences keep in-app mandatory and security non-silenceable', () => {
   assert.doesNotMatch(preferenceDto, /inAppEnabled/);
   assert.match(service, /category === ManagerAlertCategory\.SECURITY/);
-  assert.match(service, /Alertas de seguranca nao podem ser filtrados/);
+  assert.match(service, /Alertas de seguranca não podem ser filtrados/);
   assert.match(service, /Membership de gestor inativa ou inexistente/);
   assert.match(controller, /@Put\('preferences\/:category'\)/);
   assert.match(controller, /@Put\('policies\/:category'\)[\s\S]*@UseGuards\(StepUpGuard\)[\s\S]*@Roles\('OWNER'\)/);
-  assert.match(service, /Politica de seguranca deve aceitar todas as severidades/);
+  assert.match(service, /Política de seguranca deve aceitar todas as severidades/);
 });
 
 test('sensitive categories are owner-only and ingestion is replay-safe', () => {
@@ -81,5 +81,5 @@ test('manager API is not a public producer and lifecycle is constrained', () => 
   assert.doesNotMatch(controller, /@Post/);
   assert.match(service, /updateMany\(\{/);
   assert.match(service, /status: current/);
-  assert.match(service, /Transicao \$\{current\} -> \$\{target\} nao permitida/);
+  assert.match(service, /Transição \$\{current\} -> \$\{target\} não permitida/);
 });

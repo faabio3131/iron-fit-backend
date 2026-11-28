@@ -26,17 +26,17 @@ export class IntegrationConnectionService {
     const provider = this.providers.require(providerCode);
 
     if (!provider.environments.includes(command.environment)) {
-      throw new BadRequestException('Provider nao homologado para este environment');
+      throw new BadRequestException('Provider não homologado para este environment');
     }
     if (!provider.authModels.includes(command.authModel)) {
-      throw new BadRequestException('authModel nao suportado pelo provider');
+      throw new BadRequestException('authModel não suportado pelo provider');
     }
 
     const capabilities = [...new Set(command.capabilities.map(assertCapability))];
-    if (capabilities.length === 0) throw new BadRequestException('Conexao exige ao menos uma capability');
+    if (capabilities.length === 0) throw new BadRequestException('Conexão exige ao menos uma capability');
     for (const capability of capabilities) {
       if (!provider.capabilities.includes(capability)) {
-        throw new BadRequestException('Capability ' + capability + ' nao suportada pelo provider');
+        throw new BadRequestException('Capability ' + capability + ' não suportada pelo provider');
       }
     }
 
@@ -65,7 +65,7 @@ export class IntegrationConnectionService {
         gymId: scope.scope === 'TENANT' ? scope.gymId!.trim() : null,
       },
     });
-    if (!connection) throw new NotFoundException('Integration connection nao encontrada no escopo ativo');
+    if (!connection) throw new NotFoundException('Integration connection não encontrada no escopo ativo');
     return connection;
   }
 }

@@ -32,13 +32,13 @@ function failClosedDefault(
 function policyValues(record: Pick<ProductCapabilityDefinition, 'allowedPolicyValues'>): string[] | undefined {
   if (record.allowedPolicyValues === null) return undefined;
   if (!Array.isArray(record.allowedPolicyValues)) {
-    throw new BadRequestException('Capability POLICY possui allowedPolicyValues invalido');
+    throw new BadRequestException('Capability POLICY possui allowedPolicyValues inválido');
   }
   const values = record.allowedPolicyValues.filter(
     (value): value is string => typeof value === 'string',
   );
   if (values.length !== record.allowedPolicyValues.length) {
-    throw new BadRequestException('Capability POLICY possui allowedPolicyValues invalido');
+    throw new BadRequestException('Capability POLICY possui allowedPolicyValues inválido');
   }
   return values;
 }
@@ -78,7 +78,7 @@ export class ProductCapabilityCatalogService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia no catalogo de capabilities');
+    throw new ConflictException('Falha de concorrência no catalogo de capabilities');
   }
 
   async requireForResolution(
@@ -86,7 +86,7 @@ export class ProductCapabilityCatalogService {
     db: CapabilityDb = this.prisma,
   ): Promise<Readonly<ProductFeatureDefinition>> {
     const record = await db.productCapabilityDefinition.findUnique({ where: { key } });
-    if (!record) throw new BadRequestException('Capability nao configurada: ' + key);
+    if (!record) throw new BadRequestException('Capability não configurada: ' + key);
     return this.definition(record);
   }
 
@@ -95,9 +95,9 @@ export class ProductCapabilityCatalogService {
     db: CapabilityDb = this.prisma,
   ): Promise<Readonly<ProductFeatureDefinition>> {
     const record = await db.productCapabilityDefinition.findUnique({ where: { key } });
-    if (!record) throw new BadRequestException('Capability nao configurada: ' + key);
+    if (!record) throw new BadRequestException('Capability não configurada: ' + key);
     if (record.status !== ProductCapabilityStatus.ACTIVE) {
-      throw new ConflictException('Capability aposentada nao pode entrar em novo plano: ' + key);
+      throw new ConflictException('Capability aposentada não pode entrar em novo plano: ' + key);
     }
     return this.definition(record);
   }
@@ -143,7 +143,7 @@ export class ProductCapabilityCatalogService {
           JSON.stringify(existingDefinition.allowedPolicyValues ?? []) ===
             JSON.stringify(definition.allowedPolicyValues ?? []);
         if (same) return existing;
-        throw new ConflictException('Capability ja existe com definicao diferente');
+        throw new ConflictException('Capability já existe com definição diferente');
       }
 
       const record = await tx.productCapabilityDefinition.create({
@@ -186,7 +186,7 @@ export class ProductCapabilityCatalogService {
       const current = await tx.productCapabilityDefinition.findUnique({
         where: { key },
       });
-      if (!current) throw new NotFoundException('Capability nao encontrada');
+      if (!current) throw new NotFoundException('Capability não encontrada');
       if (current.status === ProductCapabilityStatus.RETIRED) return current;
 
       const retired = await tx.productCapabilityDefinition.update({

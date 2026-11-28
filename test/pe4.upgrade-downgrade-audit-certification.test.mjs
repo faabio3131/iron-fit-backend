@@ -205,9 +205,9 @@ test('PE4 rejects DRAFT or RETIRED targets for new transition', async () => {
           planCode: 'IRON_PRO',
           version: 2,
           transitionKind: 'PLAN_CHANGE',
-          reason: 'Target invalido',
+          reason: 'Target inválido',
         }),
-      /Somente versao PUBLISHED/,
+      /Somente versão PUBLISHED/,
     );
     assert.equal(creates.length, 0);
     assert.equal(updates.length, 0);

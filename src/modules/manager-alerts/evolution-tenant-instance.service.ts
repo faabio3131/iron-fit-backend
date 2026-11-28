@@ -100,7 +100,7 @@ export class EvolutionTenantInstanceService {
   async disconnect(actor: any) {
     const gymId = this.requireGym(actor);
     const binding = await this.prisma.evolutionTenantInstance.findUnique({ where: { gymId } });
-    if (!binding) throw new NotFoundException('Instancia Evolution nao configurada');
+    if (!binding) throw new NotFoundException('Instância Evolution não configurada');
     const connection = await this.globalConnection(binding.globalConnectionId);
     await this.request(connection, `instance/logout/${encodeURIComponent(binding.instanceName)}`, 'DELETE');
     await this.prisma.evolutionTenantInstance.update({
@@ -114,13 +114,13 @@ export class EvolutionTenantInstanceService {
   async handleWebhook(authorization: string | undefined, payload: Record<string, unknown>) {
     const instanceName = this.webhookInstanceName(payload);
     const binding = await this.prisma.evolutionTenantInstance.findUnique({ where: { instanceName } });
-    if (!binding) throw new ForbiddenException('Webhook nao autorizado');
+    if (!binding) throw new ForbiddenException('Webhook não autorizado');
     const connection = await this.globalConnection(binding.globalConnectionId);
     const credential = await this.secrets.resolveForExternalBoundary(connection.id, { scope: 'GLOBAL' });
     const expected = `Bearer ${credential.reveal()}`;
     const received = authorization ?? '';
     const valid = expected.length === received.length && timingSafeEqual(Buffer.from(expected), Buffer.from(received));
-    if (!valid) throw new ForbiddenException('Webhook nao autorizado');
+    if (!valid) throw new ForbiddenException('Webhook não autorizado');
 
     const event = typeof payload.event === 'string' ? payload.event.toUpperCase() : '';
     if (event.includes('CONNECTION')) {
@@ -162,7 +162,7 @@ export class EvolutionTenantInstanceService {
       orderBy: { updatedAt: 'desc' },
     });
     const capable = candidates.filter((item) => hasCapability(item.capabilities, 'evolution.whatsapp'));
-    if (capable.length !== 1) throw new BadGatewayException(capable.length ? 'Conexao Evolution global ambigua' : 'Conexao Evolution global indisponivel');
+    if (capable.length !== 1) throw new BadGatewayException(capable.length ? 'Conexão Evolution global ambigua' : 'Conexão Evolution global indisponível');
     return capable[0];
   }
 
@@ -177,7 +177,7 @@ export class EvolutionTenantInstanceService {
         status: IntegrationConnectionStatus.ACTIVE,
       },
     });
-    if (!connection) throw new BadGatewayException('Conexao Evolution global indisponivel');
+    if (!connection) throw new BadGatewayException('Conexão Evolution global indisponível');
     return connection;
   }
 
@@ -210,12 +210,12 @@ export class EvolutionTenantInstanceService {
       const raw = await response.text();
       if (Buffer.byteLength(raw) > RESPONSE_LIMIT) throw new BadGatewayException('Resposta da Evolution excedeu o limite');
       let payload: Record<string, unknown> = {};
-      try { payload = raw ? JSON.parse(raw) : {}; } catch { throw new BadGatewayException('Resposta invalida da Evolution'); }
+      try { payload = raw ? JSON.parse(raw) : {}; } catch { throw new BadGatewayException('Resposta inválida da Evolution'); }
       if (!response.ok) throw new BadGatewayException(`Evolution respondeu HTTP ${response.status}`);
       return payload;
     } catch (error) {
       if (error instanceof BadGatewayException) throw error;
-      throw new BadGatewayException('Evolution indisponivel ou timeout');
+      throw new BadGatewayException('Evolution indisponível ou timeout');
     } finally {
       clearTimeout(timeout);
     }
@@ -247,14 +247,14 @@ export class EvolutionTenantInstanceService {
     if (typeof payload.instance === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(payload.instance)) return payload.instance;
     const data = payload.data && typeof payload.data === 'object' ? payload.data as Record<string, unknown> : {};
     if (typeof data.instanceName === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(data.instanceName)) return data.instanceName;
-    throw new ForbiddenException('Webhook nao autorizado');
+    throw new ForbiddenException('Webhook não autorizado');
   }
 
   private qrPayload(payload: Record<string, unknown>) {
     const nested = payload.qrcode && typeof payload.qrcode === 'object' ? payload.qrcode as Record<string, unknown> : payload;
     const take = (key: string, max: number) => typeof nested[key] === 'string' && (nested[key] as string).length <= max ? nested[key] as string : undefined;
     const qr = { code: take('code', 8192), base64: take('base64', RESPONSE_LIMIT), pairingCode: take('pairingCode', 128) };
-    if (!qr.code && !qr.base64 && !qr.pairingCode) throw new BadGatewayException('Evolution nao retornou QR Code');
+    if (!qr.code && !qr.base64 && !qr.pairingCode) throw new BadGatewayException('Evolution não retornou QR Code');
     return qr;
   }
 }

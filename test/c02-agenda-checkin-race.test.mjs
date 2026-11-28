@@ -46,7 +46,7 @@ test('C02 concurrent check-ins can complete exactly once without overwriting ori
   assert.equal(passed[0].value.status, 'CHECKED_IN');
   assert.equal(denied.length, 1);
   assert.equal(denied[0].reason?.getStatus?.(), 400);
-  assert.match(denied[0].reason.message, /Agendamento nao pode receber check-in/);
+  assert.match(denied[0].reason.message, /Agendamento não pode receber check-in/);
   assert.equal(checkedInAt, passed[0].value.checkedInAt);
 });
 

@@ -97,7 +97,7 @@ test('CN5 enforces one PRIMARY PUBLISHED in service in addition to database prot
 
   assert.match(service, /CreatorExerciseContentPlacement\.PRIMARY/);
   assert.match(service, /CreatorExerciseContentPublicationStatus\.PUBLISHED/);
-  assert.match(service, /Ja existe mapping PRIMARY PUBLISHED/);
+  assert.match(service, /Já existe mapping PRIMARY PUBLISHED/);
 });
 
 test('CN5 unpublish requires auditable reason and keeps lifecycle intentionally minimal', async () => {
@@ -106,7 +106,7 @@ test('CN5 unpublish requires auditable reason and keeps lifecycle intentionally 
 
   assert.match(dto, /MinLength\(3\)/);
   assert.match(dto, /MaxLength\(500\)/);
-  assert.match(service, /Unpublish exige motivo auditavel/);
+  assert.match(service, /Unpublish exige motivo auditável/);
   assert.match(service, /EXERCISE_CONTENT_MAPPING_UNPUBLISHED/);
   assert.doesNotMatch(
     service,

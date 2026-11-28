@@ -43,29 +43,29 @@ export class IntegrationSecretResolverService {
 
     if (!connection) {
       throw new ServiceUnavailableException(
-        'Integration connection indisponivel no escopo/ambiente ativo',
+        'Integration connection indisponível no escopo/ambiente ativo',
       );
     }
     if (connection.status !== IntegrationConnectionStatus.ACTIVE) {
-      throw new ServiceUnavailableException('Integration connection nao esta ACTIVE');
+      throw new ServiceUnavailableException('Integration connection não esta ACTIVE');
     }
     if (!connection.secretReference || !connection.secretVersion || !connection.secretRotatedAt) {
       throw new ServiceUnavailableException('Integration connection sem segredo ativo');
     }
     if (connection.secretRevokedAt) {
-      throw new ServiceUnavailableException('Credencial da integracao revogada');
+      throw new ServiceUnavailableException('Credencial da integração revogada');
     }
     if (connection.secretExpiresAt && connection.secretExpiresAt <= new Date()) {
-      throw new ServiceUnavailableException('Credencial da integracao expirada');
+      throw new ServiceUnavailableException('Credencial da integração expirada');
     }
 
     const reference = assertIntegrationSecretReference(connection.secretReference);
     const snapshot = await this.vault.getSecret(reference);
     if (snapshot.version !== connection.secretVersion) {
-      throw new ServiceUnavailableException('Versao do segredo diverge do estado canonico');
+      throw new ServiceUnavailableException('Versão do segredo diverge do estado canonico');
     }
     if (snapshot.expiresAt && snapshot.expiresAt <= new Date()) {
-      throw new ServiceUnavailableException('Segredo fisico expirado');
+      throw new ServiceUnavailableException('Segredo físico expirado');
     }
 
     const touch = await this.prisma.integrationConnection.updateMany({
@@ -82,7 +82,7 @@ export class IntegrationSecretResolverService {
     });
     if (touch.count !== 1) {
       throw new ServiceUnavailableException(
-        'Credencial mudou, expirou ou foi revogada durante a resolucao',
+        'Credencial mudou, expirou ou foi revogada durante a resolução',
       );
     }
 

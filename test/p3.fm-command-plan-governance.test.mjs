@@ -36,13 +36,13 @@ test('governance bearer is distinct from billing token, fails closed and demands
     const approved = request(credential);
     assert.equal(guard.canActivate(context(approved)), true);
     assert.equal(approved.fmCommandCorrelationId, 'trace-p3');
-    assert.throws(() => guard.canActivate(context(request(billing))), /nao autorizada/i);
+    assert.throws(() => guard.canActivate(context(request(billing))), /não autorizada/i);
     assert.throws(() => guard.canActivate(context(request(credential, ''))), /Correlation ID/);
-    assert.throws(() => guard.canActivate(context(request(''))), /nao autorizada/i);
+    assert.throws(() => guard.canActivate(context(request(''))), /não autorizada/i);
     process.env.FMCC_IRON_PLAN_GOVERNANCE_TOKEN = billing;
-    assert.throws(() => guard.canActivate(context(request(billing))), /nao configurada/i);
+    assert.throws(() => guard.canActivate(context(request(billing))), /não configurada/i);
     delete process.env.FMCC_IRON_PLAN_GOVERNANCE_TOKEN;
-    assert.throws(() => guard.canActivate(context(request(credential))), /nao configurada/i);
+    assert.throws(() => guard.canActivate(context(request(credential))), /não configurada/i);
   } finally { restore(); }
 });
 
@@ -99,7 +99,7 @@ test('FM retirement rejects any referenced version before mutation', async()=>{
     const tx={productPlanVersion:{findFirst:async()=>({id:'version-a',status:'PUBLISHED',productPlan:{code:'IRON_A'}}),update:async()=>{writes++;}},
       ...Object.fromEntries(['tenantProductSubscription','saasPlanPrice','commercialLaunchOffering','commercialLaunchPolicy'].map(k=>[k,{count:async()=>k===blockedBy?1:0}]))};
     const service=new ProductEntitlementsService({$transaction:async cb=>cb(tx)},{record:async()=>{writes++;}},{});
-    await assert.rejects(()=>service.retireVersion('plan-a',1,undefined,true),/Versao vinculada/);
+    await assert.rejects(()=>service.retireVersion('plan-a',1,undefined,true),/Versão vinculada/);
     assert.equal(writes,0);
   }
 });

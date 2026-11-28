@@ -40,7 +40,7 @@ export class WellhubAdapterService {
 
   private requireGym(gymId?: string) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return gymId;
   }
@@ -128,7 +128,7 @@ export class WellhubAdapterService {
     });
 
     if (!member) {
-      throw new NotFoundException('Membro Wellhub nao encontrado');
+      throw new NotFoundException('Membro Wellhub não encontrado');
     }
 
     const existing = await this.prisma.aggregatorVisitAuthorization.findUnique({

@@ -8,7 +8,7 @@ import {
 @Injectable()
 export class UnavailableIntegrationSecretVaultAdapter implements IntegrationSecretVaultPort {
   private unavailable(): never {
-    throw new ServiceUnavailableException('Integration Secret Vault fisico nao configurado');
+    throw new ServiceUnavailableException('Integration Secret Vault físico não configurado');
   }
 
   async putSecret(_input: { reference: string; value: string; expectedVersion?: number }): Promise<{ version: number; expiresAt?: Date | null }> {

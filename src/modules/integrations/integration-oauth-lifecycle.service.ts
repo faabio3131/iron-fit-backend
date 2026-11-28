@@ -65,7 +65,7 @@ export class IntegrationOAuthLifecycleService {
   private async loadBoundApp(connection: any) {
     if (!connection.oauthAppConnectionId) {
       throw new ServiceUnavailableException(
-        'Conexao OAuth sem binding do App global',
+        'Conexão OAuth sem binding do App global',
       );
     }
     const app = await this.prisma.integrationConnection.findUnique({
@@ -82,7 +82,7 @@ export class IntegrationOAuthLifecycleService {
       app.secretRevokedAt
     ) {
       throw new ServiceUnavailableException(
-        'OAuth App global vinculado indisponivel para revogacao',
+        'OAuth App global vinculado indisponível para revogação',
       );
     }
     return app;
@@ -106,7 +106,7 @@ export class IntegrationOAuthLifecycleService {
       !connection.secretVersion
     ) {
       throw new ConflictException(
-        'Conexao OAuth tenant sem credencial ativa para desconexao',
+        'Conexão OAuth tenant sem credencial ativa para desconexao',
       );
     }
 
@@ -150,7 +150,7 @@ export class IntegrationOAuthLifecycleService {
         });
         if (changed.count !== 1) {
           throw new ConflictException(
-            'Conexao OAuth mudou durante desconexao',
+            'Conexão OAuth mudou durante desconexao',
           );
         }
 
@@ -215,7 +215,7 @@ export class IntegrationOAuthLifecycleService {
       ]);
       if (physical.version !== connection.secretVersion) {
         throw new ServiceUnavailableException(
-          'Versao fisica do OAuth tenant diverge durante revogacao',
+          'Versão física do OAuth tenant diverge durante revogação',
         );
       }
       const bundle = parseOAuthTokenBundle(

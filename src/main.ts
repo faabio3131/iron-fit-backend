@@ -13,7 +13,7 @@ function resolveCorsOrigins(): string[] {
     .filter(Boolean);
 
   if (process.env.NODE_ENV === 'production' && configured.length === 0) {
-    throw new Error('CORS_ORIGINS obrigatorio em producao');
+    throw new Error('CORS_ORIGINS obrigatório em produção');
   }
 
   return configured.length > 0

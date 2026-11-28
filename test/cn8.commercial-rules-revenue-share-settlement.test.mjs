@@ -52,7 +52,7 @@ test('CN8 agreement beneficiary is the ACTIVE Rights Holder with effective right
   assert.match(service, /CreatorRightsHolderStatus\.ACTIVE/);
   assert.match(service, /CreatorRightsConsentStatus\.ACTIVE/);
   assert.match(service, /activeRights\.rightsHolderId !== dto\.beneficiaryRightsHolderId/);
-  assert.match(service, /Beneficiario comercial deve ser o Rights Holder ACTIVE do conteudo/);
+  assert.match(service, /Beneficiário comercial deve ser o Rights Holder ACTIVE do conteúdo/);
 });
 
 test('CN8 API derives GLOBAL or TENANT authority from authentication and DTO never accepts gymId', async () => {
@@ -88,8 +88,8 @@ test('CN8 rule terms are immutable and lifecycle transitions are guarded in Post
 test('CN8 activation rejects future and expired rules and historical accrual requires rule activated before event', async () => {
   const service = await source(SERVICE);
 
-  assert.match(service, /Rule futura deve permanecer DRAFT ate effectiveFrom/);
-  assert.match(service, /Rule ja expirou e nao pode ser ativada/);
+  assert.match(service, /Rule futura deve permanecer DRAFT até effectiveFrom/);
+  assert.match(service, /Rule já expirou e não pode ser ativada/);
   assert.match(service, /observedAt < rule\.effectiveFrom \|\| observedAt < rule\.activatedAt/);
   assert.match(service, /rule\.supersededAt && observedAt >= rule\.supersededAt/);
   assert.match(service, /rule\.revokedAt && observedAt >= rule\.revokedAt/);
@@ -110,7 +110,7 @@ test('CN8 FIXED_PER_EVENT is exact and refuses hidden revenue inputs', async () 
   const service = await source(SERVICE);
   const migration = await source(MIGRATION);
 
-  assert.match(service, /FIXED_PER_EVENT nao aceita base de receita externa/);
+  assert.match(service, /FIXED_PER_EVENT não aceita base de receita externa/);
   assert.match(service, /amountMinor: rule\.fixedAmountMinor/);
   assert.match(migration, /"amountMinor" = "fixedAmountMinor"/);
 });
@@ -119,7 +119,7 @@ test('CN8 REVENUE_SHARE_BPS requires explicit revenue provenance and determinist
   const service = await source(SERVICE);
   const migration = await source(MIGRATION);
 
-  assert.match(service, /REVENUE_SHARE_BPS exige receita elegivel e proveniencia completa/);
+  assert.match(service, /REVENUE_SHARE_BPS exige receita elegível e proveniência completa/);
   assert.match(service, /eligibleRevenueMinor \* rule\.revenueShareBps/);
   assert.match(service, /\/ 10000/);
   assert.match(migration, /"revenueEvidenceSha256" ~ '\^\[0-9a-f\]\{64\}\$'/);
@@ -161,7 +161,7 @@ test('CN8 accrual is physically unique per commercial rule and CN7 usage event w
   assert.match(domain, /@@unique\(\[ruleVersionId, usageEventId\]\)/);
   assert.match(service, /ruleVersionId_usageEventId/);
   assert.match(service, /existing\.fingerprint === fingerprint/);
-  assert.match(service, /Evento CN7 ja possui accrual divergente/);
+  assert.match(service, /Evento CN7 já possui accrual divergente/);
 });
 
 test('CN8 agreement, accrual and settlement items are append-only at database level', async () => {
@@ -190,7 +190,7 @@ test('CN8 settlement is idempotent by settlementKey and each accrual can belong 
   assert.match(model(domain, 'CreatorSettlementBatch'), /settlementKey\s+String/);
   assert.match(model(domain, 'CreatorSettlementItem'), /accrualId\s+String\s+@unique/);
   assert.match(migration, /CN8_settlement_scope_key_uq/);
-  assert.match(service, /settlementKey ja utilizado com parametros divergentes/);
+  assert.match(service, /settlementKey já utilizado com parâmetros divergentes/);
 });
 
 test('CN8 SETTLED requires external evidence and is an attestation rather than a payment execution', async () => {

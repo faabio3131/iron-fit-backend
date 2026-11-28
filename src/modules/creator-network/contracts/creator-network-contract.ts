@@ -135,10 +135,10 @@ export function assertCreatorNetworkCapabilityMap(
 
   for (const capability of capabilities) {
     if (!CAPABILITY_KEY_PATTERN.test(capability.key)) {
-      throw new Error(`creator capability key canonica invalida: ${capability.key}`);
+      throw new Error(`creator capability key canonica inválida: ${capability.key}`);
     }
     if (!capability.description.trim()) {
-      throw new Error(`creator capability sem descricao: ${capability.key}`);
+      throw new Error(`creator capability sem descrição: ${capability.key}`);
     }
     if (keys.has(capability.key)) {
       throw new Error(`creator capability duplicada: ${capability.key}`);

@@ -21,10 +21,10 @@ const MAX_SECRET_BYTES = 25 * 1024;
 const REVOKE_DELETE_DELAY_MS = 25 * 60 * 60 * 1000;
 
 function assertSecretValue(value: string): Buffer {
-  if (!value) throw new ConflictException('Segredo de integracao vazio');
+  if (!value) throw new ConflictException('Segredo de integração vazio');
   const bytes = Buffer.from(value, 'utf8');
   if (bytes.byteLength > MAX_SECRET_BYTES) {
-    throw new ConflictException('Segredo de integracao excede limite de 25 KB do OCI Vault');
+    throw new ConflictException('Segredo de integração excede limite de 25 KB do OCI Vault');
   }
   return bytes;
 }
@@ -59,7 +59,7 @@ export class OciIntegrationSecretVaultAdapter implements IntegrationSecretVaultP
   private decode(bundle: secrets.models.SecretBundle): string {
     const content = bundle.secretBundleContent?.content;
     if (!content) {
-      throw new ServiceUnavailableException('OCI Vault retornou segredo sem conteudo');
+      throw new ServiceUnavailableException('OCI Vault retornou segredo sem conteúdo');
     }
     return Buffer.from(content, 'base64').toString('utf8');
   }
@@ -115,7 +115,7 @@ export class OciIntegrationSecretVaultAdapter implements IntegrationSecretVaultP
         const current = await this.current(reference, clients);
         const existing = this.decode(current);
         if (!sameSecret(existing, input.value)) {
-          throw new ConflictException('secretReference ja existe com outro conteudo');
+          throw new ConflictException('secretReference já existe com outro conteúdo');
         }
         return {
           version: current.versionNumber,
@@ -126,7 +126,7 @@ export class OciIntegrationSecretVaultAdapter implements IntegrationSecretVaultP
 
     const current = await this.current(reference, clients);
     if (current.versionNumber !== input.expectedVersion) {
-      throw new ConflictException('Versao esperada do segredo diverge do OCI Vault');
+      throw new ConflictException('Versão esperada do segredo diverge do OCI Vault');
     }
 
     let response: vault.responses.UpdateSecretResponse;
@@ -150,7 +150,7 @@ export class OciIntegrationSecretVaultAdapter implements IntegrationSecretVaultP
       const refreshed = await this.current(reference, clients);
       if (refreshed.versionNumber <= input.expectedVersion) {
         throw new ServiceUnavailableException(
-          'OCI Vault nao confirmou nova versao do segredo',
+          'OCI Vault não confirmou nova versão do segredo',
         );
       }
       return {
@@ -200,7 +200,7 @@ export class OciIntegrationSecretVaultAdapter implements IntegrationSecretVaultP
     try {
       bundle = await this.current(reference, clients);
     } catch {
-      throw new ServiceUnavailableException('Falha ao localizar segredo para revogacao');
+      throw new ServiceUnavailableException('Falha ao localizar segredo para revogação');
     }
 
     try {
