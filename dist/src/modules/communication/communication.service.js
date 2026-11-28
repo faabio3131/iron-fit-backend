@@ -10,17 +10,21 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CommunicationService = void 0;
+const public_user_select_1 = require("../../common/security/public-user-select");
 const common_1 = require("@nestjs/common");
+const node_crypto_1 = require("node:crypto");
 const prisma_service_1 = require("../../prisma/prisma.service");
 let CommunicationService = class CommunicationService {
     prisma;
     constructor(prisma) {
         this.prisma = prisma;
     }
-    async createTemplate(dto, userGymId) {
-        const gymId = dto.gymId || userGymId;
-        if (!gymId) {
-            throw new common_1.NotFoundException('Academia nao informada');
+    async createTemplate(dto, gymId) {
+        const gym = await this.prisma.gym.findFirst({
+            where: { id: gymId, active: true },
+        });
+        if (!gym) {
+            throw new common_1.NotFoundException('Academia não encontrada');
         }
         return this.prisma.communicationTemplate.create({
             data: {
@@ -33,51 +37,59 @@ let CommunicationService = class CommunicationService {
             },
         });
     }
-    async findAllTemplates(userGymId) {
+    async findAllTemplates(gymId) {
         return this.prisma.communicationTemplate.findMany({
-            where: {
-                ...(userGymId ? { gymId: userGymId } : {}),
-                active: true,
-            },
+            where: { gymId, active: true },
             orderBy: { name: 'asc' },
         });
     }
-    async sendMessage(dto, userGymId) {
+    async sendMessage(dto, gymId) {
         const student = await this.prisma.student.findFirst({
-            where: {
-                id: dto.studentId,
-                ...(userGymId ? { gymId: userGymId } : {}),
-            },
+            where: { id: dto.studentId, gymId },
         });
         if (!student) {
-            throw new common_1.NotFoundException('Aluno nao encontrado');
+            throw new common_1.NotFoundException('Aluno não encontrado');
+        }
+        if (student.status !== 'ACTIVE' || student.consentComm !== true) {
+            throw new common_1.BadRequestException('Aluno sem matrícula ativa ou consentimento para comunicação');
+        }
+        if (dto.templateId) {
+            const template = await this.prisma.communicationTemplate.findFirst({
+                where: { id: dto.templateId, gymId, active: true },
+            });
+            if (!template) {
+                throw new common_1.NotFoundException('Template não encontrado');
+            }
         }
         return this.prisma.communicationMessage.create({
             data: {
-                gymId: student.gymId,
+                gymId,
                 studentId: dto.studentId,
                 templateId: dto.templateId,
                 channel: dto.channel,
                 title: dto.title,
                 body: dto.body,
                 status: 'QUEUED',
+                dispatchKey: (0, node_crypto_1.randomUUID)(),
             },
         });
     }
-    async findAllMessages(userGymId) {
+    async findAllMessages(gymId) {
         return this.prisma.communicationMessage.findMany({
-            where: userGymId ? { gymId: userGymId } : {},
+            where: { gymId },
             include: {
-                student: { include: { user: true } },
+                student: { include: { user: { select: public_user_select_1.publicUserSelect } } },
                 template: true,
             },
             orderBy: { createdAt: 'desc' },
         });
     }
-    async createAutomation(dto, userGymId) {
-        const gymId = dto.gymId || userGymId;
-        if (!gymId) {
-            throw new common_1.NotFoundException('Academia nao informada');
+    async createAutomation(dto, gymId) {
+        const gym = await this.prisma.gym.findFirst({
+            where: { id: gymId, active: true },
+        });
+        if (!gym) {
+            throw new common_1.NotFoundException('Academia não encontrada');
         }
         return this.prisma.communicationAutomation.create({
             data: {
@@ -89,12 +101,9 @@ let CommunicationService = class CommunicationService {
             },
         });
     }
-    async findAllAutomations(userGymId) {
+    async findAllAutomations(gymId) {
         return this.prisma.communicationAutomation.findMany({
-            where: {
-                ...(userGymId ? { gymId: userGymId } : {}),
-                active: true,
-            },
+            where: { gymId, active: true },
             orderBy: { name: 'asc' },
         });
     }

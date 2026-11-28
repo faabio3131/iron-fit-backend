@@ -2,8 +2,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateGymDto } from './dto/create-gym.dto';
 export declare class GymsService {
     private prisma;
+    private readonly audit;
     constructor(prisma: PrismaService);
-    create(dto: CreateGymDto): Promise<{
+    create(dto: CreateGymDto, actorUserId?: string): Promise<{
         id: string;
         name: string;
         active: boolean;
@@ -21,7 +22,7 @@ export declare class GymsService {
         logoUrl: string | null;
         timezone: string;
     }[]>;
-    findOne(id: string): Promise<{
+    findOne(id: string, activeGymId?: string | null, isSuperAdmin?: boolean): Promise<{
         id: string;
         name: string;
         active: boolean;

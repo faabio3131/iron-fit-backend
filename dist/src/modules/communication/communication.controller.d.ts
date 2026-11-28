@@ -10,86 +10,106 @@ export declare class CommunicationController {
         name: string;
         active: boolean;
         gymId: string;
+        body: string;
         channel: import(".prisma/client").$Enums.MessageChannel;
         title: string | null;
-        body: string;
         variables: import("@prisma/client/runtime/library").JsonValue | null;
     }>;
-    findAllTemplates(user: any): Promise<{
+    findAllTemplates(user: any, requestedGymId?: string): Promise<{
         id: string;
         name: string;
         active: boolean;
         gymId: string;
+        body: string;
         channel: import(".prisma/client").$Enums.MessageChannel;
         title: string | null;
-        body: string;
         variables: import("@prisma/client/runtime/library").JsonValue | null;
     }[]>;
-    sendMessage(dto: SendMessageDto, user: any): Promise<{
+    sendMessage(dto: SendMessageDto, user: any, requestedGymId?: string): Promise<{
         id: string;
         createdAt: Date;
+        updatedAt: Date;
         gymId: string;
         status: import(".prisma/client").$Enums.MessageStatus;
         studentId: string;
+        deliveredAt: Date | null;
+        attemptCount: number;
+        nextAttemptAt: Date | null;
+        lastAttemptAt: Date | null;
+        dispatchLeaseOwner: string | null;
+        dispatchLeaseUntil: Date | null;
+        lastErrorCode: string | null;
+        providerCode: string | null;
+        providerConnectionId: string | null;
+        body: string;
         channel: import(".prisma/client").$Enums.MessageChannel;
         title: string | null;
-        body: string;
         templateId: string | null;
+        dispatchKey: string;
+        providerMessageRef: string | null;
         sentAt: Date | null;
-        deliveredAt: Date | null;
         readAt: Date | null;
         errorMessage: string | null;
     }>;
-    findAllMessages(user: any): Promise<({
+    findAllMessages(user: any, requestedGymId?: string): Promise<({
         student: {
             user: {
                 id: string;
                 name: string;
                 email: string;
                 phone: string | null;
-                passwordHash: string;
-                mfaEnabled: boolean;
-                mfaSecret: string | null;
                 active: boolean;
                 createdAt: Date;
-                updatedAt: Date;
             } | null;
         } & {
             id: string;
             userId: string | null;
             gymId: string;
+            cpf: string | null;
+            photoUrl: string | null;
             birthDate: Date | null;
             gender: string | null;
             goal: string | null;
             level: string | null;
+            status: import(".prisma/client").$Enums.StudentStatus;
+            enrollmentDate: Date;
             consentHealth: boolean;
             consentComm: boolean;
             consentBiometry: boolean;
-            status: import(".prisma/client").$Enums.StudentStatus;
-            enrollmentDate: Date;
         };
         template: {
             id: string;
             name: string;
             active: boolean;
             gymId: string;
+            body: string;
             channel: import(".prisma/client").$Enums.MessageChannel;
             title: string | null;
-            body: string;
             variables: import("@prisma/client/runtime/library").JsonValue | null;
         } | null;
     } & {
         id: string;
         createdAt: Date;
+        updatedAt: Date;
         gymId: string;
         status: import(".prisma/client").$Enums.MessageStatus;
         studentId: string;
+        deliveredAt: Date | null;
+        attemptCount: number;
+        nextAttemptAt: Date | null;
+        lastAttemptAt: Date | null;
+        dispatchLeaseOwner: string | null;
+        dispatchLeaseUntil: Date | null;
+        lastErrorCode: string | null;
+        providerCode: string | null;
+        providerConnectionId: string | null;
+        body: string;
         channel: import(".prisma/client").$Enums.MessageChannel;
         title: string | null;
-        body: string;
         templateId: string | null;
+        dispatchKey: string;
+        providerMessageRef: string | null;
         sentAt: Date | null;
-        deliveredAt: Date | null;
         readAt: Date | null;
         errorMessage: string | null;
     })[]>;
@@ -102,7 +122,7 @@ export declare class CommunicationController {
         conditions: import("@prisma/client/runtime/library").JsonValue | null;
         actions: import("@prisma/client/runtime/library").JsonValue | null;
     }>;
-    findAllAutomations(user: any): Promise<{
+    findAllAutomations(user: any, requestedGymId?: string): Promise<{
         id: string;
         name: string;
         active: boolean;

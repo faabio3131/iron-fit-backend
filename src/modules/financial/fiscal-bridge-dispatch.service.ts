@@ -70,6 +70,11 @@ export class FiscalBridgeDispatchService {
 
   async resolveBridgeContext(
     gymId: string,
+    options: {
+      /** Fiscal scope sent to NFCore; defaults to the IRON runtime. Only
+       * HOMOLOG may be requested explicitly (A1 Vault onboarding). */
+      fiscalEnvironment?: typeof IntegrationEnvironment.HOMOLOG;
+    } = {},
   ): Promise<{
     connectionId: string;
     context: FiscalBridgeRequestContext;
@@ -126,7 +131,9 @@ export class FiscalBridgeDispatchService {
     return {
       connectionId: connection.id,
       context: {
-        environment,
+        environment: options.fiscalEnvironment === IntegrationEnvironment.HOMOLOG
+          ? IntegrationEnvironment.HOMOLOG
+          : environment,
         scope: {
           tenantId: binding.externalTenantId,
           unitId: binding.externalUnitId,

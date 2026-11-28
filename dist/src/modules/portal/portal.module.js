@@ -10,14 +10,16 @@ exports.PortalModule = void 0;
 const common_1 = require("@nestjs/common");
 const portal_controller_1 = require("./portal.controller");
 const portal_service_1 = require("./portal.service");
-const prisma_service_1 = require("../../prisma/prisma.service");
+const prisma_module_1 = require("../../prisma/prisma.module");
+const audit_service_1 = require("../../common/audit/audit.service");
 let PortalModule = class PortalModule {
 };
 exports.PortalModule = PortalModule;
 exports.PortalModule = PortalModule = __decorate([
     (0, common_1.Module)({
+        imports: [prisma_module_1.PrismaModule],
         controllers: [portal_controller_1.PortalController],
-        providers: [portal_service_1.PortalService, prisma_service_1.PrismaService],
+        providers: [portal_service_1.PortalService, audit_service_1.AuditService],
     })
 ], PortalModule);
 //# sourceMappingURL=portal.module.js.map

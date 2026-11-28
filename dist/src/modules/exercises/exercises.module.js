@@ -10,14 +10,15 @@ exports.ExercisesModule = void 0;
 const common_1 = require("@nestjs/common");
 const exercises_controller_1 = require("./exercises.controller");
 const exercises_service_1 = require("./exercises.service");
-const prisma_service_1 = require("../../prisma/prisma.service");
+const prisma_module_1 = require("../../prisma/prisma.module");
 let ExercisesModule = class ExercisesModule {
 };
 exports.ExercisesModule = ExercisesModule;
 exports.ExercisesModule = ExercisesModule = __decorate([
     (0, common_1.Module)({
+        imports: [prisma_module_1.PrismaModule],
         controllers: [exercises_controller_1.ExercisesController],
-        providers: [exercises_service_1.ExercisesService, prisma_service_1.PrismaService],
+        providers: [exercises_service_1.ExercisesService],
         exports: [exercises_service_1.ExercisesService],
     })
 ], ExercisesModule);

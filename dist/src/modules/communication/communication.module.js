@@ -10,15 +10,27 @@ exports.CommunicationModule = void 0;
 const common_1 = require("@nestjs/common");
 const communication_controller_1 = require("./communication.controller");
 const communication_service_1 = require("./communication.service");
-const prisma_service_1 = require("../../prisma/prisma.service");
+const prisma_module_1 = require("../../prisma/prisma.module");
+const audit_service_1 = require("../../common/audit/audit.service");
+const integrations_module_1 = require("../integrations/integrations.module");
+const communication_dispatch_adapter_1 = require("./communication-dispatch-adapter");
+const communication_dispatch_service_1 = require("./communication-dispatch.service");
 let CommunicationModule = class CommunicationModule {
 };
 exports.CommunicationModule = CommunicationModule;
 exports.CommunicationModule = CommunicationModule = __decorate([
     (0, common_1.Module)({
+        imports: [prisma_module_1.PrismaModule, integrations_module_1.IntegrationsModule],
         controllers: [communication_controller_1.CommunicationController],
-        providers: [communication_service_1.CommunicationService, prisma_service_1.PrismaService],
-        exports: [communication_service_1.CommunicationService],
+        providers: [
+            communication_service_1.CommunicationService,
+            communication_dispatch_service_1.CommunicationDispatchService,
+            communication_dispatch_adapter_1.ExternalCommunicationAdapterRegistry,
+            communication_dispatch_adapter_1.MetaWhatsAppCommunicationAdapter,
+            communication_dispatch_adapter_1.EvolutionWhatsAppCommunicationAdapter,
+            audit_service_1.AuditService,
+        ],
+        exports: [communication_service_1.CommunicationService, communication_dispatch_service_1.CommunicationDispatchService, communication_dispatch_adapter_1.ExternalCommunicationAdapterRegistry],
     })
 ], CommunicationModule);
 //# sourceMappingURL=communication.module.js.map

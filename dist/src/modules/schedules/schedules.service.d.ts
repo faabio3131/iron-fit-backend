@@ -4,7 +4,7 @@ import { BookStudentDto } from './dto/book-student.dto';
 export declare class SchedulesService {
     private prisma;
     constructor(prisma: PrismaService);
-    createSlot(dto: CreateScheduleSlotDto, userGymId?: string): Promise<{
+    createSlot(dto: CreateScheduleSlotDto, gymId: string): Promise<{
         id: string;
         active: boolean;
         gymId: string;
@@ -13,7 +13,7 @@ export declare class SchedulesService {
         endTime: string;
         capacity: number;
     }>;
-    findAllSlots(userGymId?: string): Promise<{
+    findAllSlots(gymId: string): Promise<{
         id: string;
         active: boolean;
         gymId: string;
@@ -22,33 +22,97 @@ export declare class SchedulesService {
         endTime: string;
         capacity: number;
     }[]>;
-    book(dto: BookStudentDto, userGymId?: string): Promise<{
+    findAllSchedules(gymId: string, filters?: {
+        from?: string;
+        to?: string;
+        status?: string;
+        studentId?: string;
+    }): Promise<({
         student: {
             user: {
                 id: string;
                 name: string;
                 email: string;
                 phone: string | null;
-                passwordHash: string;
-                mfaEnabled: boolean;
-                mfaSecret: string | null;
                 active: boolean;
                 createdAt: Date;
-                updatedAt: Date;
             } | null;
         } & {
             id: string;
             userId: string | null;
             gymId: string;
+            cpf: string | null;
+            photoUrl: string | null;
             birthDate: Date | null;
             gender: string | null;
             goal: string | null;
             level: string | null;
+            status: import(".prisma/client").$Enums.StudentStatus;
+            enrollmentDate: Date;
             consentHealth: boolean;
             consentComm: boolean;
             consentBiometry: boolean;
+        };
+        slot: {
+            id: string;
+            active: boolean;
+            gymId: string;
+            weekday: number;
+            startTime: string;
+            endTime: string;
+            capacity: number;
+        };
+    } & {
+        id: string;
+        status: import(".prisma/client").$Enums.ScheduleStatus;
+        studentId: string;
+        slotId: string;
+        date: Date;
+        checkedInAt: Date | null;
+    })[]>;
+    findByStudent(studentId: string, gymId: string): Promise<({
+        slot: {
+            id: string;
+            active: boolean;
+            gymId: string;
+            weekday: number;
+            startTime: string;
+            endTime: string;
+            capacity: number;
+        };
+    } & {
+        id: string;
+        status: import(".prisma/client").$Enums.ScheduleStatus;
+        studentId: string;
+        slotId: string;
+        date: Date;
+        checkedInAt: Date | null;
+    })[]>;
+    book(dto: BookStudentDto, gymId: string): Promise<{
+        student: {
+            user: {
+                id: string;
+                name: string;
+                email: string;
+                phone: string | null;
+                active: boolean;
+                createdAt: Date;
+            } | null;
+        } & {
+            id: string;
+            userId: string | null;
+            gymId: string;
+            cpf: string | null;
+            photoUrl: string | null;
+            birthDate: Date | null;
+            gender: string | null;
+            goal: string | null;
+            level: string | null;
             status: import(".prisma/client").$Enums.StudentStatus;
             enrollmentDate: Date;
+            consentHealth: boolean;
+            consentComm: boolean;
+            consentBiometry: boolean;
         };
         slot: {
             id: string;
@@ -67,33 +131,31 @@ export declare class SchedulesService {
         date: Date;
         checkedInAt: Date | null;
     }>;
-    checkIn(id: string, userGymId?: string): Promise<{
+    checkIn(id: string, gymId: string): Promise<{
         student: {
             user: {
                 id: string;
                 name: string;
                 email: string;
                 phone: string | null;
-                passwordHash: string;
-                mfaEnabled: boolean;
-                mfaSecret: string | null;
                 active: boolean;
                 createdAt: Date;
-                updatedAt: Date;
             } | null;
         } & {
             id: string;
             userId: string | null;
             gymId: string;
+            cpf: string | null;
+            photoUrl: string | null;
             birthDate: Date | null;
             gender: string | null;
             goal: string | null;
             level: string | null;
+            status: import(".prisma/client").$Enums.StudentStatus;
+            enrollmentDate: Date;
             consentHealth: boolean;
             consentComm: boolean;
             consentBiometry: boolean;
-            status: import(".prisma/client").$Enums.StudentStatus;
-            enrollmentDate: Date;
         };
         slot: {
             id: string;
