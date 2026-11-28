@@ -28,7 +28,7 @@ try {
 
   await assert.rejects(
     resolver.resolveForExternalBoundary(id, { scope: 'GLOBAL' }),
-    /Vault fisico nao configurado/,
+    /Vault f[ií]sico n[aã]o configurado/,
   );
 
   console.log(
