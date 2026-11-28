@@ -1,5 +1,7 @@
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateExerciseDto } from './dto/create-exercise.dto';
+import { ExerciseQueryDto } from './dto/exercise-query.dto';
 export declare class ExercisesService {
     private prisma;
     constructor(prisma: PrismaService);
@@ -7,18 +9,22 @@ export declare class ExercisesService {
         id: string;
         name: string;
         level: string | null;
-        contraindications: import("@prisma/client/runtime/library").JsonValue | null;
-        videoUrl: string | null;
         muscleGroup: string | null;
         movement: string | null;
+        videoUrl: string | null;
+        contraindications: Prisma.JsonValue | null;
     }>;
-    findAll(): Promise<{
+    findAll(query?: ExerciseQueryDto): Promise<({
+        _count: {
+            workoutExercises: number;
+        };
+    } & {
         id: string;
         name: string;
         level: string | null;
-        contraindications: import("@prisma/client/runtime/library").JsonValue | null;
-        videoUrl: string | null;
         muscleGroup: string | null;
         movement: string | null;
-    }[]>;
+        videoUrl: string | null;
+        contraindications: Prisma.JsonValue | null;
+    })[]>;
 }

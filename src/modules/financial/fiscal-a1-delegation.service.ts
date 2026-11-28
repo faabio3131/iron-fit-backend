@@ -48,13 +48,18 @@ export class FiscalA1DelegationService {
   }
 
   private async connection(gymId: string) {
-    if (this.runtime.current() !== IntegrationEnvironment.HOMOLOG) {
+    // The IRON runtime may be HOMOLOG or PROD, but the NFCore Vault scope is
+    // always HOMOLOGATION: storing an A1 never enables official issuance.
+    const runtime = this.runtime.current();
+    if (runtime !== IntegrationEnvironment.HOMOLOG && runtime !== IntegrationEnvironment.PROD) {
       throw new ServiceUnavailableException(
-        'Cadastro A1 delegado permitido apenas em homologação',
+        'Cadastro A1 delegado exige ambiente HOMOLOG ou PROD do IRON',
       );
     }
     try {
-      return await this.dispatch.resolveBridgeContext(gymId);
+      return await this.dispatch.resolveBridgeContext(gymId, {
+        fiscalEnvironment: IntegrationEnvironment.HOMOLOG,
+      });
     } catch {
       throw new ServiceUnavailableException(
         'Conexão fiscal canônica indisponível',

@@ -33,14 +33,17 @@ __decorate([
 ], CreateScheduleSlotDto.prototype, "weekday", void 0);
 __decorate([
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Matches)(/^([01]\d|2[0-3]):[0-5]\d$/),
     __metadata("design:type", String)
 ], CreateScheduleSlotDto.prototype, "startTime", void 0);
 __decorate([
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Matches)(/^([01]\d|2[0-3]):[0-5]\d$/),
     __metadata("design:type", String)
 ], CreateScheduleSlotDto.prototype, "endTime", void 0);
 __decorate([
     (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
     __metadata("design:type", Number)
 ], CreateScheduleSlotDto.prototype, "capacity", void 0);
 __decorate([

@@ -10,6 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CreateWorkoutDto = exports.CreateWorkoutSessionDto = exports.CreateWorkoutExerciseDto = void 0;
+const class_transformer_1 = require("class-transformer");
 const class_validator_1 = require("class-validator");
 class CreateWorkoutExerciseDto {
     exerciseId;
@@ -90,6 +91,8 @@ __decorate([
 ], CreateWorkoutSessionDto.prototype, "estimatedMinutes", void 0);
 __decorate([
     (0, class_validator_1.IsArray)(),
+    (0, class_validator_1.ValidateNested)({ each: true }),
+    (0, class_transformer_1.Type)(() => CreateWorkoutExerciseDto),
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Array)
 ], CreateWorkoutSessionDto.prototype, "exercises", void 0);
@@ -146,6 +149,8 @@ __decorate([
 ], CreateWorkoutDto.prototype, "notes", void 0);
 __decorate([
     (0, class_validator_1.IsArray)(),
+    (0, class_validator_1.ValidateNested)({ each: true }),
+    (0, class_transformer_1.Type)(() => CreateWorkoutSessionDto),
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Array)
 ], CreateWorkoutDto.prototype, "sessions", void 0);
