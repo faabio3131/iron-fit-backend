@@ -25,7 +25,7 @@ function serviceWith(tx, auditRecords = []) {
   const capabilities = {
     requireActive: async (key) => {
       const definition = PRODUCT_FEATURE_CATALOG_V1.find((item) => item.key === key);
-      if (!definition) throw new Error('Capability nao canonica: ' + key);
+      if (!definition) throw new Error('Capability não canonica: ' + key);
       return definition;
     },
   };
@@ -193,7 +193,7 @@ test('PE1 derives entitlement kind from canonical PE0 catalog and rejects unknow
         { featureKey: 'unknown.feature', featureEnabled: true },
         'super-admin-a',
       ),
-    /Capability nao canonica/,
+    /Capability não canonica/,
   );
 
   await assert.rejects(
@@ -204,7 +204,7 @@ test('PE1 derives entitlement kind from canonical PE0 catalog and rejects unknow
         { featureKey: 'content.delivery_mode', policyValues: ['INVENTED_MODE'] },
         'super-admin-a',
       ),
-    /valor nao autorizado/,
+    /valor não autorizado/,
   );
 });
 
@@ -236,7 +236,7 @@ test('PE1 forbids entitlement mutation after publication before any upsert', asy
         { featureKey: 'equipment.catalog', featureEnabled: true },
         'super-admin-a',
       ),
-    /imutavel/,
+    /imutável/,
   );
   assert.equal(upsertCalls, 0);
 });

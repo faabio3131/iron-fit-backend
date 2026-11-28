@@ -22,7 +22,7 @@ export const TOTP_DIGITS = 6;
 export function requireJwtSecret(configService: ConfigService): string {
   const secret = configService.get<string>('JWT_SECRET')?.trim();
   if (!secret || secret.length < 32) {
-    throw new Error('JWT_SECRET obrigatorio e deve possuir ao menos 32 caracteres');
+    throw new Error('JWT_SECRET obrigatório e deve possuir ao menos 32 caracteres');
   }
   return secret;
 }
@@ -83,7 +83,7 @@ export function passwordPolicyViolations(password: string): string[] {
 
 function keyFromConfig(configService: ConfigService, name: string): Buffer {
   const raw = configService.get<string>(name)?.trim();
-  if (!raw) throw new Error(`${name} obrigatoria`);
+  if (!raw) throw new Error(`${name} obrigatória`);
   let key: Buffer;
   if (/^[0-9a-f]{64}$/i.test(raw)) key = Buffer.from(raw, 'hex');
   else key = Buffer.from(raw, 'base64');
@@ -109,7 +109,7 @@ export function encryptMfaSecret(configService: ConfigService, plaintext: string
 export function decryptMfaSecret(configService: ConfigService, encrypted: string): string {
   const [version, ivRaw, tagRaw, ciphertextRaw] = encrypted.split('.');
   if (version !== 'v1' || !ivRaw || !tagRaw || !ciphertextRaw) {
-    throw new Error('Segredo MFA cifrado invalido');
+    throw new Error('Segredo MFA cifrado inválido');
   }
   const decipher = createDecipheriv(
     'aes-256-gcm',
@@ -141,7 +141,7 @@ function base32Decode(input: string): Buffer {
   let bits = '';
   for (const char of normalized) {
     const index = BASE32_ALPHABET.indexOf(char);
-    if (index < 0) throw new Error('Segredo TOTP invalido');
+    if (index < 0) throw new Error('Segredo TOTP inválido');
     bits += index.toString(2).padStart(5, '0');
   }
   const bytes: number[] = [];
@@ -207,7 +207,7 @@ export function decryptActionSecret(
 ): string {
   const [version, ivRaw, tagRaw, ciphertextRaw] = encrypted.split('.');
   if (version !== 'v1' || !ivRaw || !tagRaw || !ciphertextRaw) {
-    throw new Error('Token de acao cifrado invalido');
+    throw new Error('Token de ação cifrado inválido');
   }
   const decipher = createDecipheriv(
     'aes-256-gcm',

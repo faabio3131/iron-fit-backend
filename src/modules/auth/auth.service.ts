@@ -111,7 +111,7 @@ export class AuthService {
         user?.id ?? null,
         ipAddress,
       );
-      throw new UnauthorizedException('Credenciais invalidas');
+      throw new UnauthorizedException('Credenciais inválidas');
     }
 
     if (this.security.requireVerifiedEmail() && !user.emailVerifiedAt) {
@@ -121,7 +121,7 @@ export class AuthService {
         user.id,
         ipAddress,
       );
-      throw new UnauthorizedException('Verificacao de email obrigatoria');
+      throw new UnauthorizedException('Verificação de email obrigatória');
     }
 
     await this.security.recordLoginSuccess(normalizedEmail);
@@ -206,7 +206,7 @@ export class AuthService {
     try {
       context = resolveActiveTenantContext(user.userRoles, requestedGymId);
     } catch {
-      throw new UnauthorizedException('Tenant invalido ou indisponivel');
+      throw new UnauthorizedException('Tenant inválido ou indisponível');
     }
 
     if (context.requiresTenantSelection) {
@@ -242,7 +242,7 @@ export class AuthService {
         user.id,
         ipAddress,
       );
-      throw new UnauthorizedException('Credenciais invalidas');
+      throw new UnauthorizedException('Credenciais inválidas');
     }
 
     const { session, refreshToken } = await this.createRefreshSession(
@@ -282,7 +282,7 @@ export class AuthService {
   private parseRefreshToken(refreshToken: string) {
     const separator = refreshToken.indexOf('.');
     if (separator <= 0 || separator >= refreshToken.length - 1) {
-      throw new UnauthorizedException('Refresh token invalido');
+      throw new UnauthorizedException('Refresh token inválido');
     }
     return {
       sessionId: refreshToken.slice(0, separator),
@@ -312,7 +312,7 @@ export class AuthService {
         entityId: session.id,
         next: { revokedAt: now },
       });
-      throw new UnauthorizedException('Refresh token invalido');
+      throw new UnauthorizedException('Refresh token inválido');
     }
 
     const absoluteExpiresAt =
@@ -328,7 +328,7 @@ export class AuthService {
       absoluteExpiresAt <= now ||
       !opaqueHashesEqual(session.refreshTokenHash, presentedHash)
     ) {
-      throw new UnauthorizedException('Refresh token invalido');
+      throw new UnauthorizedException('Refresh token inválido');
     }
 
     const user = await this.prisma.user.findUnique({
@@ -340,7 +340,7 @@ export class AuthService {
       !user.active ||
       (this.security.requireVerifiedEmail() && !user.emailVerifiedAt)
     ) {
-      throw new UnauthorizedException('Refresh token invalido');
+      throw new UnauthorizedException('Refresh token inválido');
     }
 
     const activeGymId = gymIdFromRefreshSessionName(session.deviceName);
@@ -348,10 +348,10 @@ export class AuthService {
     try {
       context = resolveActiveTenantContext(user.userRoles, activeGymId);
     } catch {
-      throw new UnauthorizedException('Refresh token invalido');
+      throw new UnauthorizedException('Refresh token inválido');
     }
     if (context.requiresTenantSelection) {
-      throw new UnauthorizedException('Refresh token invalido');
+      throw new UnauthorizedException('Refresh token inválido');
     }
 
     const rotatedSecret = newRefreshSecret();
@@ -384,7 +384,7 @@ export class AuthService {
       },
     });
     if (updated.count !== 1) {
-      throw new UnauthorizedException('Refresh token invalido');
+      throw new UnauthorizedException('Refresh token inválido');
     }
 
     await this.safeAudit({
@@ -657,7 +657,7 @@ export class AuthService {
       select: { id: true },
     });
     if (existing && existing.id !== userId) {
-      throw new ConflictException('Alteracao de email indisponivel');
+      throw new ConflictException('Alteração de email indisponível');
     }
     const issued = await this.security.issueActionToken(
       userId,
@@ -687,14 +687,14 @@ export class AuthService {
         AuthActionTokenKind.EMAIL_CHANGE,
       );
       if (!record.targetEmail) {
-        throw new UnauthorizedException('Token invalido ou expirado');
+        throw new UnauthorizedException('Token inválido ou expirado');
       }
       const existing = await tx.user.findUnique({
         where: { email: record.targetEmail },
         select: { id: true },
       });
       if (existing && existing.id !== record.userId) {
-        throw new ConflictException('Alteracao de email indisponivel');
+        throw new ConflictException('Alteração de email indisponível');
       }
       await tx.user.update({
         where: { id: record.userId },

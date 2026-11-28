@@ -9,7 +9,7 @@ export interface LocalEncryptedVaultSettings {
 
 function required(config: ConfigService, key: string): string {
   const value = config.get<string>(key)?.trim();
-  if (!value) throw new Error(key + ' obrigatorio para LOCAL_ENCRYPTED Vault');
+  if (!value) throw new Error(key + ' obrigatório para LOCAL_ENCRYPTED Vault');
   return value;
 }
 
@@ -25,7 +25,7 @@ export class LocalEncryptedVaultConfigurationService {
     }
     if (resolve(directory) === resolve(masterKeyFile)
       || resolve(masterKeyFile).startsWith(resolve(directory) + '/')) {
-      throw new Error('Chave mestra deve ficar fora do diretorio de segredos');
+      throw new Error('Chave mestra deve ficar fora do diretório de segredos');
     }
     return { directory: resolve(directory), masterKeyFile: resolve(masterKeyFile) };
   }

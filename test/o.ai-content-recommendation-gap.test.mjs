@@ -44,7 +44,7 @@ test('AI-GAP-1 derives candidates only from authenticated student canonical work
   assert.match(context, /status: \{ in: \['ACTIVE', 'APPROVED'\] \}/);
   assert.match(
     context,
-    /Exercicio solicitado nao pertence ao treino ativo\/aprovado do aluno/,
+    /Exercício solicitado não pertence ao treino ativo\/aprovado do aluno/,
   );
   assert.match(context, /resolveEligibleExerciseContent/);
   assert.doesNotMatch(context, /videoUrl: true/);
@@ -59,7 +59,7 @@ test('AI-GAP-1 never trusts provider URLs and re-resolves final content canonica
   assert.match(service, /requireValidatedOutput/);
   assert.match(
     service,
-    /Resposta AI referencia exercicio fora do contexto canonico/,
+    /Resposta AI referência exercício fora do contexto canonico/,
   );
   assert.match(service, /resolveEligibleExerciseContent/);
   assert.match(validator, /MODEL_URL_REJECTED/);

@@ -72,13 +72,13 @@ function base64UrlSha256(value: string): string {
 
 function httpsUrl(raw: unknown, field: string): string {
   if (typeof raw !== 'string' || !raw.trim()) {
-    throw new ServiceUnavailableException(field + ' nao configurado');
+    throw new ServiceUnavailableException(field + ' não configurado');
   }
   let url: URL;
   try {
     url = new URL(raw.trim());
   } catch {
-    throw new ServiceUnavailableException(field + ' invalido');
+    throw new ServiceUnavailableException(field + ' inválido');
   }
   if (url.protocol !== 'https:') {
     throw new ServiceUnavailableException(field + ' deve usar HTTPS');
@@ -92,7 +92,7 @@ function stringArray(raw: unknown, field: string): string[] {
     raw.length === 0 ||
     raw.some((item) => typeof item !== 'string' || !item.trim())
   ) {
-    throw new ServiceUnavailableException(field + ' deve ser array de strings nao vazio');
+    throw new ServiceUnavailableException(field + ' deve ser array de strings não vazio');
   }
   return [...new Set(raw.map((item) => item.trim()))];
 }
@@ -107,7 +107,7 @@ function oauthScopeArray(raw: unknown, field: string): string[] {
       scope.length > 256 ||
       !/^[\x21\x23-\x5B\x5D-\x7E]+$/.test(scope)
     ) {
-      throw new ServiceUnavailableException(field + ' contem scope OAuth invalido');
+      throw new ServiceUnavailableException(field + ' contem scope OAuth inválido');
     }
   }
   return scopes;
@@ -149,7 +149,7 @@ export class IntegrationOAuthCoreService {
     const clientId =
       typeof raw.clientId === 'string' ? raw.clientId.trim() : '';
     if (!clientId || clientId.length > 512) {
-      throw new ServiceUnavailableException('OAuth clientId global invalido');
+      throw new ServiceUnavailableException('OAuth clientId global inválido');
     }
 
     const authorizationEndpoint = httpsUrl(
@@ -168,7 +168,7 @@ export class IntegrationOAuthCoreService {
         : null;
     if (!capabilityScopesRaw) {
       throw new ServiceUnavailableException(
-        'OAuth capabilityScopes global nao configurado',
+        'OAuth capabilityScopes global não configurado',
       );
     }
     const capabilityScopes: Record<string, string[]> = {};
@@ -198,7 +198,7 @@ export class IntegrationOAuthCoreService {
         Array.isArray(raw.authorizationParams)
       ) {
         throw new ServiceUnavailableException(
-          'OAuth authorizationParams invalido',
+          'OAuth authorizationParams inválido',
         );
       }
       for (const [key, value] of Object.entries(
@@ -206,7 +206,7 @@ export class IntegrationOAuthCoreService {
       )) {
         if (RESERVED_AUTH_PARAMS.has(key)) {
           throw new ServiceUnavailableException(
-            'OAuth authorizationParams tenta sobrescrever parametro reservado',
+            'OAuth authorizationParams tenta sobrescrever parâmetro reservado',
           );
         }
         if (
@@ -215,7 +215,7 @@ export class IntegrationOAuthCoreService {
           value.length > 512
         ) {
           throw new ServiceUnavailableException(
-            'OAuth authorizationParams contem entrada invalida',
+            'OAuth authorizationParams contem entrada inválida',
           );
         }
         authorizationParams[key] = value;
@@ -246,7 +246,7 @@ export class IntegrationOAuthCoreService {
     const resolution = await this.entitlements.resolveFeature(gymId, featureKey);
     if (resolution.kind !== 'FEATURE' || resolution.value !== true) {
       throw new ForbiddenException(
-        'Plano/configuracao do tenant nao autoriza OAuth deste provider',
+        'Plano/configuração do tenant não autoriza OAuth deste provider',
       );
     }
     return provider;
@@ -258,7 +258,7 @@ export class IntegrationOAuthCoreService {
   ): string[] {
     if ((!requested || requested.length === 0) && providerCapabilities.length > 1) {
       throw new BadRequestException(
-        'OAuth exige selecao explicita de capability para least privilege',
+        'OAuth exige seleção explicita de capability para least privilege',
       );
     }
     const capabilities = [
@@ -272,7 +272,7 @@ export class IntegrationOAuthCoreService {
     for (const capability of capabilities) {
       if (!providerCapabilities.includes(capability)) {
         throw new BadRequestException(
-          'Capability OAuth nao suportada pelo provider: ' + capability,
+          'Capability OAuth não suportada pelo provider: ' + capability,
         );
       }
     }
@@ -307,7 +307,7 @@ export class IntegrationOAuthCoreService {
     dto: StartIntegrationOAuthDto,
   ) {
     if (!actor.userId || !actor.sessionId || !actor.gymId) {
-      throw new UnauthorizedException('Sessao tenant OAuth invalida');
+      throw new UnauthorizedException('Sessão tenant OAuth inválida');
     }
     await this.authSecurity.assertStepUp(
       actor.userId,
@@ -322,14 +322,14 @@ export class IntegrationOAuthCoreService {
       providerCode,
     );
     if (!provider.supportsOAuth || !provider.authModels.includes('OAUTH2')) {
-      throw new BadRequestException('Provider nao suporta OAuth2');
+      throw new BadRequestException('Provider não suporta OAuth2');
     }
 
     const environment =
       this.runtimeEnvironment.current() as IntegrationEnvironment;
     if (!provider.environments.includes(environment)) {
       throw new BadRequestException(
-        'Provider OAuth nao habilitado no ambiente ativo',
+        'Provider OAuth não habilitado no ambiente ativo',
       );
     }
 
@@ -353,7 +353,7 @@ export class IntegrationOAuthCoreService {
     });
     if (!appConnection) {
       throw new ServiceUnavailableException(
-        'OAuth App global ativo nao configurado para ' + providerCode,
+        'OAuth App global ativo não configurado para ' + providerCode,
       );
     }
 
@@ -509,10 +509,10 @@ export class IntegrationOAuthCoreService {
   ) {
     const providerCode = assertProviderCode(providerCodeInput);
     if (!state || state.length < 32 || state.length > 256) {
-      throw new BadRequestException('OAuth state invalido');
+      throw new BadRequestException('OAuth state inválido');
     }
     if (!authorizationCode || authorizationCode.length > 4096) {
-      throw new BadRequestException('OAuth authorization code invalido');
+      throw new BadRequestException('OAuth authorization code inválido');
     }
 
     const stateHash = sha256Hex(state);
@@ -529,7 +529,7 @@ export class IntegrationOAuthCoreService {
       attempt.consumedAt ||
       attempt.expiresAt <= now
     ) {
-      throw new UnauthorizedException('OAuth callback invalido ou expirado');
+      throw new UnauthorizedException('OAuth callback inválido ou expirado');
     }
 
     const [session, ownerRole, appConnection] = await Promise.all([
@@ -582,7 +582,7 @@ export class IntegrationOAuthCoreService {
       attempt.connection.status === IntegrationConnectionStatus.DISCONNECTED
     ) {
       throw new UnauthorizedException(
-        'OAuth callback perdeu a autoridade da sessao/tenant de origem',
+        'OAuth callback perdeu a autoridade da sessão/tenant de origem',
       );
     }
 
@@ -598,7 +598,7 @@ export class IntegrationOAuthCoreService {
       data: { consumedAt: now },
     });
     if (consumed.count !== 1) {
-      throw new ConflictException('OAuth state ja consumido ou expirado');
+      throw new ConflictException('OAuth state já consumido ou expirado');
     }
 
     let pkceVerifier: IntegrationSecretValue | null = null;

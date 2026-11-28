@@ -49,7 +49,7 @@ export class RightsVaultController {
       };
     }
 
-    throw new ForbiddenException('Rights Vault scope invalido');
+    throw new ForbiddenException('Rights Vault scope inválido');
   }
 
   @Get(':scope/holders')

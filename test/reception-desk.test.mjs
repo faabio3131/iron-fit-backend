@@ -82,7 +82,7 @@ test('exhausted reception serialization retries return safe 409 rather than leak
   };
   const service=new ReceptionService(db,{},{});
   await assert.rejects(()=>service.enroll('gym-a','operator-a',dto),error=>
-    error?.getStatus?.()===409 && /Conflito de concorrencia/.test(error.message));
+    error?.getStatus?.()===409 && /Conflito de concorrência/.test(error.message));
   assert.equal(attempted,6);
 });
 

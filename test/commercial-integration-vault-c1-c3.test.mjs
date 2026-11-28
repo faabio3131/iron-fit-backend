@@ -24,7 +24,7 @@ test('C1 provider registry is provider-neutral and duplicate-safe', () => {
     capabilities: [...descriptor.capabilities],
     authModels: [...descriptor.authModels],
     environments: [...descriptor.environments],
-  }), /ja registrado/);
+  }), /já registrado/);
 });
 
 test('C3 secret references are opaque, random and structurally validated', () => {
@@ -51,7 +51,7 @@ test('C2 public configuration rejects secret-like fields recursively', () => {
     { payment: { cvv: '123' } },
     { cardNumber: '4111111111111111' },
   ]) {
-    assert.throws(() => assertPublicIntegrationConfiguration(forbidden), /campo sensivel/);
+    assert.throws(() => assertPublicIntegrationConfiguration(forbidden), /campo sensível/);
   }
 });
 
@@ -112,7 +112,7 @@ test('C2 connection authority enforces GLOBAL/TENANT shape and scoped lookup', a
   assert.equal((await service.findScopedById('connection-a', { scope: 'TENANT', gymId: 'gym-a' })).id, 'connection-a');
   await assert.rejects(
     service.findScopedById('connection-a', { scope: 'TENANT', gymId: 'gym-b' }),
-    /nao encontrada no escopo ativo/,
+    /não encontrada no escopo ativo/,
   );
 });
 

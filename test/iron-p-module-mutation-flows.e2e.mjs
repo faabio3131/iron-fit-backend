@@ -40,7 +40,7 @@ test('P module mutations: communication consent, automation roles, privacy DSR a
   const template = (await request('/communication/templates', {
     token: reception, method: 'POST', expected: 201,
     body: { name: `P Template ${suffix}`, channel: 'IN_APP',
-      title: 'Comunicacao interna', body: 'Mensagem institucional de teste' },
+      title: 'Comunicação interna', body: 'Mensagem institucional de teste' },
   })).payload;
   assert.ok(template.id);
   assert.ok((await request('/communication/templates', {

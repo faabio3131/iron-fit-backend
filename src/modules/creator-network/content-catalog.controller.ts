@@ -48,7 +48,7 @@ export class ContentCatalogController {
       };
     }
 
-    throw new ForbiddenException('Content Catalog scope invalido');
+    throw new ForbiddenException('Content Catalog scope inválido');
   }
 
   @Get(':scope/items')

@@ -31,10 +31,10 @@ test('O9 calendar service is tenant-safe and bounded', async () => {
   assert.match(service, /student: \{ gymId \}/);
   assert.match(service, /slot: \{ gymId \}/);
   assert.match(service, /take: 500/);
-  assert.match(service, /Status de agendamento invalido/);
+  assert.match(service, /Status de agendamento inválido/);
   assert.match(
     service,
-    /Data inicial nao pode ser posterior a data final/,
+    /Data inicial não pode ser posterior a data final/,
   );
   assert.match(
     service,

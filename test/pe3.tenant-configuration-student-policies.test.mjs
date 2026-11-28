@@ -61,12 +61,12 @@ function makeService({
   const capabilities = {
     requireForResolution: async (key) => {
       const definition = PRODUCT_FEATURE_CATALOG_V1.find((item) => item.key === key);
-      if (!definition) throw new Error('Capability nao canonica: ' + key);
+      if (!definition) throw new Error('Capability não canonica: ' + key);
       return definition;
     },
     requireActive: async (key) => {
       const definition = PRODUCT_FEATURE_CATALOG_V1.find((item) => item.key === key);
-      if (!definition) throw new Error('Capability nao canonica: ' + key);
+      if (!definition) throw new Error('Capability não canonica: ' + key);
       return definition;
     },
     listForResolution: async () => PRODUCT_FEATURE_CATALOG_V1,
@@ -287,21 +287,21 @@ test('PE3 tenant API rejects FM-owned limits and core grants even if a new value
   ]) {
     await assert.rejects(
       () => service.setTenantConfiguration('gym-a', featureKey, payload, 'owner-a'),
-      /Direitos e limites comerciais sao geridos pela FM Tecnologia IA/,
+      /Direitos e limites comerciais são geridos pela FM Tecnologia IA/,
     );
     await assert.rejects(
       () => service.resetTenantConfiguration('gym-a', featureKey, 'owner-a'),
-      /Direitos e limites comerciais sao geridos pela FM Tecnologia IA/,
+      /Direitos e limites comerciais são geridos pela FM Tecnologia IA/,
     );
   }
 
   await assert.rejects(
     () => service.setTenantConfiguration('gym-a', 'content.external_youtube', { featureEnabled: true }, 'owner-a'),
-    /nao pode ampliar/,
+    /não pode ampliar/,
   );
   await assert.rejects(
     () => service.setTenantConfiguration('gym-a', 'content.delivery_mode', { policyValues: ['IRON_ONLY'] }, 'owner-a'),
-    /nao pode ampliar/,
+    /não pode ampliar/,
   );
   assert.equal(tenantStore.size, 0);
   assert.equal(audits.length, 0);
@@ -322,11 +322,11 @@ test('PE3 historical tenant LIMIT stays readable without granting the academy au
   assert.equal(resolved.source, 'TENANT_CONFIGURATION');
   await assert.rejects(
     () => service.resetTenantConfiguration('gym-a', 'content.private_items_max', 'owner-a'),
-    /Direitos e limites comerciais sao geridos pela FM Tecnologia IA/,
+    /Direitos e limites comerciais são geridos pela FM Tecnologia IA/,
   );
   await assert.rejects(
     () => service.setTenantConfiguration('gym-a', 'content.private_items_max', { limitValue: 50 }, 'owner-a'),
-    /Direitos e limites comerciais sao geridos pela FM Tecnologia IA/,
+    /Direitos e limites comerciais são geridos pela FM Tecnologia IA/,
   );
   assert.equal(tenantStore.get('content.private_items_max').limitValue, 20);
   assert.equal(audits.length, 0);
@@ -453,7 +453,7 @@ test('PE3 student preference applies only after tenant configuration and cannot 
         'content.delivery_mode',
         { policyValues: ['YOUTUBE_EXTERNAL'] },
       ),
-    /nao pode ampliar/,
+    /não pode ampliar/,
   );
 });
 
@@ -465,7 +465,7 @@ test('PE3 student preference is denied when authenticated user is not a Student 
 
   await assert.rejects(
     () => service.resolveFeatureForUser('gym-a', 'user-a', 'equipment.catalog'),
-    /Preferencia restrita ao aluno do tenant ativo/,
+    /Preferência restrita ao aluno do tenant ativo/,
   );
   await assert.rejects(
     () =>
@@ -475,7 +475,7 @@ test('PE3 student preference is denied when authenticated user is not a Student 
         'equipment.catalog',
         { featureEnabled: false },
       ),
-    /Preferencia restrita ao aluno do tenant ativo/,
+    /Preferência restrita ao aluno do tenant ativo/,
   );
 });
 
@@ -514,7 +514,7 @@ test('FM legacy LIMIT alignment requires exact current contract and explicit app
   assert.equal(preview[0].planLimit,50);
   const approval = {configurationId:'legacy-limit-1', subscriptionId:'tenant-sub-a',
     planCode:'IRON_BASE', planVersion:1, legacyLimit:20, planLimit:50,
-    confirm:'ALINHAR_AO_LIMITE_DO_PLANO', reason:'Revisao comercial aprovada'};
+    confirm:'ALINHAR_AO_LIMITE_DO_PLANO', reason:'Revisão comercial aprovada'};
   for (const wrong of [
     {...approval,confirm:'AUTO'},
     {...approval,legacyLimit:21},
@@ -547,8 +547,8 @@ test('FM legacy LIMIT preserves invalid fail-closed restriction above contract',
   await assert.rejects(()=>service.alignFmLegacyLimit('gym-a',key,{
     configurationId:'legacy-limit-1',subscriptionId:'tenant-sub-a',planCode:'IRON_BASE',
     planVersion:1,legacyLimit:75,planLimit:50,confirm:'ALINHAR_AO_LIMITE_DO_PLANO',
-    reason:'Revisao comercial aprovada'
-  },'fm-review-1'),/Restricao invalida/);
+    reason:'Revisão comercial aprovada'
+  },'fm-review-1'),/Restrição inválida/);
   assert.equal(tenantStore.get(key).limitValue,75);
   assert.equal(audits.length,0);
 });

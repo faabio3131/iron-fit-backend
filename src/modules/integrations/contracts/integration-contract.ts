@@ -49,19 +49,19 @@ const FORBIDDEN_PUBLIC_KEY = /(secret|token|password|passwd|api[_-]?key|client[_
 
 export function assertProviderCode(providerCode: string): string {
   const normalized = providerCode.trim().toLowerCase();
-  if (!PROVIDER_CODE_PATTERN.test(normalized)) throw new Error('providerCode invalido');
+  if (!PROVIDER_CODE_PATTERN.test(normalized)) throw new Error('providerCode inválido');
   return normalized;
 }
 
 export function assertCapability(capability: string): string {
   const normalized = capability.trim().toLowerCase();
-  if (!CAPABILITY_PATTERN.test(normalized)) throw new Error('capability de integracao invalida');
+  if (!CAPABILITY_PATTERN.test(normalized)) throw new Error('capability de integração inválida');
   return normalized;
 }
 
 export function assertIntegrationScope(scope: IntegrationConnectionScope): void {
-  if (scope.scope === 'TENANT' && !scope.gymId?.trim()) throw new Error('conexao TENANT exige gymId');
-  if (scope.scope === 'GLOBAL' && scope.gymId) throw new Error('conexao GLOBAL nao aceita gymId');
+  if (scope.scope === 'TENANT' && !scope.gymId?.trim()) throw new Error('conexão TENANT exige gymId');
+  if (scope.scope === 'GLOBAL' && scope.gymId) throw new Error('conexão GLOBAL não aceita gymId');
 }
 
 export function newIntegrationSecretReference(): string {
@@ -69,14 +69,14 @@ export function newIntegrationSecretReference(): string {
 }
 
 export function assertIntegrationSecretReference(reference: string): string {
-  if (!SECRET_REFERENCE_PATTERN.test(reference)) throw new Error('secretReference de integracao invalida');
+  if (!SECRET_REFERENCE_PATTERN.test(reference)) throw new Error('secretReference de integração inválida');
   return reference;
 }
 
 export function assertTenantEntitlementFeatureKey(featureKey: string): string {
   const normalized = featureKey.trim().toLowerCase();
   if (!PRODUCT_FEATURE_KEY_PATTERN.test(normalized)) {
-    throw new Error('tenantEntitlementFeatureKey invalida');
+    throw new Error('tenantEntitlementFeatureKey inválida');
   }
   return normalized;
 }
@@ -90,7 +90,7 @@ function assertPublicValue(value: unknown, path: string): void {
 
   for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
     if (FORBIDDEN_PUBLIC_KEY.test(key)) {
-      throw new Error('publicConfiguration contem campo sensivel: ' + path + key);
+      throw new Error('publicConfiguration contem campo sensível: ' + path + key);
     }
     assertPublicValue(nested, path + key + '.');
   }

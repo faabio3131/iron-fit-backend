@@ -82,7 +82,7 @@ test('password reset is one-time and revokes all live sessions', async () => {
   const security = await source('src/modules/auth/auth-security.service.ts');
   assert.match(service, /AuthActionTokenKind\.PASSWORD_RESET/);
   assert.match(security, /consumedAt: null/);
-  assert.match(security, /Token invalido ou expirado/);
+  assert.match(security, /Token inválido ou expirado/);
   const reset = service.slice(
     service.indexOf('async confirmPasswordReset'),
     service.indexOf('async requestEmailVerification'),
@@ -103,8 +103,8 @@ test('recovery and verification requests are anti-enumeration responses', async 
   );
   assert.match(reset, /return \{ accepted: true \}/);
   assert.match(verify, /return \{ accepted: true \}/);
-  assert.equal(reset.includes('Email nao encontrado'), false);
-  assert.equal(verify.includes('Email nao encontrado'), false);
+  assert.equal(reset.includes('Email não encontrado'), false);
+  assert.equal(verify.includes('Email não encontrado'), false);
 });
 
 test('rate limiting is persisted outside AuditLog and covers login, signup and recovery', async () => {

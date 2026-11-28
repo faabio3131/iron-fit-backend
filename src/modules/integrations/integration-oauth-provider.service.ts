@@ -123,7 +123,7 @@ export class IntegrationOAuthProviderService {
         tenantConnection.status === IntegrationConnectionStatus.DISCONNECTED
       ) {
         throw new ConflictException(
-          'Conexao OAuth tenant mudou durante callback',
+          'Conexão OAuth tenant mudou durante callback',
         );
       }
 
@@ -149,7 +149,7 @@ export class IntegrationOAuthProviderService {
       );
       if (appSecret.version !== appConnection.secretVersion) {
         throw new ServiceUnavailableException(
-          'Versao fisica do OAuth App diverge do estado canonico',
+          'Versão física do OAuth App diverge do estado canonico',
         );
       }
 
@@ -235,7 +235,7 @@ export class IntegrationOAuthProviderService {
             });
             if (changed.count !== 1) {
               throw new ConflictException(
-                'Conexao OAuth mudou durante persistencia do token',
+                'Conexão OAuth mudou durante persistência do token',
               );
             }
 

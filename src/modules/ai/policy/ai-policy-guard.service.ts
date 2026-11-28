@@ -34,7 +34,7 @@ export class AiPolicyGuardService {
     }
     const expectedPurpose = CAPABILITY_PURPOSE[context.capability];
     if (context.purpose !== expectedPurpose) {
-      throw new ForbiddenException('Finalidade AI nao autorizada para a capability');
+      throw new ForbiddenException('Finalidade AI não autorizada para a capability');
     }
 
     const featureKey = CAPABILITY_FEATURE_KEY[context.capability];
@@ -47,7 +47,7 @@ export class AiPolicyGuardService {
       : await this.entitlements.resolveFeature(context.gymId, featureKey);
 
     if (resolution.value !== true) {
-      throw new ForbiddenException('Capability AI nao autorizada pelo entitlement efetivo');
+      throw new ForbiddenException('Capability AI não autorizada pelo entitlement efetivo');
     }
 
     return {

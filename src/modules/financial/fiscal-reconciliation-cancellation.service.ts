@@ -59,7 +59,7 @@ export class FiscalReconciliationCancellationService {
     if (status?.trim()) {
       const candidate = status.trim().toUpperCase();
       if (!Object.values(FiscalHandoffStatus).includes(candidate as FiscalHandoffStatus)) {
-        throw new ConflictException('Status fiscal invalido');
+        throw new ConflictException('Status fiscal inválido');
       }
       normalizedStatus = candidate as FiscalHandoffStatus;
     }
@@ -423,7 +423,7 @@ export class FiscalReconciliationCancellationService {
     });
     if (!row) {
       throw new ConflictException(
-        'Fiscal handoff nao encontrado no tenant ativo',
+        'Fiscal handoff não encontrado no tenant ativo',
       );
     }
 
@@ -449,7 +449,7 @@ export class FiscalReconciliationCancellationService {
       row.status !== FiscalHandoffStatus.RECONCILED
     ) {
       throw new ConflictException(
-        'Fiscal handoff nao esta em estado cancelavel',
+        'Fiscal handoff não esta em estado cancelável',
       );
     }
     if (
@@ -485,7 +485,7 @@ export class FiscalReconciliationCancellationService {
       });
     if (reserved.count !== 1) {
       throw new ConflictException(
-        'Estado fiscal mudou durante solicitacao de cancelamento',
+        'Estado fiscal mudou durante solicitação de cancelamento',
       );
     }
 
@@ -582,7 +582,7 @@ export class FiscalReconciliationCancellationService {
         },
       });
       throw new ServiceUnavailableException(
-        'Cancelamento fiscal ficou pendente de confirmacao',
+        'Cancelamento fiscal ficou pendente de confirmação',
       );
     }
   }

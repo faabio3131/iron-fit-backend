@@ -71,8 +71,8 @@ test('S12 workouts and assessments require explicit tenant operation scope', asy
 
   assert.equal(workoutController.includes('resolveTenantOperationGymId'), true);
   assert.equal(assessmentController.includes('resolveTenantOperationGymId'), true);
-  assert.equal(workoutService.includes("throw new BadRequestException('Tenant ativo obrigatorio')"), true);
-  assert.equal(assessmentService.includes("throw new BadRequestException('Tenant ativo obrigatorio')"), true);
+  assert.equal(workoutService.includes("throw new BadRequestException('Tenant ativo obrigatório')"), true);
+  assert.equal(assessmentService.includes("throw new BadRequestException('Tenant ativo obrigatório')"), true);
 });
 
 test('S12 critical mutation domains emit central AuditLog actions', async () => {
@@ -97,5 +97,5 @@ test('S12 workout creation rejects cross-tenant assessment and equipment links b
   const source = await readFile('src/modules/workouts/workouts.service.ts', 'utf8');
   assert.equal(source.includes('student: { gymId }'), true);
   assert.equal(source.includes("where: { id: { in: equipmentIds }, gymId, active: true, operationalStatus: 'OPERATIONAL' }"), true);
-  assert.equal(source.includes("throw new NotFoundException('Equipamento nao encontrado')"), true);
+  assert.equal(source.includes("throw new NotFoundException('Equipamento não encontrado')"), true);
 });

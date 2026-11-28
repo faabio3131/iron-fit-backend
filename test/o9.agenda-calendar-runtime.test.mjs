@@ -46,11 +46,11 @@ test('O9 calendar query fails closed for invalid status and dates', async () => 
 
   await assert.rejects(
     () => service.findAllSchedules('gym-a', { status: 'FORGED' }),
-    /Status de agendamento invalido/,
+    /Status de agendamento inválido/,
   );
   await assert.rejects(
     () => service.findAllSchedules('gym-a', { from: 'not-a-date' }),
-    /Data inicial invalida/,
+    /Data inicial inválida/,
   );
   await assert.rejects(
     () =>
@@ -58,7 +58,7 @@ test('O9 calendar query fails closed for invalid status and dates', async () => 
         from: '2026-10-05',
         to: '2026-10-04',
       }),
-    /Data inicial nao pode ser posterior/,
+    /Data inicial não pode ser posterior/,
   );
   assert.equal(calls.length, 0);
 });

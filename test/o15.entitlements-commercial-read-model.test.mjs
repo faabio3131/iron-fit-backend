@@ -129,7 +129,7 @@ test('O15 metadata is additive and does not weaken tenant configuration authorit
     /@Put\('tenant\/configurations\/:featureKey'\)[\s\S]*?@UseGuards\(StepUpGuard\)[\s\S]*?@Roles\('SUPER_ADMIN', 'OWNER'\)/,
   );
   assert.match(service, /this\.isNarrowingAllowed\(definition, parent\.value, built\.value\)/);
-  assert.match(service, /Configuracao do tenant nao pode ampliar/);
+  assert.match(service, /Configuração do tenant não pode ampliar/);
   assert.match(service, /planValue: planResolution\.value/);
   assert.match(service, /allowedPolicyValues:/);
 });

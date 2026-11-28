@@ -24,7 +24,7 @@ export class WorkoutsService {
 
   private requireGymId(userGymId?: string) {
     if (!userGymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return userGymId;
   }
@@ -32,7 +32,7 @@ export class WorkoutsService {
   async templates(userGymId?: string) {
     const gymId = this.requireGymId(userGymId);
     const gym = await this.prisma.gym.findFirst({ where: { id: gymId, active: true } });
-    if (!gym) throw new NotFoundException('Academia nao encontrada');
+    if (!gym) throw new NotFoundException('Academia não encontrada');
     const names = [...new Set(WORKOUT_TEMPLATES.flatMap(template => template.sessions.flatMap(session => session.exercises.map(exercise => exercise.name))))];
     const [library, inventory] = await Promise.all([
       this.prisma.exercise.findMany({ where: { name: { in: names } }, select: { id: true, name: true } }),
@@ -98,7 +98,7 @@ export class WorkoutsService {
         },
       });
       if (!assessment) {
-        throw new NotFoundException('Avaliacao nao encontrada');
+        throw new NotFoundException('Avaliação não encontrada');
       }
     }
 
@@ -127,7 +127,7 @@ export class WorkoutsService {
         })
       : [];
     if (exercises.length !== exerciseIds.length) {
-      throw new NotFoundException('Exercicio nao encontrado');
+      throw new NotFoundException('Exercício não encontrado');
     }
 
     const exerciseById = new Map(exercises.map((exercise) => [exercise.id, exercise]));
@@ -155,7 +155,7 @@ export class WorkoutsService {
       ]);
 
       if (scopedEquipment.length !== equipmentIds.length) {
-        throw new NotFoundException('Equipamento nao encontrado');
+        throw new NotFoundException('Equipamento não encontrado');
       }
 
       const equipmentById = new Map(scopedEquipment.map((equipment) => [equipment.id, equipment]));
@@ -178,7 +178,7 @@ export class WorkoutsService {
           const equipment = equipmentById.get(workoutExercise.equipmentId);
           const exercise = exerciseById.get(workoutExercise.exerciseId);
           if (!equipment || !exercise) {
-            throw new NotFoundException('Exercicio ou equipamento nao encontrado');
+            throw new NotFoundException('Exercício ou equipamento não encontrado');
           }
 
           if (!equipment.catalogItemId) {
@@ -195,7 +195,7 @@ export class WorkoutsService {
             !knownCompatibleCatalog.has(equipment.catalogItemId)
           ) {
             throw new BadRequestException(
-              `Equipamento incompativel com o exercicio ${exercise.name}`,
+              `Equipamento incompatível com o exercício ${exercise.name}`,
             );
           }
         }
@@ -208,7 +208,7 @@ export class WorkoutsService {
       throw new BadRequestException('Treino criado por IA deve iniciar em PENDING_REVIEW');
     }
     if (!createdByAI && status !== 'DRAFT') {
-      throw new BadRequestException('Fluxo humano de criacao deve iniciar em DRAFT');
+      throw new BadRequestException('Fluxo humano de criação deve iniciar em DRAFT');
     }
 
     const workout = await this.prisma.workout.create({
@@ -283,7 +283,7 @@ export class WorkoutsService {
     provenanceRequestId: string,
   ) {
     if (!provenanceRequestId?.trim()) {
-      throw new BadRequestException('Candidato AI exige requestId de proveniencia');
+      throw new BadRequestException('Candidato AI exige requestId de proveniência');
     }
     return this.create(dto, userGymId, actorUserId, {
       createdByAI: true,
@@ -334,7 +334,7 @@ export class WorkoutsService {
     });
 
     if (!workout || workout.student.gymId !== gymId) {
-      throw new NotFoundException('Treino nao encontrado');
+      throw new NotFoundException('Treino não encontrado');
     }
 
     return visibleWorkout(workout);
@@ -348,13 +348,13 @@ export class WorkoutsService {
     });
 
     if (!workout || workout.student.gymId !== gymId) {
-      throw new NotFoundException('Treino nao encontrado');
+      throw new NotFoundException('Treino não encontrado');
     }
 
     const allowed = ['DRAFT', 'PENDING_REVIEW', 'APPROVED', 'ACTIVE', 'EXPIRED'];
 
     if (!allowed.includes(status)) {
-      throw new BadRequestException('Status invalido');
+      throw new BadRequestException('Status inválido');
     }
 
     const transitions: Record<string, string[]> = {
@@ -367,7 +367,7 @@ export class WorkoutsService {
     const nextAllowed = transitions[workout.status] ?? [];
     if (!nextAllowed.includes(status)) {
       throw new BadRequestException(
-        `Transicao de treino invalida: ${workout.status} -> ${status}`,
+        `Transição de treino inválida: ${workout.status} -> ${status}`,
       );
     }
 
@@ -413,7 +413,7 @@ export class WorkoutsService {
         error && typeof error === 'object' && 'code' in error &&
         (error.code === 'P2025' || error.code === 'P2034')
       ) {
-        throw new ConflictException('Treino foi alterado por outra operacao; atualize antes de continuar');
+        throw new ConflictException('Treino foi alterado por outra operação; atualize antes de continuar');
       }
       throw error;
     }

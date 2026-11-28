@@ -52,7 +52,7 @@ export class ContentUsageService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia no usage metering');
+    throw new ConflictException('Falha de concorrência no usage metering');
   }
 
   private fingerprint(payload: unknown) {
@@ -63,7 +63,7 @@ export class ContentUsageService {
     const usageKey = value?.trim().toLowerCase();
     if (!usageKey || !UUID_PATTERN.test(usageKey)) {
       throw new BadRequestException(
-        'x-iron-usage-key deve ser UUID valido para idempotencia do metering',
+        'x-iron-usage-key deve ser UUID válido para idempotência do metering',
       );
     }
     return usageKey;
@@ -71,21 +71,21 @@ export class ContentUsageService {
 
   private assertAudienceRole(role: string): asserts role is AudienceRole {
     if (!AUDIENCE_ROLES.has(role)) {
-      throw new ForbiddenException('Papel autenticado nao permitido no usage metering');
+      throw new ForbiddenException('Papel autenticado não permitido no usage metering');
     }
   }
 
   private effectiveRights(content: any) {
     const active = content.rightsGrant?.versions?.[0];
     if (!active) {
-      throw new ConflictException('Rights grant nao esta EFFECTIVE no metering');
+      throw new ConflictException('Rights grant não esta EFFECTIVE no metering');
     }
     const now = new Date();
     if (active.status !== CreatorRightsGrantStatus.ACTIVE) {
-      throw new ConflictException('Rights grant nao esta ACTIVE no metering');
+      throw new ConflictException('Rights grant não esta ACTIVE no metering');
     }
     if (active.rightsHolder.status !== CreatorRightsHolderStatus.ACTIVE) {
-      throw new ConflictException('Rights holder nao esta ACTIVE no metering');
+      throw new ConflictException('Rights holder não esta ACTIVE no metering');
     }
     if (active.validFrom > now || (active.validUntil && active.validUntil <= now)) {
       throw new ConflictException('Rights grant fora da janela vigente no metering');
@@ -126,13 +126,13 @@ export class ContentUsageService {
       mapping.scope === CreatorRightsScope.TENANT &&
       mapping.gymId !== gymId
     ) {
-      throw new ForbiddenException('Mapping TENANT nao pertence ao tenant autenticado');
+      throw new ForbiddenException('Mapping TENANT não pertence ao tenant autenticado');
     }
     if (
       mapping.scope === CreatorRightsScope.GLOBAL &&
       mapping.gymId !== null
     ) {
-      throw new ConflictException('Mapping GLOBAL possui escopo fisico invalido');
+      throw new ConflictException('Mapping GLOBAL possui escopo físico inválido');
     }
 
     const content = await tx.creatorContent.findUnique({
@@ -152,7 +152,7 @@ export class ContentUsageService {
       },
     });
     if (!content || content.lifecycleStatus !== CreatorContentLifecycleStatus.ACTIVE) {
-      throw new ConflictException('CreatorContent nao esta ACTIVE no metering');
+      throw new ConflictException('CreatorContent não esta ACTIVE no metering');
     }
     if (content.scope !== mapping.scope || content.gymId !== mapping.gymId) {
       throw new ConflictException('Content e mapping divergiram de escopo');
@@ -168,7 +168,7 @@ export class ContentUsageService {
     });
     if (!approvedVersion) {
       throw new ConflictException(
-        'CN6 APPROVED version do asset nao esta vigente no metering',
+        'CN6 APPROVED version do asset não esta vigente no metering',
       );
     }
 
@@ -309,7 +309,7 @@ export class ContentUsageService {
           session.targetFingerprint !== targetFingerprint
         ) {
           throw new ConflictException(
-            'x-iron-usage-key ja foi usado para outra resolucao',
+            'x-iron-usage-key já foi usado para outra resolução',
           );
         }
       } else {
@@ -373,7 +373,7 @@ export class ContentUsageService {
           session.targetFingerprint !== targetFingerprint
         ) {
           throw new ConflictException(
-            'x-iron-usage-key ja foi usado para outra resolucao',
+            'x-iron-usage-key já foi usado para outra resolução',
           );
         }
       } else {
@@ -482,7 +482,7 @@ export class ContentUsageService {
     const progress = dto.progressPercent ?? null;
 
     if (eventType === CreatorUsageEventType.CONTENT_OPENED && progress !== null) {
-      throw new BadRequestException('CONTENT_OPENED nao aceita progressPercent');
+      throw new BadRequestException('CONTENT_OPENED não aceita progressPercent');
     }
     if (
       eventType === CreatorUsageEventType.CONTENT_PROGRESS &&
@@ -526,7 +526,7 @@ export class ContentUsageService {
       });
       if (!session) {
         throw new NotFoundException(
-          'Usage session nao encontrada no tenant/usuario/exercicio',
+          'Usage session não encontrada no tenant/usuário/exercício',
         );
       }
 
@@ -551,7 +551,7 @@ export class ContentUsageService {
             trust: 'CLIENT_REPORTED' as const,
           };
         }
-        throw new ConflictException('eventKey ja utilizado com payload divergente');
+        throw new ConflictException('eventKey já utilizado com payload divergente');
       }
 
       if (
@@ -560,7 +560,7 @@ export class ContentUsageService {
           normalized.eventType === CreatorUsageEventType.CONTENT_COMPLETED)
       ) {
         throw new ConflictException(
-          'Referencia externa nao permite alegar progresso/completion fora da observabilidade IRON',
+          'Referência externa não permite alegar progresso/completion fora da observabilidade IRON',
         );
       }
       if (
@@ -568,7 +568,7 @@ export class ContentUsageService {
         normalized.progress !== null
       ) {
         throw new ConflictException(
-          'Referencia externa nao aceita progressPercent nao observavel pelo IRON',
+          'Referência externa não aceita progressPercent não observável pelo IRON',
         );
       }
 
@@ -584,7 +584,7 @@ export class ContentUsageService {
         },
       });
       if (terminal) {
-        throw new ConflictException('Usage session ja possui evento terminal');
+        throw new ConflictException('Usage session já possui evento terminal');
       }
 
       const opened = await tx.creatorContentUsageEvent.findFirst({
@@ -594,7 +594,7 @@ export class ContentUsageService {
         },
       });
       if (normalized.eventType === CreatorUsageEventType.CONTENT_OPENED && opened) {
-        throw new ConflictException('CONTENT_OPENED ja registrado para a session');
+        throw new ConflictException('CONTENT_OPENED já registrado para a session');
       }
       if (
         (normalized.eventType === CreatorUsageEventType.CONTENT_PROGRESS ||
@@ -629,7 +629,7 @@ export class ContentUsageService {
         normalized.progress < previousProgress
       ) {
         throw new ConflictException(
-          'CONTENT_DISMISSED nao pode regredir progressPercent observado',
+          'CONTENT_DISMISSED não pode regredir progressPercent observado',
         );
       }
 

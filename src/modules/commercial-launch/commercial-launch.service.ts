@@ -64,16 +64,16 @@ export class CommercialLaunchService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia na Launch Matrix');
+    throw new ConflictException('Falha de concorrência na Launch Matrix');
   }
 
   private async requireDraft(matrixId: string, db: LaunchDb = this.prisma) {
     const matrix = await db.commercialLaunchMatrix.findUnique({
       where: { id: matrixId },
     });
-    if (!matrix) throw new NotFoundException('Launch Matrix nao encontrada');
+    if (!matrix) throw new NotFoundException('Launch Matrix não encontrada');
     if (matrix.status !== CommercialLaunchMatrixStatus.DRAFT) {
-      throw new ConflictException('Launch Matrix aprovada/retirada e imutavel');
+      throw new ConflictException('Launch Matrix aprovada/retirada e imutável');
     }
     return matrix;
   }
@@ -104,7 +104,7 @@ export class CommercialLaunchService {
           return existing;
         }
         throw new ConflictException(
-          'Versao da Launch Matrix ja existe com outra definicao/estado',
+          'Versão da Launch Matrix já existe com outra definição/estado',
         );
       }
 
@@ -268,7 +268,7 @@ export class CommercialLaunchService {
       price.effectiveFrom > at ||
       (price.effectiveUntil && price.effectiveUntil <= at)
     ) {
-      throw new ConflictException('Preco SaaS nao esta ativo para o launch');
+      throw new ConflictException('Preco SaaS não esta ativo para o launch');
     }
     if (price.planVersion.status !== ProductPlanVersionStatus.PUBLISHED) {
       throw new ConflictException(
@@ -365,7 +365,7 @@ export class CommercialLaunchService {
       }
     } else if (dto.trialPlanVersionId || dto.trialDays) {
       throw new BadRequestException(
-        'Trial desabilitado nao aceita trialPlanVersionId/trialDays',
+        'Trial desabilitado não aceita trialPlanVersionId/trialDays',
       );
     }
 
@@ -378,7 +378,7 @@ export class CommercialLaunchService {
         trialVersion.status !== ProductPlanVersionStatus.PUBLISHED
       ) {
         throw new ConflictException(
-          'Plano de trial exige versao PUBLISHED',
+          'Plano de trial exige versão PUBLISHED',
         );
       }
     }
@@ -447,7 +447,7 @@ export class CommercialLaunchService {
         policy: true,
       },
     });
-    if (!matrix) throw new NotFoundException('Launch Matrix nao encontrada');
+    if (!matrix) throw new NotFoundException('Launch Matrix não encontrada');
 
     const priceIds = matrix.offerings.map((item) => item.priceId);
     const prices = priceIds.length
@@ -482,7 +482,7 @@ export class CommercialLaunchService {
           const price = byPrice.get(offering.priceId);
           if (!price) {
             throw new ConflictException(
-              'Offering referencia preco inexistente',
+              'Offering referência preco inexistente',
             );
           }
           return {
@@ -558,7 +558,7 @@ export class CommercialLaunchService {
       const item = items.get(required.itemKey);
       if (!item) {
         throw new ConflictException(
-          'Launch Matrix sem decisao obrigatoria: ' + required.itemKey,
+          'Launch Matrix sem decisão obrigatória: ' + required.itemKey,
         );
       }
       if (item.kind !== required.kind) {
@@ -589,7 +589,7 @@ export class CommercialLaunchService {
         item.decision === CommercialLaunchDecision.UNDECIDED
       ) {
         throw new ConflictException(
-          'Decisao humana pendente: ' + required.itemKey,
+          'Decisão humana pendente: ' + required.itemKey,
         );
       }
     }
@@ -604,7 +604,7 @@ export class CommercialLaunchService {
 
     if (!matrix.policy) {
       throw new ConflictException(
-        'Politica comercial do launch nao configurada',
+        'Política comercial do launch não configurada',
       );
     }
     if (
@@ -617,7 +617,7 @@ export class CommercialLaunchService {
       matrix.policy.fiscalMode === CommercialFiscalMode.UNDECIDED
     ) {
       throw new ConflictException(
-        'Politica comercial/fiscal do launch ainda incompleta',
+        'Política comercial/fiscal do launch ainda incompleta',
       );
     }
 
@@ -639,7 +639,7 @@ export class CommercialLaunchService {
         price.planVersion.status !== ProductPlanVersionStatus.PUBLISHED
       ) {
         throw new ConflictException(
-          'Offering nao esta comercialmente valido para aprovacao',
+          'Offering não esta comercialmente válido para aprovação',
         );
       }
     }
@@ -659,7 +659,7 @@ export class CommercialLaunchService {
         trialVersion.status !== ProductPlanVersionStatus.PUBLISHED
       ) {
         throw new ConflictException(
-          'Versao do plano de trial nao esta PUBLISHED',
+          'Versão do plano de trial não esta PUBLISHED',
         );
       }
     }
@@ -687,7 +687,7 @@ export class CommercialLaunchService {
       ) {
         throw new ConflictException(
           item.itemKey +
-            ' nao e LAUNCH, mas capability continua concedida em offering',
+            ' não e LAUNCH, mas capability continua concedida em offering',
         );
       }
       if (
@@ -760,7 +760,7 @@ export class CommercialLaunchService {
       });
       if (changed.count !== 1) {
         throw new ConflictException(
-          'Launch Matrix mudou durante aprovacao',
+          'Launch Matrix mudou durante aprovação',
         );
       }
 
@@ -801,7 +801,7 @@ export class CommercialLaunchService {
     });
     if (!matrix) {
       throw new ServiceUnavailableException(
-        'Launch Matrix APPROVED nao configurada',
+        'Launch Matrix APPROVED não configurada',
       );
     }
     const expanded = await this.expandedSnapshot(matrix.id);

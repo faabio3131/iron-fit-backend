@@ -27,7 +27,7 @@ export class InternalSandboxBillingAdapter implements SaasBillingProviderPort {
 
     if (!enabled || environment === 'production' || !secret || secret.length < 32) {
       throw new ServiceUnavailableException(
-        'Provider SaaS billing sandbox indisponivel ou proibido neste ambiente',
+        'Provider SaaS billing sandbox indisponível ou proibido neste ambiente',
       );
     }
     return secret;
@@ -71,7 +71,7 @@ export class InternalSandboxBillingAdapter implements SaasBillingProviderPort {
     const secret = this.secret();
     const supplied = (signature ?? '').trim().replace(/^sha256=/i, '');
     if (!/^[0-9a-f]{64}$/i.test(supplied)) {
-      throw new UnauthorizedException('Assinatura de webhook SaaS billing invalida');
+      throw new UnauthorizedException('Assinatura de webhook SaaS billing inválida');
     }
     const expected = createHmac('sha256', secret)
       .update(canonicalBillingPayload(payload))
@@ -82,7 +82,7 @@ export class InternalSandboxBillingAdapter implements SaasBillingProviderPort {
       expectedBuffer.length !== suppliedBuffer.length ||
       !timingSafeEqual(expectedBuffer, suppliedBuffer)
     ) {
-      throw new UnauthorizedException('Assinatura de webhook SaaS billing invalida');
+      throw new UnauthorizedException('Assinatura de webhook SaaS billing inválida');
     }
   }
 }

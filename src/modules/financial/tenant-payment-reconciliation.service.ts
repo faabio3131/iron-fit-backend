@@ -24,10 +24,10 @@ export class TenantPaymentReconciliationService {
 
   async reconcile(chargeId: string, accountId: string, gymId: string, actorUserId?: string) {
     const charge = await this.prisma.charge.findFirst({ where: { id: chargeId, gymId } });
-    if (!charge) throw new NotFoundException('Cobranca nao encontrada');
+    if (!charge) throw new NotFoundException('Cobrança não encontrada');
     if (!charge.gatewayProviderCode || !charge.gatewayConnectionId || !charge.gatewayChargeId ||
         !charge.gatewayRequestId) {
-      throw new ConflictException('Cobranca sem sessao de checkout do gateway');
+      throw new ConflictException('Cobrança sem sessão de checkout do gateway');
     }
     const environment = this.runtime.current() as IntegrationEnvironment;
     const connection = await this.prisma.integrationConnection.findFirst({
@@ -44,10 +44,10 @@ export class TenantPaymentReconciliationService {
         OR: [{ secretExpiresAt: null }, { secretExpiresAt: { gt: new Date() } }],
       },
     });
-    if (!connection) throw new ServiceUnavailableException('Conexao de pagamento indisponivel');
+    if (!connection) throw new ServiceUnavailableException('Conexão de pagamento indisponível');
     const adapter = this.adapters.require(connection.providerCode);
     if (!adapter.verifyCheckout) {
-      throw new ServiceUnavailableException('Provider nao oferece verificacao de liquidacao certificada');
+      throw new ServiceUnavailableException('Provider não oferece verificação de liquidação certificada');
     }
     const credential = await this.secrets.resolveForExternalBoundary(
       connection.id, { scope: 'TENANT', gymId },
@@ -64,7 +64,7 @@ export class TenantPaymentReconciliationService {
       if (verified.status === 'REVERSED' &&
           (charge.status === ChargeStatus.PAID || charge.status === ChargeStatus.REFUNDED)) {
         if (!verified.providerPaymentRef) {
-          throw new ServiceUnavailableException('Estorno sem referencia de pagamento verificavel');
+          throw new ServiceUnavailableException('Estorno sem referência de pagamento verificável');
         }
         if (verified.reversalReason === 'FULL_REFUND' &&
             verified.reversedAmount === charge.amount) {
@@ -105,7 +105,7 @@ export class TenantPaymentReconciliationService {
           fiscalReviewRequired: true };
       }
       if (charge.status === ChargeStatus.PAID || charge.status === ChargeStatus.REFUNDED) {
-        throw new ConflictException('Baixa anterior diverge do estado atual do provider: exige revisao financeira');
+        throw new ConflictException('Baixa anterior diverge do estado atual do provider: exige revisão financeira');
       }
       return {
         chargeId: charge.id,
@@ -115,7 +115,7 @@ export class TenantPaymentReconciliationService {
       };
     }
     if (!verified.providerPaymentRef) {
-      throw new ServiceUnavailableException('Provider nao forneceu referencia verificavel do pagamento');
+      throw new ServiceUnavailableException('Provider não forneceu referência verificável do pagamento');
     }
     const result = await this.financial.payCharge(
       charge.id,

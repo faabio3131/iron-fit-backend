@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const { AiWorkoutCandidateService } = require('../dist/src/modules/ai/ai-workout-candidate.service.js');
 
 const identity = { id: 'professional-1', activeGymId: 'gym-1' };
-const request = { studentId: 'student-1', requestId: 'req-c03-1', instructions: 'Treino de resistencia' };
+const request = { studentId: 'student-1', requestId: 'req-c03-1', instructions: 'Treino de resistência' };
 const exerciseId = 'e9ce9011-b8d3-4bde-a926-3c030e2500b7';
 
 function harness(output) {

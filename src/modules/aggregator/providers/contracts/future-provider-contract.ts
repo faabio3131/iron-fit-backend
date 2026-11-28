@@ -64,15 +64,15 @@ export function defineProviderContract(
   descriptor: ProviderContractDescriptor,
 ): ProviderContractDescriptor {
   if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(descriptor.providerCode)) {
-    throw new Error('providerCode canonico invalido');
+    throw new Error('providerCode canonico inválido');
   }
   if (!descriptor.adapterVersion.trim()) {
-    throw new Error('adapterVersion obrigatoria');
+    throw new Error('adapterVersion obrigatória');
   }
 
   for (const capability of AGGREGATOR_PROVIDER_CAPABILITIES) {
     if (!descriptor.capabilities[capability]) {
-      throw new Error(`Capability sem classificacao: ${capability}`);
+      throw new Error(`Capability sem classificação: ${capability}`);
     }
   }
 

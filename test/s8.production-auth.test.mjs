@@ -91,7 +91,7 @@ test('refresh sessions remain separated from student onboarding sessions', async
   });
   await assert.rejects(
     () => authService(prisma).refresh(`session-1.${secret}`),
-    /Refresh token invalido/,
+    /Refresh token inválido/,
   );
 });
 
@@ -176,7 +176,7 @@ test('previous refresh token replay revokes the whole session family', async () 
   });
   await assert.rejects(
     () => authService(prisma).refresh(`session-1.${oldSecret}`),
-    /Refresh token invalido/,
+    /Refresh token inválido/,
   );
   assert.equal(revoked, true);
 });

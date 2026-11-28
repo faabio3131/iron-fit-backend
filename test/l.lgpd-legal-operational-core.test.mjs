@@ -158,7 +158,7 @@ test('L2 creates one active DSR per type and audits workflow metadata', async ()
       fx.service.createRequest('user-a', {
         type: 'ACCESS',
       }),
-    /Ja existe solicitacao LGPD ativa/,
+    /Já existe solicitação LGPD ativa/,
   );
 });
 
@@ -178,7 +178,7 @@ test('L3/L4 accepts only approved legal documents and records exact version/hash
       fx.service.acceptLegalDocument('user-a', {
         legalDocumentId: 'doc-terms-draft',
       }),
-    /nao esta aprovado\/vigente/,
+    /não esta aprovado\/vigente/,
   );
 });
 
@@ -222,7 +222,7 @@ test('L source does not invent statutory deadlines, legal bases or subprocessors
   // in application code without HUMAN/LEGAL approval.
   assert.doesNotMatch(
     service,
-    /legitimo interesse|obrigacao legal/i,
+    /legítimo interesse|obrigação legal/i,
   );
   assert.match(docs, /HUMAN\/LEGAL APPROVAL REQUIRED/);
   assert.match(docs, /does \*\*not\*\* hard-code a statutory deadline/);

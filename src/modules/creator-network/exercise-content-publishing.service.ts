@@ -59,7 +59,7 @@ export class ExerciseContentPublishingService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia no publishing de conteudo');
+    throw new ConflictException('Falha de concorrência no publishing de conteúdo');
   }
 
   private async assertContext(
@@ -68,7 +68,7 @@ export class ExerciseContentPublishingService {
   ) {
     if (context.scope === CreatorRightsScope.GLOBAL) {
       if (context.gymId !== null) {
-        throw new BadRequestException('Mapping GLOBAL nao aceita gymId');
+        throw new BadRequestException('Mapping GLOBAL não aceita gymId');
       }
       return;
     }
@@ -80,7 +80,7 @@ export class ExerciseContentPublishingService {
       where: { id: context.gymId, active: true },
       select: { id: true },
     });
-    if (!gym) throw new ForbiddenException('Tenant ativo nao encontrado');
+    if (!gym) throw new ForbiddenException('Tenant ativo não encontrado');
   }
 
   private fingerprint(payload: unknown) {
@@ -110,18 +110,18 @@ export class ExerciseContentPublishingService {
     });
     const active = grant?.versions[0];
     if (!grant || !active) {
-      throw new ConflictException('Rights grant nao esta EFFECTIVE para publishing');
+      throw new ConflictException('Rights grant não esta EFFECTIVE para publishing');
     }
 
     const now = new Date();
     if (active.rightsHolder.status !== CreatorRightsHolderStatus.ACTIVE) {
-      throw new ConflictException('Rights holder do conteudo nao esta ACTIVE');
+      throw new ConflictException('Rights holder do conteúdo não esta ACTIVE');
     }
     if (active.validFrom > now) {
-      throw new ConflictException('Rights grant ainda nao esta vigente');
+      throw new ConflictException('Rights grant ainda não esta vigente');
     }
     if (active.validUntil && active.validUntil <= now) {
-      throw new ConflictException('Rights grant do conteudo expirou');
+      throw new ConflictException('Rights grant do conteúdo expirou');
     }
     if (active.requiresCreatorConsent) {
       const validConsent = active.consents.some(
@@ -145,7 +145,7 @@ export class ExerciseContentPublishingService {
   ) {
     if (content.scope !== context.scope || content.gymId !== context.gymId) {
       throw new ConflictException(
-        'Mapping e conteudo devem pertencer ao mesmo escopo governado',
+        'Mapping e conteúdo devem pertencer ao mesmo escopo governado',
       );
     }
   }
@@ -161,14 +161,14 @@ export class ExerciseContentPublishingService {
       include: { content: true, mediaAsset: true },
     });
     if (!mapping || mapping.exerciseId !== exerciseId) {
-      throw new NotFoundException('Mapping Exercise ↔ Content nao encontrado');
+      throw new NotFoundException('Mapping Exercise ↔ Content não encontrado');
     }
     if (mapping.scope !== context.scope || mapping.gymId !== context.gymId) {
-      throw new NotFoundException('Mapping nao encontrado no escopo ativo');
+      throw new NotFoundException('Mapping não encontrado no escopo ativo');
     }
     this.assertContentScope(context, mapping.content);
     if (mapping.mediaAsset.contentId !== mapping.contentId) {
-      throw new ConflictException('Media Asset nao pertence ao conteudo mapeado');
+      throw new ConflictException('Media Asset não pertence ao conteúdo mapeado');
     }
     return mapping;
   }
@@ -225,7 +225,7 @@ export class ExerciseContentPublishingService {
       where: { id: exerciseId },
       select: { id: true },
     });
-    if (!exercise) throw new NotFoundException('Exercise nao encontrado');
+    if (!exercise) throw new NotFoundException('Exercise não encontrado');
 
     return this.prisma.creatorExerciseContentMapping.findMany({
       where: {
@@ -250,19 +250,19 @@ export class ExerciseContentPublishingService {
         where: { id: exerciseId },
         select: { id: true },
       });
-      if (!exercise) throw new NotFoundException('Exercise nao encontrado');
+      if (!exercise) throw new NotFoundException('Exercise não encontrado');
 
       const content = await tx.creatorContent.findUnique({
         where: { id: dto.contentId },
       });
-      if (!content) throw new NotFoundException('CreatorContent nao encontrado');
+      if (!content) throw new NotFoundException('CreatorContent não encontrado');
       this.assertContentScope(context, content);
 
       const mediaAsset = await tx.creatorMediaAsset.findUnique({
         where: { id: dto.mediaAssetId },
       });
       if (!mediaAsset || mediaAsset.contentId !== content.id) {
-        throw new ConflictException('Media Asset nao pertence ao CreatorContent');
+        throw new ConflictException('Media Asset não pertence ao CreatorContent');
       }
 
       const placement =
@@ -282,7 +282,7 @@ export class ExerciseContentPublishingService {
       if (existing) {
         if (existing.priority === dto.priority) return existing;
         throw new ConflictException(
-          'Mapping ja existe com prioridade divergente; alteracao pertence a workflow futuro',
+          'Mapping já existe com prioridade divergente; alteração pertence a workflow futuro',
         );
       }
 
@@ -341,12 +341,12 @@ export class ExerciseContentPublishingService {
         : null;
     if (tenantCommercial && !tenantCommercial.enabled) {
       throw new ForbiddenException(
-        'Plano/configuracao efetiva nao permite content.tenant_private',
+        'Plano/configuração efetiva não permite content.tenant_private',
       );
     }
     if (tenantCommercial && tenantCommercial.limit < 1) {
       throw new ForbiddenException(
-        'content.private_items_max efetivo nao permite publicacao privada',
+        'content.private_items_max efetivo não permite publicação privada',
       );
     }
 
@@ -404,7 +404,7 @@ export class ExerciseContentPublishingService {
         });
         if (anotherPrimary) {
           throw new ConflictException(
-            'Ja existe mapping PRIMARY PUBLISHED para este exercicio/escopo',
+            'Já existe mapping PRIMARY PUBLISHED para este exercício/escopo',
           );
         }
       }
@@ -449,7 +449,7 @@ export class ExerciseContentPublishingService {
   ) {
     const normalizedReason = reason.trim();
     if (normalizedReason.length < 3) {
-      throw new BadRequestException('Unpublish exige motivo auditavel');
+      throw new BadRequestException('Unpublish exige motivo auditável');
     }
 
     return this.serializable(async (tx) => {
@@ -465,7 +465,7 @@ export class ExerciseContentPublishingService {
       }
       if (mapping.status === CreatorExerciseContentPublicationStatus.UNPUBLISHED) {
         if (mapping.unpublishReason === normalizedReason) return mapping;
-        throw new ConflictException('Mapping ja UNPUBLISHED com motivo diferente');
+        throw new ConflictException('Mapping já UNPUBLISHED com motivo diferente');
       }
 
       const unpublished = await tx.creatorExerciseContentMapping.update({
@@ -568,13 +568,13 @@ export class ExerciseContentPublishingService {
     isStudent: boolean,
   ) {
     if (!gymId?.trim()) {
-      throw new ForbiddenException('Resolucao de conteudo exige tenant ativo');
+      throw new ForbiddenException('Resolução de conteúdo exige tenant ativo');
     }
     const exercise = await this.prisma.exercise.findUnique({
       where: { id: exerciseId },
       select: { id: true, name: true, videoUrl: true },
     });
-    if (!exercise) throw new NotFoundException('Exercise nao encontrado');
+    if (!exercise) throw new NotFoundException('Exercise não encontrado');
 
     const [deliveryPolicy, ironManaged, tenantPrivate, externalYoutube] =
       await Promise.all([

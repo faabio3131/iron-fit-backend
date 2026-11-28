@@ -8,7 +8,7 @@ export class StepUpGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const user = context.switchToHttp().getRequest()?.user;
     if (typeof user?.id !== 'string' || typeof user?.sessionId !== 'string') {
-      throw new ForbiddenException('Reautenticacao administrativa necessaria');
+      throw new ForbiddenException('Reautenticação administrativa necessária');
     }
     await this.stepUp.assertActive(user.id, user.sessionId);
     return true;

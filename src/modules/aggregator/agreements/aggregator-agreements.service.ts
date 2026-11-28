@@ -47,7 +47,7 @@ export class AggregatorAgreementsService {
 
   private requireGym(gymId?: string) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return gymId;
   }
@@ -66,7 +66,7 @@ export class AggregatorAgreementsService {
       }
     }
 
-    throw new ConflictException('Falha de concorrencia no cofre de acordos');
+    throw new ConflictException('Falha de concorrência no cofre de acordos');
   }
 
   async register(
@@ -92,7 +92,7 @@ export class AggregatorAgreementsService {
           });
 
           if (!member) {
-            throw new NotFoundException('Membro agregador nao encontrado');
+            throw new NotFoundException('Membro agregador não encontrado');
           }
 
           const existing = await tx.aggregatorAgreement.findUnique({
@@ -110,7 +110,7 @@ export class AggregatorAgreementsService {
               return existing;
             }
             throw new ConflictException(
-              'Versao de acordo ja registrada com outro documento',
+              'Versão de acordo já registrada com outro documento',
             );
           }
 
@@ -218,11 +218,11 @@ export class AggregatorAgreementsService {
           });
 
           if (!agreement) {
-            throw new NotFoundException('Acordo nao encontrado');
+            throw new NotFoundException('Acordo não encontrado');
           }
 
           if (agreement.documentHash !== documentHash) {
-            throw new ConflictException('Hash do documento nao corresponde ao acordo');
+            throw new ConflictException('Hash do documento não corresponde ao acordo');
           }
 
           if (agreement.status === AggregatorAgreementStatus.SIGNED) {
@@ -233,7 +233,7 @@ export class AggregatorAgreementsService {
           }
 
           if (agreement.status !== AggregatorAgreementStatus.REQUIRED) {
-            throw new ConflictException('Acordo nao esta disponivel para assinatura');
+            throw new ConflictException('Acordo não esta disponível para assinatura');
           }
 
           const now = new Date();
@@ -307,7 +307,7 @@ export class AggregatorAgreementsService {
           });
 
           if (!agreement) {
-            throw new NotFoundException('Acordo nao encontrado');
+            throw new NotFoundException('Acordo não encontrado');
           }
 
           if (agreement.status === AggregatorAgreementStatus.REVOKED) {
@@ -318,7 +318,7 @@ export class AggregatorAgreementsService {
           }
 
           if (agreement.status === AggregatorAgreementStatus.SUPERSEDED) {
-            throw new ConflictException('Acordo historico supersedido nao pode ser revogado');
+            throw new ConflictException('Acordo histórico supersedido não pode ser revogado');
           }
 
           const now = new Date();
@@ -385,7 +385,7 @@ export class AggregatorAgreementsService {
     });
 
     if (!agreement) {
-      throw new NotFoundException('Acordo atual nao encontrado');
+      throw new NotFoundException('Acordo atual não encontrado');
     }
 
     return agreement;

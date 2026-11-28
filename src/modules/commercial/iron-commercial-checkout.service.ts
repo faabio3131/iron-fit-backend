@@ -31,20 +31,20 @@ export class IronCommercialCheckoutService {
     const base = process.env.IRON_FMCC_COMMERCE_URL?.trim();
     const token = process.env.IRON_FMCC_COMMERCE_TOKEN?.trim();
     if (!base || !token || token.length < 32)
-      throw new ServiceUnavailableException('Checkout comercial nao configurado');
+      throw new ServiceUnavailableException('Checkout comercial não configurado');
     let url: URL;
     try { url = new URL(base); }
-    catch { throw new ServiceUnavailableException('Checkout comercial nao configurado'); }
+    catch { throw new ServiceUnavailableException('Checkout comercial não configurado'); }
     if (url.protocol !== 'https:' || url.hostname !== 'app.fmcommand.com.br' ||
         url.pathname !== '/api/internal/iron/commerce/checkout' ||
         url.username || url.password || url.search || url.hash) {
-      throw new ServiceUnavailableException('Endereco do FM Command nao autorizado');
+      throw new ServiceUnavailableException('Endereco do FM Command não autorizado');
     }
     return { url: url.toString(), token };
   }
 
   async offers(gymId: string | undefined) {
-    if (!gymId || !UUID.test(gymId)) throw new BadRequestException('Academia ativa obrigatoria');
+    if (!gymId || !UUID.test(gymId)) throw new BadRequestException('Academia ativa obrigatória');
     const conf = this.config();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12_000);
@@ -55,14 +55,14 @@ export class IronCommercialCheckoutService {
         headers: { 'Authorization': 'Bearer ' + conf.token },
       });
     } catch {
-      throw new ServiceUnavailableException('Catalogo comercial temporariamente indisponivel');
+      throw new ServiceUnavailableException('Catalogo comercial temporariamente indisponível');
     } finally { clearTimeout(timeout); }
-    if (!response.ok) throw new ServiceUnavailableException('Nao foi possivel consultar os planos comerciais');
+    if (!response.ok) throw new ServiceUnavailableException('Não foi possível consultar os planos comerciais');
     let result: unknown;
     try { result = await response.json(); }
-    catch { throw new ServiceUnavailableException('Resposta do catalogo invalida'); }
+    catch { throw new ServiceUnavailableException('Resposta do catalogo inválida'); }
     if (!result || typeof result !== 'object' || !Array.isArray((result as any).plans))
-      throw new ServiceUnavailableException('Resposta do catalogo invalida');
+      throw new ServiceUnavailableException('Resposta do catalogo inválida');
     const plans = (result as { plans: unknown[] }).plans;
     if (plans.length > 30) throw new ServiceUnavailableException('Catalogo comercial excedeu o limite');
     return { plans: plans.map((plan) => {
@@ -88,13 +88,13 @@ export class IronCommercialCheckoutService {
    * No prices, billing or entitlement rights are computed here.
    */
   async readCurrent(gymId: string | undefined) {
-    if (!gymId || !UUID.test(gymId)) throw new BadRequestException('Academia ativa obrigatoria');
+    if (!gymId || !UUID.test(gymId)) throw new BadRequestException('Academia ativa obrigatória');
     const subscription = await this.prisma.tenantProductSubscription.findFirst({
       where: { gymId },
       select: { id: true },
       orderBy: { effectiveFrom: 'desc' },
     });
-    if (!subscription) throw new ConflictException('Vinculo comercial da academia nao encontrado');
+    if (!subscription) throw new ConflictException('Vínculo comercial da academia não encontrado');
     const conf = this.config();
     const target = new URL(conf.url);
     target.pathname = '/api/internal/iron/commerce/subscription';
@@ -109,14 +109,14 @@ export class IronCommercialCheckoutService {
         headers: { Authorization: 'Bearer ' + conf.token },
       });
     } catch {
-      throw new ServiceUnavailableException('Consulta comercial do FM Command indisponivel');
+      throw new ServiceUnavailableException('Consulta comercial do FM Command indisponível');
     } finally { clearTimeout(timeout); }
-    if (!response.ok) throw new ServiceUnavailableException('Consulta comercial nao autorizada ou indisponivel');
+    if (!response.ok) throw new ServiceUnavailableException('Consulta comercial não autorizada ou indisponível');
     let result: unknown;
     try { result = await response.json(); }
-    catch { throw new ServiceUnavailableException('Resposta comercial invalida'); }
+    catch { throw new ServiceUnavailableException('Resposta comercial inválida'); }
     if (!result || typeof result !== 'object' || Array.isArray(result))
-      throw new ServiceUnavailableException('Resposta comercial invalida');
+      throw new ServiceUnavailableException('Resposta comercial inválida');
     const data = result as Record<string, unknown>;
     if (data.source !== 'FM_COMMAND_CANONICAL' || data.authority !== 'FM_COMMAND' ||
         data.productCode !== 'IRON_FIT_CORE' || data.gymId !== gymId ||
@@ -133,7 +133,7 @@ export class IronCommercialCheckoutService {
     } | null = null;
     if (data.subscription !== null) {
       if (!data.subscription || typeof data.subscription !== 'object' || Array.isArray(data.subscription))
-        throw new ServiceUnavailableException('Contrato de assinatura invalido');
+        throw new ServiceUnavailableException('Contrato de assinatura inválido');
       const item = data.subscription as Record<string, unknown>;
       if (typeof item.planCode !== 'string' || !PLAN.test(item.planCode) ||
           typeof item.status !== 'string' || item.status.length > 40 ||
@@ -143,7 +143,7 @@ export class IronCommercialCheckoutService {
           (item.caktoManagementAvailable != null && typeof item.caktoManagementAvailable !== 'boolean') ||
           (item.planName != null && (typeof item.planName !== 'string' || item.planName.length > 120)) ||
           (item.interval != null && item.interval !== 'monthly' && item.interval !== 'yearly'))
-        throw new ServiceUnavailableException('Contrato de assinatura invalido');
+        throw new ServiceUnavailableException('Contrato de assinatura inválido');
       commercialSubscription = {
         planCode: item.planCode,
         planName: typeof item.planName === 'string' ? item.planName : null,
@@ -157,7 +157,7 @@ export class IronCommercialCheckoutService {
     }
     const invoices = data.invoices.map((raw) => {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw))
-        throw new ServiceUnavailableException('Contrato de faturas invalido');
+        throw new ServiceUnavailableException('Contrato de faturas inválido');
       const item = raw as Record<string, unknown>;
       if (typeof item.status !== 'string' || item.status.length > 40 ||
           typeof item.amountMinor !== 'number' || !Number.isSafeInteger(item.amountMinor) ||
@@ -167,7 +167,7 @@ export class IronCommercialCheckoutService {
           !optionalStatus(item.recordedPaymentStatus) ||
           (item.receiptReference != null && (typeof item.receiptReference !== 'string' || !UUID.test(item.receiptReference) ||
             item.status !== 'paid' || item.recordedPaymentStatus !== 'received')))
-        throw new ServiceUnavailableException('Contrato de faturas invalido');
+        throw new ServiceUnavailableException('Contrato de faturas inválido');
       return {
         status: item.status, amountMinor: item.amountMinor, currency: 'BRL' as const,
         periodEnd: item.periodEnd as string | null,
@@ -193,11 +193,11 @@ export class IronCommercialCheckoutService {
    * Command; the browser never supplies a recipient/provider order ID. */
   async resendReceipt(gymId: string | undefined, actorId: string | undefined, invoiceId: string, requestId: string) {
     if (!gymId || !actorId || ![gymId,actorId,invoiceId,requestId].every(value=>typeof value==='string' && UUID.test(value)))
-      throw new BadRequestException('Identificacao comercial invalida');
+      throw new BadRequestException('Identificação comercial inválida');
     const current=await this.prisma.tenantProductSubscription.findFirst({
       where:{gymId},select:{id:true},orderBy:{effectiveFrom:'desc'},
     });
-    if(!current) throw new ConflictException('Vinculo comercial da academia nao encontrado');
+    if(!current) throw new ConflictException('Vínculo comercial da academia não encontrado');
     const conf=this.config();
     const target=new URL(conf.url);
     target.pathname='/api/internal/iron/commerce/receipt';
@@ -210,7 +210,7 @@ export class IronCommercialCheckoutService {
         body:JSON.stringify({gymId,expectedSubscriptionId:current.id,invoiceId,actorId,requestId}),
       });
       if(response.status===429) throw new HttpException('Aguarde antes de solicitar outro envio de comprovante',HttpStatus.TOO_MANY_REQUESTS);
-      if(!response.ok) throw new ServiceUnavailableException('Reenvio nao confirmado pelo provedor');
+      if(!response.ok) throw new ServiceUnavailableException('Reenvio não confirmado pelo provedor');
       const result:unknown=await response.json();
       if(!result||typeof result!=='object'||Array.isArray(result)) throw new Error('invalid');
       const row=result as Record<string,unknown>;
@@ -219,7 +219,7 @@ export class IronCommercialCheckoutService {
       return {provider:'CAKTO' as const,status:'EMAIL_RESEND_ACCEPTED' as const,deliveryConfirmed:false as const};
     }catch(error){
       if(error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException('Reenvio nao confirmado; aguarde e confira sua caixa de entrada');
+      throw new ServiceUnavailableException('Reenvio não confirmado; aguarde e confira sua caixa de entrada');
     }finally{clearTimeout(timer);}
   }
 
@@ -261,9 +261,9 @@ export class IronCommercialCheckoutService {
   }
 
   async prepare(gymId: string | undefined, planCode: string, requestId: string) {
-    if (!gymId || !UUID.test(gymId)) throw new BadRequestException('Academia ativa obrigatoria');
+    if (!gymId || !UUID.test(gymId)) throw new BadRequestException('Academia ativa obrigatória');
     if (!PLAN.test(planCode) || !UUID.test(requestId))
-      throw new BadRequestException('Plano ou chave de requisicao invalida');
+      throw new BadRequestException('Plano ou chave de requisição inválida');
 
     // Choose the canonical latest entitlement record, never an older ACTIVE row.
     // An expired trial may be SUSPENDED, but a fraud/admin/billing suspension is
@@ -274,11 +274,11 @@ export class IronCommercialCheckoutService {
       select: { id: true, status: true, effectiveUntil: true },
       orderBy: { effectiveFrom: 'desc' },
     });
-    if (!current) throw new ConflictException('Vinculo comercial da academia nao encontrado');
+    if (!current) throw new ConflictException('Vínculo comercial da academia não encontrado');
     if (current.status !== TenantProductSubscriptionStatus.ACTIVE) {
       if (current.status !== TenantProductSubscriptionStatus.SUSPENDED ||
           !current.effectiveUntil || current.effectiveUntil.getTime() > Date.now())
-        throw new ConflictException('Assinatura nao elegivel para contratacao direta');
+        throw new ConflictException('Assinatura não elegível para contratação direta');
       const trial = await this.prisma.commercialTrialProvisioning.findFirst({
         where: { gymId, subscriptionId: current.id, trialEndsAt: { lte: new Date() } },
         select: { subscriptionId: true },
@@ -289,7 +289,7 @@ export class IronCommercialCheckoutService {
         select: { action: true },
       });
       if (!trial || lastAudit?.action !== 'COMMERCIAL_TRIAL_EXPIRED')
-        throw new ConflictException('Suspensao sem prova de expiracao de trial autorizada');
+        throw new ConflictException('Suspensão sem prova de expiração de trial autorizada');
     }
     const conf = this.config();
     const controller = new AbortController();
@@ -308,16 +308,16 @@ export class IronCommercialCheckoutService {
         }),
       });
     } catch {
-      throw new ServiceUnavailableException('FM Command indisponivel para contratar');
+      throw new ServiceUnavailableException('FM Command indisponível para contratar');
     } finally { clearTimeout(timeout); }
     if (!response.ok) {
-      throw new ServiceUnavailableException('Nao foi possivel preparar o checkout na autoridade comercial');
+      throw new ServiceUnavailableException('Não foi possível preparar o checkout na autoridade comercial');
     }
     let result: unknown;
     try { result = await response.json(); }
-    catch { throw new ServiceUnavailableException('Resposta de checkout invalida'); }
+    catch { throw new ServiceUnavailableException('Resposta de checkout inválida'); }
     if (!result || typeof result !== 'object' || Array.isArray(result))
-      throw new ServiceUnavailableException('Resposta de checkout invalida');
+      throw new ServiceUnavailableException('Resposta de checkout inválida');
     const data = result as Record<string, unknown>;
     if (data.productCode !== 'IRON_FIT_CORE' || typeof data.invoiceId !== 'string' ||
         !UUID.test(data.invoiceId) || typeof data.checkoutUrl !== 'string') {
@@ -325,11 +325,11 @@ export class IronCommercialCheckoutService {
     }
     let checkout: URL;
     try { checkout = new URL(data.checkoutUrl); }
-    catch { throw new ServiceUnavailableException('Checkout comercial invalido'); }
+    catch { throw new ServiceUnavailableException('Checkout comercial inválido'); }
     if (checkout.protocol !== 'https:' || checkout.hostname !== 'pay.cakto.com.br' ||
         checkout.username || checkout.password || checkout.hash ||
         checkout.searchParams.get('sck') !== data.invoiceId) {
-      throw new ServiceUnavailableException('Checkout sem referencia canonica de fatura');
+      throw new ServiceUnavailableException('Checkout sem referência canonica de fatura');
     }
     return {
       checkoutUrl: checkout.toString(),

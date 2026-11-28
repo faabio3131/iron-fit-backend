@@ -58,7 +58,7 @@ export class PhysicalAccessCoordinator {
     direction: PhysicalDirection;
   }) {
     if (input.direction !== 'ENTRY' && input.direction !== 'EXIT') {
-      throw new Error('Sentido de acesso invalido');
+      throw new Error('Sentido de acesso inválido');
     }
     const decision = await this.canonicalAccess.scan(input);
     if (!decision.allowed || !decision.eventId || !decision.student) {
@@ -71,7 +71,7 @@ export class PhysicalAccessCoordinator {
     });
     if (!device || !device.active || !MANUFACTURERS.includes(device.manufacturer as AccessManufacturer)) {
       // AccessService's decision remains audited. Hardware must fail closed.
-      return { allowed: false, denialReason: 'Controlador fisico nao configurado', authorizationId: null };
+      return { allowed: false, denialReason: 'Controlador físico não configurado', authorizationId: null };
     }
 
     // Reuse the academy's canonical financial subscription status. Do not
@@ -85,7 +85,7 @@ export class PhysicalAccessCoordinator {
     // externally certified brand/model/firmware can use reverse polling.
     if (device.certificationStatus !== 'PRODUCTION_HOMOLOGATED' ||
         !device.certificationRef || !device.model || !device.firmwareVersion) {
-      return this.denyPhysical(device, decision.eventId, decision.student.id, input.direction, 'Modelo de catraca nao homologado');
+      return this.denyPhysical(device, decision.eventId, decision.student.id, input.direction, 'Modelo de catraca não homologado');
     }
     if (manufacturer === 'CONTROL_ID') {
       const driver = this.drivers.resolve(manufacturer);
@@ -93,7 +93,7 @@ export class PhysicalAccessCoordinator {
         deviceId: device.id, gymId: device.gymId,
         manufacturer, model: device.model, protocolVersion: device.firmwareVersion,
       })) {
-        return this.denyPhysical(device, decision.eventId, decision.student.id, input.direction, 'Firmware de catraca nao homologado');
+        return this.denyPhysical(device, decision.eventId, decision.student.id, input.direction, 'Firmware de catraca não homologado');
       }
     }
     const expiresAt = new Date(Date.now() + AUTHORIZATION_TTL_MS);
@@ -155,7 +155,7 @@ export class PhysicalAccessCoordinator {
         expiresAt: attempt.expiresAt,
       });
       if (!receipt.accepted || receipt.authorizationId !== authorizationId) {
-        throw new Error('ACK fisico invalido');
+        throw new Error('ACK físico inválido');
       }
       const updated = await this.prisma.physicalAccessAttempt.updateMany({
         where: { id: attempt.id, gymId: attempt.gymId, state: 'RELEASE_IN_FLIGHT' },

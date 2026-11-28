@@ -52,7 +52,7 @@ export class ContentCatalogService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia ao governar Content Catalog');
+    throw new ConflictException('Falha de concorrência ao governar Content Catalog');
   }
 
   private async assertContext(
@@ -61,7 +61,7 @@ export class ContentCatalogService {
   ) {
     if (context.scope === CreatorRightsScope.GLOBAL) {
       if (context.gymId !== null) {
-        throw new BadRequestException('Content scope GLOBAL nao aceita gymId');
+        throw new BadRequestException('Content scope GLOBAL não aceita gymId');
       }
       return;
     }
@@ -74,7 +74,7 @@ export class ContentCatalogService {
       where: { id: context.gymId, active: true },
       select: { id: true },
     });
-    if (!gym) throw new ForbiddenException('Tenant ativo nao encontrado');
+    if (!gym) throw new ForbiddenException('Tenant ativo não encontrado');
   }
 
   private assertRelationScope(
@@ -94,7 +94,7 @@ export class ContentCatalogService {
       relationKind === CreatorManagedRelationKind.TENANT_OWNED
     ) {
       throw new BadRequestException(
-        'TENANT_OWNED nao pode ser catalogado no escopo GLOBAL',
+        'TENANT_OWNED não pode ser catalogado no escopo GLOBAL',
       );
     }
   }
@@ -106,7 +106,7 @@ export class ContentCatalogService {
   private normalizeCanonicalKey(value: string) {
     const key = value.trim().toLowerCase();
     if (!CANONICAL_KEY_PATTERN.test(key)) {
-      throw new BadRequestException('canonicalKey invalida');
+      throw new BadRequestException('canonicalKey inválida');
     }
     return key;
   }
@@ -138,24 +138,24 @@ export class ContentCatalogService {
     });
     if (!grant) {
       throw new NotFoundException(
-        'Rights grant compativel com o escopo e relationKind nao encontrado',
+        'Rights grant compatível com o escopo e relationKind não encontrado',
       );
     }
 
     const active = grant.versions[0];
     if (!active) {
-      throw new ConflictException('Rights grant nao esta EFFECTIVE para catalogacao');
+      throw new ConflictException('Rights grant não esta EFFECTIVE para catalogação');
     }
 
     const now = new Date();
     if (active.rightsHolder.status !== CreatorRightsHolderStatus.ACTIVE) {
-      throw new ConflictException('Rights holder do conteudo nao esta ACTIVE');
+      throw new ConflictException('Rights holder do conteúdo não esta ACTIVE');
     }
     if (active.validFrom > now) {
-      throw new ConflictException('Rights grant do conteudo ainda nao esta vigente');
+      throw new ConflictException('Rights grant do conteúdo ainda não esta vigente');
     }
     if (active.validUntil && active.validUntil <= now) {
-      throw new ConflictException('Rights grant do conteudo expirou');
+      throw new ConflictException('Rights grant do conteúdo expirou');
     }
     if (active.requiresCreatorConsent) {
       const validConsent = active.consents.some(
@@ -166,7 +166,7 @@ export class ContentCatalogService {
       );
       if (!validConsent) {
         throw new ConflictException(
-          'Rights grant do conteudo exige consentimento ACTIVE e vigente',
+          'Rights grant do conteúdo exige consentimento ACTIVE e vigente',
         );
       }
     }
@@ -191,13 +191,13 @@ export class ContentCatalogService {
         mediaAssets: { orderBy: { createdAt: 'asc' } },
       },
     });
-    if (!content) throw new NotFoundException('Conteudo canonico nao encontrado');
+    if (!content) throw new NotFoundException('Conteúdo canonico não encontrado');
     return content;
   }
 
   async findAll(context: ContentCatalogContext) {
     if (context.scope === CreatorRightsScope.TENANT && !context.gymId) {
-      throw new ForbiddenException('Tenant autenticado obrigatorio');
+      throw new ForbiddenException('Tenant autenticado obrigatório');
     }
     return this.prisma.creatorContent.findMany({
       where: { scope: context.scope, gymId: context.gymId },
@@ -212,7 +212,7 @@ export class ContentCatalogService {
 
   async findOne(context: ContentCatalogContext, contentId: string) {
     if (context.scope === CreatorRightsScope.TENANT && !context.gymId) {
-      throw new ForbiddenException('Tenant autenticado obrigatorio');
+      throw new ForbiddenException('Tenant autenticado obrigatório');
     }
     const content = await this.prisma.creatorContent.findFirst({
       where: {
@@ -226,7 +226,7 @@ export class ContentCatalogService {
         mediaAssets: { orderBy: { createdAt: 'asc' } },
       },
     });
-    if (!content) throw new NotFoundException('Conteudo canonico nao encontrado');
+    if (!content) throw new NotFoundException('Conteúdo canonico não encontrado');
     return content;
   }
 
@@ -250,10 +250,10 @@ export class ContentCatalogService {
 
       if (dto.creatorId) {
         const creator = await tx.creator.findUnique({ where: { id: dto.creatorId } });
-        if (!creator) throw new NotFoundException('Creator nao encontrado');
+        if (!creator) throw new NotFoundException('Creator não encontrado');
         if (creator.status !== CreatorStatus.ACTIVE) {
           throw new ConflictException(
-            'Novo conteudo associado a creator exige Creator ACTIVE',
+            'Novo conteúdo associado a creator exige Creator ACTIVE',
           );
         }
       }
@@ -282,7 +282,7 @@ export class ContentCatalogService {
           existing.rightsGrantId === dto.rightsGrantId;
         if (!sameDefinition) {
           throw new ConflictException(
-            'canonicalKey ja existe no escopo com definicao diferente',
+            'canonicalKey já existe no escopo com definição diferente',
           );
         }
         return existing;
@@ -369,7 +369,7 @@ export class ContentCatalogService {
           existing.languageCode === languageCode;
         if (!sameDefinition) {
           throw new ConflictException(
-            'Media asset com mesmo hash ja existe com metadados diferentes',
+            'Media asset com mesmo hash já existe com metadados diferentes',
           );
         }
         return existing;

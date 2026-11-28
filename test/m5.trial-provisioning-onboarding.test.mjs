@@ -308,7 +308,7 @@ test('M5 terminal concurrent email uniqueness conflict is normalized and leaves 
 
   await assert.rejects(
     () => service.startTrial(dto),
-    /Cadastro indisponivel para estes dados/,
+    /Cadastro indisponível para estes dados/,
   );
   assert.equal(state.users.size, 0);
   assert.equal(state.gyms.size, 0);
@@ -337,7 +337,7 @@ test('M5 rejects idempotency-key reuse with different business data', async () =
   await service.startTrial(dto);
   await assert.rejects(
     () => service.startTrial({ ...dto, gymName: 'Outra Academia' }),
-    /Chave de idempotencia reutilizada com dados diferentes/,
+    /Chave de idempotência reutilizada com dados diferentes/,
   );
 });
 
@@ -346,23 +346,23 @@ test('M5 duplicate signup is non-enumerating and configuration dependencies fail
   duplicate.state.users.set('owner@example.com', { id: 'existing' });
   await assert.rejects(
     () => duplicate.service.startTrial(dto),
-    /Cadastro indisponivel para estes dados/,
+    /Cadastro indisponível para estes dados/,
   );
   await assert.rejects(
     () => makeHarness({ trialDays: 0 }).service.startTrial(dto),
-    /Trial comercial nao habilitado na Launch Matrix APPROVED/,
+    /Trial comercial não habilitado na Launch Matrix APPROVED/,
   );
   await assert.rejects(
     () => makeHarness({ ownerMissing: true }).service.startTrial(dto),
-    /RBAC OWNER nao configurado/,
+    /RBAC OWNER não configurado/,
   );
   await assert.rejects(
     () => makeHarness({ planMissing: true }).service.startTrial(dto),
-    /Plano de trial da Launch Matrix nao esta PUBLISHED/,
+    /Plano de trial da Launch Matrix não esta PUBLISHED/,
   );
   await assert.rejects(
     () => makeHarness().service.startTrial({ ...dto, timezone: 'America/Invalid_Zone' }),
-    /Timezone invalido/,
+    /Timezone inválido/,
   );
   const argentina = await makeHarness().service.startTrial({
     ...dto,
@@ -399,7 +399,7 @@ test('M5 onboarding is ordered, replay-safe and transaction-scoped', async () =>
 
   const replay = await service.updateOnboarding('gym-a', 'owner-a', {
     step: 'ACADEMY_PROFILE',
-    data: { name: 'Nao deve sobrescrever', timezone: 'America/Sao_Paulo' },
+    data: { name: 'Não deve sobrescrever', timezone: 'America/Sao_Paulo' },
   });
   assert.equal(replay.nextStep, 'EQUIPMENT_INVENTORY');
 
@@ -492,6 +492,6 @@ test('trial rejects invalid and missing CNPJ, and only allows one trial per norm
   assert.equal((await service.startTrial(dto)).gymId, result.gymId);
   await assert.rejects(
     () => service.startTrial({ ...dto, requestId: 'another-request', email: 'another@example.com' }),
-    /Cadastro indisponivel/,
+    /Cadastro indisponível/,
   );
 });

@@ -65,7 +65,7 @@ test('cross-tenant event cannot be claimed or reconciled', async () => {
   const fx = fixture({ tenant: 'gym-other' });
   await assert.rejects(
     () => fx.service.processEvent('event-a', 'account-a', 'gym-a', 'owner-a'),
-    /Evento de pagamento nao encontrado/,
+    /Evento de pagamento não encontrado/,
   );
   assert.equal(fx.state.reconciliation.length, 0);
 });

@@ -49,7 +49,7 @@ function buildHarness({ decision = validDecision, driverAvailable = true } = {})
 
 test('no vendor driver means no access attempt or physical command', async () => {
   const h = buildHarness({ driverAvailable: false });
-  await assert.rejects(() => h.coordinator.decide(scan), /driver nao homologado/);
+  await assert.rejects(() => h.coordinator.decide(scan), /driver não homologado/);
   assert.equal(h.getAttempt(), null);
 });
 

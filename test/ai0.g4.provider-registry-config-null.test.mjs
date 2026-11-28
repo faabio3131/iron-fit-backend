@@ -40,7 +40,7 @@ test('AI0 G4 null provider is deterministic and never calls an external service'
 test('AI0 G4 registry is provider-neutral, duplicate-safe and falls back to Null Provider', async () => {
   const registry = await source('src/modules/ai/providers/ai-provider-registry.service.ts');
   assert.match(registry, /new Map<string, AiProviderAdapter>/);
-  assert.match(registry, /Provider AI ja registrado/);
+  assert.match(registry, /Provider AI já registrado/);
   assert.match(registry, /this\.providers\.get\(providerCode\) \?\? this\.nullProvider/);
   for (const vendor of ['openai', 'anthropic', 'gemini']) {
     assert.equal(registry.toLowerCase().includes(vendor), false);

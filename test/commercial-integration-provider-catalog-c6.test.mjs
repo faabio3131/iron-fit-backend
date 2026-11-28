@@ -78,7 +78,7 @@ test('C6 provider registry validates configurable tenant entitlement binding', (
       supportsOAuth: false,
       tenantEntitlementFeatureKey: 'PREMIUM_HARDCODED',
     }),
-    /tenantEntitlementFeatureKey invalida/,
+    /tenantEntitlementFeatureKey inválida/,
   );
 });
 

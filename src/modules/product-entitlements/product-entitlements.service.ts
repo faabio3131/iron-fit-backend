@@ -43,7 +43,7 @@ export class ProductEntitlementsService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia ao governar plano');
+    throw new ConflictException('Falha de concorrência ao governar plano');
   }
 
   private buildEntitlementValue(
@@ -81,7 +81,7 @@ export class ProductEntitlementsService {
         dto.policyValues !== undefined
       ) {
         throw new BadRequestException(
-          `LIMIT ${dto.featureKey} exige somente limitValue inteiro nao negativo`,
+          `LIMIT ${dto.featureKey} exige somente limitValue inteiro não negativo`,
         );
       }
       return {
@@ -99,7 +99,7 @@ export class ProductEntitlementsService {
       dto.policyValues.length === 0
     ) {
       throw new BadRequestException(
-        `POLICY ${dto.featureKey} exige somente policyValues nao vazio`,
+        `POLICY ${dto.featureKey} exige somente policyValues não vazio`,
       );
     }
 
@@ -109,7 +109,7 @@ export class ProductEntitlementsService {
     }
     const allowed = new Set(definition.allowedPolicyValues ?? []);
     if (values.some((value) => !allowed.has(value))) {
-      throw new BadRequestException(`POLICY ${dto.featureKey} contem valor nao autorizado`);
+      throw new BadRequestException(`POLICY ${dto.featureKey} contem valor não autorizado`);
     }
 
     return {
@@ -136,7 +136,7 @@ export class ProductEntitlementsService {
         entitlement.limitValue !== null ||
         entitlement.policyValues !== null
       ) {
-        throw new BadRequestException(`FEATURE ${entitlement.featureKey} possui shape invalido`);
+        throw new BadRequestException(`FEATURE ${entitlement.featureKey} possui shape inválido`);
       }
       return;
     }
@@ -148,7 +148,7 @@ export class ProductEntitlementsService {
         (entitlement.limitValue ?? -1) < 0 ||
         entitlement.policyValues !== null
       ) {
-        throw new BadRequestException(`LIMIT ${entitlement.featureKey} possui shape invalido`);
+        throw new BadRequestException(`LIMIT ${entitlement.featureKey} possui shape inválido`);
       }
       return;
     }
@@ -165,7 +165,7 @@ export class ProductEntitlementsService {
       new Set(values).size !== values.length ||
       values.some((value) => !allowed.has(value))
     ) {
-      throw new BadRequestException(`POLICY ${entitlement.featureKey} possui shape invalido`);
+      throw new BadRequestException(`POLICY ${entitlement.featureKey} possui shape inválido`);
     }
   }
 
@@ -189,7 +189,7 @@ export class ProductEntitlementsService {
       const existing = await tx.productPlan.findUnique({ where: { code: dto.code } });
       if (existing) {
         if (existing.name === name && existing.description === description) return existing;
-        throw new ConflictException('planCode ja existe com definicao diferente');
+        throw new ConflictException('planCode já existe com definição diferente');
       }
 
       const plan = await tx.productPlan.create({
@@ -217,7 +217,7 @@ export class ProductEntitlementsService {
   ) {
     return this.serializable(async (tx) => {
       const plan = await tx.productPlan.findUnique({ where: { id: planId } });
-      if (!plan) throw new NotFoundException('ProductPlan nao encontrado');
+      if (!plan) throw new NotFoundException('ProductPlan não encontrado');
 
       const existing = await tx.productPlanVersion.findUnique({
         where: { productPlanId_version: { productPlanId: planId, version: dto.version } },
@@ -256,9 +256,9 @@ export class ProductEntitlementsService {
         where: { productPlanId: planId, version: versionNumber },
         include: { productPlan: true },
       });
-      if (!version) throw new NotFoundException('Versao de ProductPlan nao encontrada');
+      if (!version) throw new NotFoundException('Versão de ProductPlan não encontrada');
       if (version.status !== ProductPlanVersionStatus.DRAFT) {
-        throw new ConflictException('Versao publicada/retirada e imutavel');
+        throw new ConflictException('Versão publicada/retirada e imutável');
       }
 
       const definition = await this.capabilities.requireActive(dto.featureKey, tx);
@@ -330,10 +330,10 @@ export class ProductEntitlementsService {
         where: { productPlanId: planId, version: versionNumber },
         include: { productPlan: true, entitlements: true },
       });
-      if (!version) throw new NotFoundException('Versao de ProductPlan nao encontrada');
+      if (!version) throw new NotFoundException('Versão de ProductPlan não encontrada');
       if (version.status === ProductPlanVersionStatus.PUBLISHED) return version;
       if (version.status === ProductPlanVersionStatus.RETIRED) {
-        throw new ConflictException('Versao retirada nao pode ser republicada');
+        throw new ConflictException('Versão retirada não pode ser republicada');
       }
 
       for (const entitlement of version.entitlements) {
@@ -382,10 +382,10 @@ export class ProductEntitlementsService {
         where: { productPlanId: planId, version: versionNumber },
         include: { productPlan: true },
       });
-      if (!version) throw new NotFoundException('Versao de ProductPlan nao encontrada');
+      if (!version) throw new NotFoundException('Versão de ProductPlan não encontrada');
       if (version.status === ProductPlanVersionStatus.RETIRED) return version;
       if (version.status !== ProductPlanVersionStatus.PUBLISHED) {
-        throw new ConflictException('Somente versao publicada pode ser retirada');
+        throw new ConflictException('Somente versão publicada pode ser retirada');
       }
 
       if (fmUnusedOnly) {
@@ -398,7 +398,7 @@ export class ProductEntitlementsService {
           tx.commercialLaunchPolicy.count({ where: { trialPlanVersionId: version.id } }),
         ]);
         if (subscriptions || prices || launchOffers || launchTrial) {
-          throw new ConflictException('Versao vinculada a contrato, preco ou launch; retirada FM bloqueada');
+          throw new ConflictException('Versão vinculada a contrato, preco ou launch; retirada FM bloqueada');
         }
       }
 

@@ -21,7 +21,7 @@ test('transactional Resend adapter sends idempotent mail using Vault secret with
     assert.equal(registrations[0], adapter);
     const value = await adapter.dispatch({
       dispatchKey: 'message-001', recipient: 'example@sample.test',
-      subject: 'Confirmacao', textBody: 'Texto', htmlBody: '<p>Texto</p>',
+      subject: 'Confirmação', textBody: 'Texto', htmlBody: '<p>Texto</p>',
       publicConfiguration: { from: 'no-reply@sample.test' },
       credential: new IntegrationSecretValue('vault-only-token'),
     });

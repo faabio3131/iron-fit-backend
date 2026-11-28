@@ -62,7 +62,7 @@ test('CN6 version creation is monotonic, one-DRAFT-at-a-time and bound to conten
   const service = await source(SERVICE);
 
   assert.match(service, /CreatorContentVersionStatus\.DRAFT/);
-  assert.match(service, /Conteudo ja possui uma versao DRAFT aguardando review/);
+  assert.match(service, /Conteúdo já possui uma versão DRAFT aguardando review/);
   assert.match(service, /versionNumber = \(latest\?\.version \?\? 0\) \+ 1/);
   assert.match(service, /mediaAsset\.contentId !== contentId/);
   assert.match(service, /CONTENT_VERSION_CREATED/);
@@ -101,7 +101,7 @@ test('CN6 review is immutable with exact idempotent replay only', async () => {
   const domain = await source(DOMAIN);
 
   assert.match(domain, /contentVersionId\s+String\s+@unique/);
-  assert.match(service, /Review de versao e imutavel/);
+  assert.match(service, /Review de versão e imutável/);
   assert.match(service, /existing\.reviewerUserId === actorUserId/);
   assert.match(service, /idempotent: true/);
   assert.doesNotMatch(service, /creatorContentReview\.update/);
@@ -130,7 +130,7 @@ test('CN6 activate and reactivate require approved version, effective CN2 rights
 
   const certificationCalls = service.match(/assertCertification\(tx, context, content\)/g) ?? [];
   assert.ok(certificationCalls.length >= 2);
-  assert.match(service, /Conteudo nao possui versao APPROVED/);
+  assert.match(service, /Conteúdo não possui versão APPROVED/);
   assert.match(service, /CreatorRightsGrantStatus\.ACTIVE/);
   assert.match(service, /CreatorRightsHolderStatus\.ACTIVE/);
   assert.match(service, /CreatorRightsConsentStatus\.ACTIVE/);
@@ -143,7 +143,7 @@ test('CN6 suspension and retirement unpublish mappings atomically while RETIRED 
   assert.match(service, /CN6_CONTENT_SUSPENDED/);
   assert.match(service, /CN6_CONTENT_RETIRED/);
   assert.match(service, /CreatorExerciseContentPublicationStatus\.UNPUBLISHED/);
-  assert.match(service, /Conteudo RETIRED e terminal/);
+  assert.match(service, /Conteúdo RETIRED e terminal/);
   assert.match(service, /CONTENT_LIFECYCLE_SUSPENDED/);
   assert.match(service, /CONTENT_LIFECYCLE_RETIRED/);
 });
@@ -151,7 +151,7 @@ test('CN6 suspension and retirement unpublish mappings atomically while RETIRED 
 test('CN6 reactivation is explicit and never republishes mappings as a side effect', async () => {
   const service = await source(SERVICE);
 
-  assert.match(service, /Conteudo SUSPENDED exige reativacao explicita/);
+  assert.match(service, /Conteúdo SUSPENDED exige reativação explicita/);
   assert.match(service, /CONTENT_LIFECYCLE_REACTIVATED/);
   assert.match(service, /mappingsRepublished: 0/);
   const reactivateStart = service.indexOf('async reactivate(');

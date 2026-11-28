@@ -31,7 +31,7 @@ export class TenantPaymentReconciliationAutomationService
     const account = await this.prisma.financialAccount.findFirst({
       where: { id: accountId, gymId, active: true },
     });
-    if (!account) throw new NotFoundException('Conta financeira nao encontrada na academia');
+    if (!account) throw new NotFoundException('Conta financeira não encontrada na academia');
     const record = await this.prisma.tenantPaymentReconciliationPolicy.upsert({
       where: { gymId },
       create: { gymId, accountId, enabled, updatedByUserId: actorUserId },

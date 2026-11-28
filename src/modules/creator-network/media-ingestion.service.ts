@@ -48,7 +48,7 @@ export class MediaIngestionService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia na ingestao de media');
+    throw new ConflictException('Falha de concorrência na ingestao de media');
   }
 
   private async assertContext(
@@ -57,7 +57,7 @@ export class MediaIngestionService {
   ) {
     if (context.scope === CreatorRightsScope.GLOBAL) {
       if (context.gymId !== null) {
-        throw new BadRequestException('Media GLOBAL nao aceita gymId');
+        throw new BadRequestException('Media GLOBAL não aceita gymId');
       }
       return;
     }
@@ -69,7 +69,7 @@ export class MediaIngestionService {
       where: { id: context.gymId, active: true },
       select: { id: true },
     });
-    if (!gym) throw new ForbiddenException('Tenant ativo nao encontrado');
+    if (!gym) throw new ForbiddenException('Tenant ativo não encontrado');
   }
 
   private assertContentScope(
@@ -77,7 +77,7 @@ export class MediaIngestionService {
     content: { scope: CreatorRightsScope; gymId: string | null },
   ) {
     if (content.scope !== context.scope || content.gymId !== context.gymId) {
-      throw new NotFoundException('Media asset nao encontrado no escopo ativo');
+      throw new NotFoundException('Media asset não encontrado no escopo ativo');
     }
   }
 
@@ -92,7 +92,7 @@ export class MediaIngestionService {
       include: { content: true },
     });
     if (!asset || asset.contentId !== contentId) {
-      throw new NotFoundException('Media asset nao encontrado');
+      throw new NotFoundException('Media asset não encontrado');
     }
     this.assertContentScope(context, asset.content);
     return asset;
@@ -121,15 +121,15 @@ export class MediaIngestionService {
     });
     const active = grant?.versions[0];
     if (!grant || !active) {
-      throw new ConflictException('Rights grant nao esta EFFECTIVE para media');
+      throw new ConflictException('Rights grant não esta EFFECTIVE para media');
     }
 
     const now = new Date();
     if (active.rightsHolder.status !== CreatorRightsHolderStatus.ACTIVE) {
-      throw new ConflictException('Rights holder da media nao esta ACTIVE');
+      throw new ConflictException('Rights holder da media não esta ACTIVE');
     }
     if (active.validFrom > now) {
-      throw new ConflictException('Rights grant da media ainda nao esta vigente');
+      throw new ConflictException('Rights grant da media ainda não esta vigente');
     }
     if (active.validUntil && active.validUntil <= now) {
       throw new ConflictException('Rights grant da media expirou');
@@ -177,7 +177,7 @@ export class MediaIngestionService {
       const parsed = new URL(url);
       if (parsed.protocol !== 'https:') throw new Error('not https');
     } catch {
-      throw new ServiceUnavailableException(`${label} retornou URL nao HTTPS`);
+      throw new ServiceUnavailableException(`${label} retornou URL não HTTPS`);
     }
   }
 
@@ -286,12 +286,12 @@ export class MediaIngestionService {
       });
       if (existing?.status === CreatorMediaIngestionStatus.FAILED) {
         throw new ConflictException(
-          'requestKey de ingestao ja terminou em FAILED; use nova requestKey',
+          'requestKey de ingestao já terminou em FAILED; use nova requestKey',
         );
       }
       if (existing?.status === CreatorMediaIngestionStatus.VERIFIED) {
         throw new ConflictException(
-          'Ingestao ja VERIFIED mas storage object nao foi localizado',
+          'Ingestao já VERIFIED mas storage object não foi localizado',
         );
       }
       if (existing) {
@@ -366,7 +366,7 @@ export class MediaIngestionService {
       this.validateHttpsUrl(upload.url, 'Media provider prepareUpload');
       if (!(upload.expiresAt instanceof Date) || upload.expiresAt <= new Date()) {
         throw new ServiceUnavailableException(
-          'Media provider retornou upload expirado/invalido',
+          'Media provider retornou upload expirado/inválido',
         );
       }
       return {
@@ -382,7 +382,7 @@ export class MediaIngestionService {
         actorUserId,
       );
       if (error instanceof ServiceUnavailableException) throw error;
-      throw new ServiceUnavailableException('Media provider indisponivel no prepare');
+      throw new ServiceUnavailableException('Media provider indisponível no prepare');
     }
   }
 
@@ -398,15 +398,15 @@ export class MediaIngestionService {
       include: { mediaAsset: { include: { content: true } } },
     });
     if (!snapshot || snapshot.mediaAssetId !== assetId) {
-      throw new NotFoundException('Ingestao de media nao encontrada');
+      throw new NotFoundException('Ingestao de media não encontrada');
     }
     if (snapshot.mediaAsset.contentId !== contentId) {
-      throw new NotFoundException('Ingestao nao pertence ao conteudo informado');
+      throw new NotFoundException('Ingestao não pertence ao conteúdo informado');
     }
     this.assertContentScope(context, snapshot.mediaAsset.content);
 
     if (snapshot.status === CreatorMediaIngestionStatus.FAILED) {
-      throw new ConflictException('Ingestao FAILED nao pode ser verificada');
+      throw new ConflictException('Ingestao FAILED não pode ser verificada');
     }
     if (snapshot.status === CreatorMediaIngestionStatus.VERIFIED) {
       const storage = await this.prisma.creatorMediaStorageObject.findUnique({
@@ -418,7 +418,7 @@ export class MediaIngestionService {
         },
       });
       if (!storage) {
-        throw new ConflictException('Storage object VERIFIED nao encontrado');
+        throw new ConflictException('Storage object VERIFIED não encontrado');
       }
       return this.serializeStorageObject(storage);
     }
@@ -434,7 +434,7 @@ export class MediaIngestionService {
         CreatorMediaIngestionFailure.PROVIDER_INSPECTION_FAILED,
         actorUserId,
       );
-      throw new ServiceUnavailableException('Media provider indisponivel na verificacao');
+      throw new ServiceUnavailableException('Media provider indisponível na verificação');
     }
 
     if (!inspected.exists) {
@@ -444,7 +444,7 @@ export class MediaIngestionService {
         CreatorMediaIngestionFailure.OBJECT_NOT_FOUND,
         actorUserId,
       );
-      throw new ConflictException('Objeto de media nao encontrado no provider');
+      throw new ConflictException('Objeto de media não encontrado no provider');
     }
 
     const actualSha256 = inspected.sha256?.trim().toLowerCase();
@@ -456,7 +456,7 @@ export class MediaIngestionService {
         actorUserId,
       );
       throw new ConflictException(
-        'Provider nao comprovou SHA-256 verificavel do objeto',
+        'Provider não comprovou SHA-256 verificável do objeto',
       );
     }
     if (actualSha256 !== snapshot.mediaAsset.integritySha256.toLowerCase()) {
@@ -477,7 +477,7 @@ export class MediaIngestionService {
         CreatorMediaIngestionFailure.INVALID_OBJECT_SIZE,
         actorUserId,
       );
-      throw new ConflictException('Provider retornou tamanho de objeto invalido');
+      throw new ConflictException('Provider retornou tamanho de objeto inválido');
     }
 
     const storage = await this.serializable(async (tx) => {
@@ -487,7 +487,7 @@ export class MediaIngestionService {
         where: { id: ingestionId },
       });
       if (!ingestion || ingestion.mediaAssetId !== asset.id) {
-        throw new NotFoundException('Ingestao nao encontrada na verificacao final');
+        throw new NotFoundException('Ingestao não encontrada na verificação final');
       }
       if (ingestion.status === CreatorMediaIngestionStatus.FAILED) {
         throw new ConflictException('Ingestao foi marcada FAILED concorrentemente');
@@ -513,7 +513,7 @@ export class MediaIngestionService {
           existing.integritySha256 !== actualSha256
         ) {
           throw new ConflictException(
-            'Storage object do asset/provider ja existe com identidade divergente',
+            'Storage object do asset/provider já existe com identidade divergente',
           );
         }
         if (ingestion.status !== CreatorMediaIngestionStatus.VERIFIED) {
@@ -596,7 +596,7 @@ export class MediaIngestionService {
         });
         if (!storage) {
           throw new NotFoundException(
-            'Media asset nao possui storage verificado no provider configurado',
+            'Media asset não possui storage verificado no provider configurado',
           );
         }
         return storage;

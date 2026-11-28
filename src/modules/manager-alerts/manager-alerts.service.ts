@@ -221,23 +221,23 @@ export class ManagerAlertsService {
   async updatePreference(categoryValue: string, dto: UpdateManagerAlertPreferenceDto, actor: any) {
     const gymId = this.requireGym(actor);
     if (!Object.values(ManagerAlertCategory).includes(categoryValue as ManagerAlertCategory)) {
-      throw new BadRequestException('Categoria de alerta invalida');
+      throw new BadRequestException('Categoria de alerta inválida');
     }
     const category = categoryValue as ManagerAlertCategory;
-    if (dto.pushEnabled === true) throw new BadRequestException('Notificacoes push indisponiveis nesta versao');
+    if (dto.pushEnabled === true) throw new BadRequestException('Notificações push indisponiveis nesta versão');
     if ((dto.quietHoursStart === undefined) !== (dto.quietHoursEnd === undefined)) {
-      throw new BadRequestException('Inicio e fim do horario silencioso devem ser informados juntos');
+      throw new BadRequestException('Inicio e fim do horário silencioso devem ser informados juntos');
     }
     if (dto.timezone) {
       try {
         new Intl.DateTimeFormat('pt-BR', { timeZone: dto.timezone }).format();
       } catch {
-        throw new BadRequestException('Timezone invalido');
+        throw new BadRequestException('Timezone inválido');
       }
     }
     if (category === ManagerAlertCategory.SECURITY) {
       if (dto.minimumSeverity && dto.minimumSeverity !== 'INFO') {
-        throw new BadRequestException('Alertas de seguranca nao podem ser filtrados por severidade');
+        throw new BadRequestException('Alertas de seguranca não podem ser filtrados por severidade');
       }
     }
 
@@ -293,12 +293,12 @@ export class ManagerAlertsService {
   async updatePolicy(categoryValue: string, dto: UpdateManagerAlertPolicyDto, actor: any) {
     const gymId = this.requireGym(actor);
     if (!Object.values(ManagerAlertCategory).includes(categoryValue as ManagerAlertCategory)) {
-      throw new BadRequestException('Categoria de alerta invalida');
+      throw new BadRequestException('Categoria de alerta inválida');
     }
     const category = categoryValue as ManagerAlertCategory;
-    if (dto.pushAllowed === true) throw new BadRequestException('Notificacoes push indisponiveis nesta versao');
+    if (dto.pushAllowed === true) throw new BadRequestException('Notificações push indisponiveis nesta versão');
     if (category === ManagerAlertCategory.SECURITY && dto.minimumSeverity && dto.minimumSeverity !== 'INFO') {
-      throw new BadRequestException('Politica de seguranca deve aceitar todas as severidades');
+      throw new BadRequestException('Política de seguranca deve aceitar todas as severidades');
     }
     const data = {
       emailAllowed: dto.emailAllowed,
@@ -346,7 +346,7 @@ export class ManagerAlertsService {
     };
     const target = ManagerAlertStatus[next];
     if (!allowed[current].includes(target)) {
-      throw new BadRequestException(`Transicao ${current} -> ${target} nao permitida`);
+      throw new BadRequestException(`Transição ${current} -> ${target} não permitida`);
     }
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
@@ -359,7 +359,7 @@ export class ManagerAlertsService {
             : { status: target, dismissedAt: now, dismissedById: actor.id },
       });
       if (updated.count !== 1) {
-        throw new BadRequestException('Alerta foi alterado por outro usuario; atualize a caixa de entrada.');
+        throw new BadRequestException('Alerta foi alterado por outro usuário; atualize a caixa de entrada.');
       }
       await tx.managerAlertRecipient.update({
         where: { id: recipient.id },
@@ -381,7 +381,7 @@ export class ManagerAlertsService {
       where: { alertId, userId, alert: { gymId, AND: [managerAlertLiveAccess(gymId, userId)] } },
       include: { alert: true },
     });
-    if (!recipient) throw new NotFoundException('Alerta nao encontrado');
+    if (!recipient) throw new NotFoundException('Alerta não encontrado');
     return recipient;
   }
 }

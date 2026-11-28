@@ -16,7 +16,7 @@ function required(
   key: string,
 ): string {
   const value = env[key]?.trim();
-  if (!value) throw new Error(key + ' obrigatorio no runtime');
+  if (!value) throw new Error(key + ' obrigatório no runtime');
   return value;
 }
 
@@ -25,7 +25,7 @@ function httpsUrl(value: string, key: string): string {
   try {
     parsed = new URL(value);
   } catch {
-    throw new Error(key + ' deve ser URL absoluta valida');
+    throw new Error(key + ' deve ser URL absoluta válida');
   }
   if (parsed.protocol !== 'https:') {
     throw new Error(key + ' deve usar HTTPS');
@@ -80,7 +80,7 @@ export function assertRuntimeStartupConfiguration(
   if (productionShaped) {
     const buildSha = required(env, 'IRON_BUILD_SHA');
     if (!/^[A-Za-z0-9._-]{7,128}$/.test(buildSha)) {
-      throw new Error('IRON_BUILD_SHA possui formato invalido');
+      throw new Error('IRON_BUILD_SHA possui formato inválido');
     }
 
     httpsUrl(required(env, 'WEB_APP_URL'), 'WEB_APP_URL');

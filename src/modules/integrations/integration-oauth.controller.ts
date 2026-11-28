@@ -28,7 +28,7 @@ export class IntegrationOAuthController {
     const gymId = user?.activeGymId ?? user?.gymId;
     if (!gymId || !user?.id || !user?.sessionId) {
       throw new BadRequestException(
-        'Tenant e sessao autenticada obrigatorios para OAuth',
+        'Tenant e sessão autenticada obrigatórios para OAuth',
       );
     }
     return this.oauth.startTenantAuthorization(

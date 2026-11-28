@@ -364,7 +364,7 @@ test('J4 cancellation is explicit step-up action using canonical access key/prot
     'owner-a',
     {
       justification:
-        'Cancelamento solicitado pelo responsavel da academia.',
+        'Cancelamento solicitado pelo responsável da academia.',
       currentPassword: 'OwnerPassword123!',
     },
   );
@@ -417,11 +417,11 @@ test('J4 unknown cancellation outcome remains pending and is confirmed by query 
         'owner-a',
         {
           justification:
-            'Cancelamento solicitado pelo responsavel da academia.',
+            'Cancelamento solicitado pelo responsável da academia.',
           currentPassword: 'OwnerPassword123!',
         },
       ),
-    /pendente de confirmacao/,
+    /pendente de confirmação/,
   );
 
   assert.equal(fx.getRow().status, 'CANCELLATION_PENDING');
@@ -429,7 +429,7 @@ test('J4 unknown cancellation outcome remains pending and is confirmed by query 
 
   fx.getRow().nextAttemptAt = null;
   fx.getRow().cancellationJustification =
-    'Cancelamento solicitado pelo responsavel da academia.';
+    'Cancelamento solicitado pelo responsável da academia.';
 
   const resumed = await fx.service.resumeCancellations();
 

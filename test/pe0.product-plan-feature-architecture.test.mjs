@@ -95,7 +95,7 @@ test('PE0 validates immutable semantic plan references as planCode plus positive
   });
   assert.throws(
     () => definePlanVersionReference({ planCode: 'bad plan', version: 1 }),
-    /planCode canonico invalido/,
+    /planCode canonico inválido/,
   );
   assert.throws(
     () => definePlanVersionReference({ planCode: 'IRON_BASE', version: 0 }),

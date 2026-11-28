@@ -123,7 +123,7 @@ export class IntegrationOAuthMaintenanceService
   private async loadBoundApp(connection: any) {
     if (!connection.oauthAppConnectionId) {
       throw new ServiceUnavailableException(
-        'Conexao OAuth sem binding do App global',
+        'Conexão OAuth sem binding do App global',
       );
     }
     const app = await this.prisma.integrationConnection.findUnique({
@@ -142,7 +142,7 @@ export class IntegrationOAuthMaintenanceService
       app.secretRevokedAt
     ) {
       throw new ServiceUnavailableException(
-        'OAuth App global vinculado indisponivel',
+        'OAuth App global vinculado indisponível',
       );
     }
     return app;
@@ -266,7 +266,7 @@ export class IntegrationOAuthMaintenanceService
       const adapter = this.adapters.require(connection.providerCode);
       if (!adapter.refresh) {
         throw new ServiceUnavailableException(
-          'Provider OAuth nao suporta refresh coordenado',
+          'Provider OAuth não suporta refresh coordenado',
         );
       }
 
@@ -276,7 +276,7 @@ export class IntegrationOAuthMaintenanceService
       ]);
       if (tenantSecret.version !== connection.secretVersion) {
         throw new ServiceUnavailableException(
-          'Versao fisica do OAuth tenant diverge do estado canonico',
+          'Versão física do OAuth tenant diverge do estado canonico',
         );
       }
 
@@ -286,14 +286,14 @@ export class IntegrationOAuthMaintenanceService
       );
       if (!bundle.refreshToken) {
         throw new ServiceUnavailableException(
-          'OAuth credential nao possui refresh token',
+          'OAuth credential não possui refresh token',
         );
       }
 
       const appSecret = await this.vault.getSecret(app.secretReference!);
       if (appSecret.version !== app.secretVersion) {
         throw new ServiceUnavailableException(
-          'Versao fisica do OAuth App diverge do estado canonico',
+          'Versão física do OAuth App diverge do estado canonico',
         );
       }
 

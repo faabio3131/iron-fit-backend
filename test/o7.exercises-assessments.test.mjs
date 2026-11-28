@@ -67,7 +67,7 @@ test('O7 assessment history stays tenant-scoped and reports linked workout count
   assert.equal(rows[0].workoutCount, 2);
   await assert.rejects(
     () => service.findAllByStudent('student-1', 'gym-2'),
-    /Aluno nao encontrado/,
+    /Aluno não encontrado/,
   );
 });
 
@@ -90,5 +90,5 @@ test('O7 assessment detail counts workout associations without widening tenant s
   const result = await service.findOne('assessment-1', 'gym-1');
   assert.equal(result.workoutCount, 3);
   assert.deepEqual(counted, { assessmentId: 'assessment-1' });
-  await assert.rejects(() => service.findOne('assessment-1', 'gym-2'), /Avaliacao nao encontrada/);
+  await assert.rejects(() => service.findOne('assessment-1', 'gym-2'), /Avaliação não encontrada/);
 });

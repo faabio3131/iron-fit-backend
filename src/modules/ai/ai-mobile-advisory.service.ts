@@ -285,7 +285,7 @@ export class AiMobileAdvisoryService {
   ) {
     if (!Array.isArray(output.recommendations)) {
       throw new BadGatewayException(
-        'Resposta AI de conteudo exige lista de recomendacoes',
+        'Resposta AI de conteúdo exige lista de recomendações',
       );
     }
 
@@ -303,7 +303,7 @@ export class AiMobileAdvisoryService {
       if (recommendations.length >= limit) break;
       if (!value || typeof value !== 'object' || Array.isArray(value)) {
         throw new BadGatewayException(
-          'Resposta AI contem recomendacao de conteudo invalida',
+          'Resposta AI contem recomendação de conteúdo inválida',
         );
       }
       const record = value as Record<string, unknown>;
@@ -311,7 +311,7 @@ export class AiMobileAdvisoryService {
       const canonical = eligible.get(exerciseId);
       if (!canonical) {
         throw new BadGatewayException(
-          'Resposta AI referencia exercicio fora do contexto canonico',
+          'Resposta AI referência exercício fora do contexto canonico',
         );
       }
       if (seen.has(exerciseId)) continue;
@@ -327,7 +327,7 @@ export class AiMobileAdvisoryService {
 
     if (recommendations.length === 0) {
       throw new BadGatewayException(
-        'Resposta AI nao contem recomendacao de conteudo utilizavel',
+        'Resposta AI não contem recomendação de conteúdo utilizável',
       );
     }
     return recommendations;
@@ -349,21 +349,21 @@ export class AiMobileAdvisoryService {
 
   private normalizeRecommendation(value: unknown, index: number) {
     if (typeof value === 'string') {
-      return { title: `Recomendacao ${index + 1}`, detail: this.requireText(value) };
+      return { title: `Recomendação ${index + 1}`, detail: this.requireText(value) };
     }
     if (!value || typeof value !== 'object') {
-      throw new BadGatewayException('Resposta AI contem recomendacao invalida');
+      throw new BadGatewayException('Resposta AI contem recomendação inválida');
     }
     const record = value as Record<string, unknown>;
     return {
-      title: this.requireText(record.title ?? record.label ?? `Recomendacao ${index + 1}`),
+      title: this.requireText(record.title ?? record.label ?? `Recomendação ${index + 1}`),
       detail: this.requireText(record.detail ?? record.description ?? record.text),
     };
   }
 
   private normalizeProjection(value: unknown) {
     if (!value || typeof value !== 'object') {
-      throw new BadGatewayException('Resposta AI contem projecao invalida');
+      throw new BadGatewayException('Resposta AI contem projeção inválida');
     }
     const record = value as Record<string, unknown>;
     return {
@@ -375,7 +375,7 @@ export class AiMobileAdvisoryService {
 
   private requireText(value: unknown): string {
     if (typeof value !== 'string' || !value.trim()) {
-      throw new BadGatewayException('Resposta AI contem texto invalido');
+      throw new BadGatewayException('Resposta AI contem texto inválido');
     }
     return value.trim().slice(0, 2000);
   }

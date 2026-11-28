@@ -209,7 +209,7 @@ export class AuthSecurityService {
     const violations = passwordPolicyViolations(password);
     if (violations.length > 0) {
       throw new ConflictException(
-        'Senha deve ter 12-128 caracteres com maiuscula, minuscula, numero e simbolo',
+        'Senha deve ter 12-128 caracteres com maiúscula, minúscula, número e símbolo',
       );
     }
   }
@@ -270,7 +270,7 @@ export class AuthSecurityService {
       record.expiresAt <= new Date() ||
       !record.user.active
     ) {
-      throw new UnauthorizedException('Token invalido ou expirado');
+      throw new UnauthorizedException('Token inválido ou expirado');
     }
 
     const consumed = await tx.authActionToken.updateMany({
@@ -282,7 +282,7 @@ export class AuthSecurityService {
       data: { consumedAt: new Date() },
     });
     if (consumed.count !== 1) {
-      throw new UnauthorizedException('Token invalido ou expirado');
+      throw new UnauthorizedException('Token inválido ou expirado');
     }
     return record;
   }
@@ -294,16 +294,16 @@ export class AuthSecurityService {
     recoveryCode?: string,
   ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !user.active) throw new UnauthorizedException('Reautenticacao invalida');
+    if (!user || !user.active) throw new UnauthorizedException('Reautenticação inválida');
     const passwordOk = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!passwordOk) throw new UnauthorizedException('Reautenticacao invalida');
+    if (!passwordOk) throw new UnauthorizedException('Reautenticação inválida');
     if (user.mfaEnabled) {
       const secondFactorOk = await this.verifySecondFactor(
         user,
         mfaCode,
         recoveryCode,
       );
-      if (!secondFactorOk) throw new UnauthorizedException('Reautenticacao invalida');
+      if (!secondFactorOk) throw new UnauthorizedException('Reautenticação inválida');
     }
     return user;
   }
@@ -345,10 +345,10 @@ export class AuthSecurityService {
     currentPassword: string,
   ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !user.active) throw new UnauthorizedException('Reautenticacao invalida');
-    if (user.mfaEnabled) throw new ConflictException('MFA ja habilitado');
+    if (!user || !user.active) throw new UnauthorizedException('Reautenticação inválida');
+    if (user.mfaEnabled) throw new ConflictException('MFA já habilitado');
     if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
-      throw new UnauthorizedException('Reautenticacao invalida');
+      throw new UnauthorizedException('Reautenticação inválida');
     }
 
     const secret = newTotpSecret();
@@ -359,7 +359,7 @@ export class AuthSecurityService {
         data: { mfaSecret: encryptMfaSecret(this.config, secret) },
       });
       if (claimed.count !== 1) {
-        throw new ConflictException('Enrollment MFA indisponivel');
+        throw new ConflictException('Enrollment MFA indisponível');
       }
       await tx.authRecoveryCode.deleteMany({ where: { userId } });
       await this.audit.record(
@@ -382,12 +382,12 @@ export class AuthSecurityService {
   async confirmMfaEnrollment(userId: string, code: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || user.mfaEnabled || !user.mfaSecret) {
-      throw new ConflictException('Enrollment MFA indisponivel');
+      throw new ConflictException('Enrollment MFA indisponível');
     }
 
     const secret = decryptMfaSecret(this.config, user.mfaSecret);
     if (!verifyTotp(secret, code)) {
-      throw new UnauthorizedException('Codigo MFA invalido');
+      throw new UnauthorizedException('Código MFA inválido');
     }
 
     const rawCodes = Array.from({ length: 8 }, () => newRecoveryCode());
@@ -399,7 +399,7 @@ export class AuthSecurityService {
         data: { mfaEnabled: true },
       });
       if (claimed.count !== 1) {
-        throw new ConflictException('Enrollment MFA indisponivel');
+        throw new ConflictException('Enrollment MFA indisponível');
       }
       await tx.authRecoveryCode.deleteMany({ where: { userId } });
       await tx.authRecoveryCode.createMany({

@@ -110,7 +110,7 @@ test('C8 resolver fails closed for revoked, expired or version-divergent credent
   );
   await assert.rejects(
     divergent.resolveForExternalBoundary('connection-a', { scope: 'TENANT', gymId: 'gym-a' }),
-    /Versao do segredo diverge/,
+    /Versão do segredo diverge/,
   );
 });
 

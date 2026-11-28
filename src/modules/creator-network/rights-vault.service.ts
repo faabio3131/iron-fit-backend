@@ -71,7 +71,7 @@ export class RightsVaultService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia ao governar Rights Vault');
+    throw new ConflictException('Falha de concorrência ao governar Rights Vault');
   }
 
   private async assertContext(
@@ -80,7 +80,7 @@ export class RightsVaultService {
   ) {
     if (context.scope === CreatorRightsScope.GLOBAL) {
       if (context.gymId !== null) {
-        throw new BadRequestException('Rights scope GLOBAL nao aceita gymId');
+        throw new BadRequestException('Rights scope GLOBAL não aceita gymId');
       }
       return;
     }
@@ -93,7 +93,7 @@ export class RightsVaultService {
       where: { id: context.gymId, active: true },
       select: { id: true },
     });
-    if (!gym) throw new ForbiddenException('Tenant ativo nao encontrado');
+    if (!gym) throw new ForbiddenException('Tenant ativo não encontrado');
   }
 
   private normalizeText(value: string) {
@@ -109,7 +109,7 @@ export class RightsVaultService {
     }
     for (const token of normalized) {
       if (!RIGHTS_TOKEN_PATTERN.test(token)) {
-        throw new BadRequestException(`${label} contem token invalido: ${token}`);
+        throw new BadRequestException(`${label} contem token inválido: ${token}`);
       }
     }
     return normalized;
@@ -119,10 +119,10 @@ export class RightsVaultService {
     const validFrom = new Date(validFromRaw);
     const validUntil = validUntilRaw ? new Date(validUntilRaw) : null;
     if (Number.isNaN(validFrom.getTime())) {
-      throw new BadRequestException('validFrom invalido');
+      throw new BadRequestException('validFrom inválido');
     }
     if (validUntil && Number.isNaN(validUntil.getTime())) {
-      throw new BadRequestException('validUntil invalido');
+      throw new BadRequestException('validUntil inválido');
     }
     if (validUntil && validUntil <= validFrom) {
       throw new BadRequestException('validUntil deve ser posterior a validFrom');
@@ -146,7 +146,7 @@ export class RightsVaultService {
       : null;
     if (dto.attributionRequired && !attributionText) {
       throw new BadRequestException(
-        'attributionRequired exige attributionText auditavel',
+        'attributionRequired exige attributionText auditável',
       );
     }
 
@@ -180,7 +180,7 @@ export class RightsVaultService {
       },
       include: { creator: true },
     });
-    if (!holder) throw new NotFoundException('Rights holder nao encontrado');
+    if (!holder) throw new NotFoundException('Rights holder não encontrado');
     return holder;
   }
 
@@ -196,7 +196,7 @@ export class RightsVaultService {
         gymId: context.gymId,
       },
     });
-    if (!grant) throw new NotFoundException('Rights grant nao encontrado');
+    if (!grant) throw new NotFoundException('Rights grant não encontrado');
     return grant;
   }
 
@@ -219,7 +219,7 @@ export class RightsVaultService {
         consents: true,
       },
     });
-    if (!version) throw new NotFoundException('Rights grant version nao encontrada');
+    if (!version) throw new NotFoundException('Rights grant version não encontrada');
     return version;
   }
 
@@ -240,7 +240,7 @@ export class RightsVaultService {
       relationKind === CreatorManagedRelationKind.TENANT_OWNED
     ) {
       throw new BadRequestException(
-        'TENANT_OWNED nao pode ser registrado como rights grant GLOBAL',
+        'TENANT_OWNED não pode ser registrado como rights grant GLOBAL',
       );
     }
   }
@@ -259,10 +259,10 @@ export class RightsVaultService {
   ) {
     const holder = await this.scopedHolder(tx, context, version.rightsHolderId);
     if (holder.status !== CreatorRightsHolderStatus.ACTIVE) {
-      throw new ConflictException('Rights holder nao esta ACTIVE');
+      throw new ConflictException('Rights holder não esta ACTIVE');
     }
     if (version.validFrom > at) {
-      throw new ConflictException('Rights grant ainda nao esta vigente');
+      throw new ConflictException('Rights grant ainda não esta vigente');
     }
     if (version.validUntil && version.validUntil <= at) {
       throw new ConflictException('Rights grant expirou');
@@ -286,7 +286,7 @@ export class RightsVaultService {
 
   async findHolders(context: RightsVaultContext) {
     if (context.scope === CreatorRightsScope.TENANT && !context.gymId) {
-      throw new ForbiddenException('Tenant autenticado obrigatorio');
+      throw new ForbiddenException('Tenant autenticado obrigatório');
     }
     return this.prisma.creatorRightsHolder.findMany({
       where: { scope: context.scope, gymId: context.gymId },
@@ -311,9 +311,9 @@ export class RightsVaultService {
           throw new BadRequestException('Rights holder CREATOR exige creatorId');
         }
         const creator = await tx.creator.findUnique({ where: { id: dto.creatorId } });
-        if (!creator) throw new NotFoundException('Creator nao encontrado');
+        if (!creator) throw new NotFoundException('Creator não encontrado');
         if (creator.status === CreatorStatus.RETIRED) {
-          throw new ConflictException('Creator RETIRED nao recebe novo rights holder');
+          throw new ConflictException('Creator RETIRED não recebe novo rights holder');
         }
       } else if (dto.creatorId) {
         throw new BadRequestException(
@@ -423,7 +423,7 @@ export class RightsVaultService {
 
   async findGrants(context: RightsVaultContext) {
     if (context.scope === CreatorRightsScope.TENANT && !context.gymId) {
-      throw new ForbiddenException('Tenant autenticado obrigatorio');
+      throw new ForbiddenException('Tenant autenticado obrigatório');
     }
     return this.prisma.creatorRightsGrant.findMany({
       where: { scope: context.scope, gymId: context.gymId },
@@ -439,7 +439,7 @@ export class RightsVaultService {
 
   async findGrant(context: RightsVaultContext, grantId: string) {
     if (context.scope === CreatorRightsScope.TENANT && !context.gymId) {
-      throw new ForbiddenException('Tenant autenticado obrigatorio');
+      throw new ForbiddenException('Tenant autenticado obrigatório');
     }
     const grant = await this.prisma.creatorRightsGrant.findFirst({
       where: {
@@ -454,7 +454,7 @@ export class RightsVaultService {
         },
       },
     });
-    if (!grant) throw new NotFoundException('Rights grant nao encontrado');
+    if (!grant) throw new NotFoundException('Rights grant não encontrado');
     return grant;
   }
 
@@ -604,7 +604,7 @@ export class RightsVaultService {
         select: { version: true },
       });
       if (!latest || latest.version !== target.version) {
-        throw new ConflictException('Somente a versao mais recente pode ser ativada');
+        throw new ConflictException('Somente a versão mais recente pode ser ativada');
       }
 
       const now = new Date();
@@ -731,7 +731,7 @@ export class RightsVaultService {
         select: { version: true },
       });
       if (!latest || latest.version !== version.version) {
-        throw new ConflictException('Versao supersedida nao pode ser retomada');
+        throw new ConflictException('Versão supersedida não pode ser retomada');
       }
       const otherActive = await tx.creatorRightsGrantVersion.count({
         where: {
@@ -741,7 +741,7 @@ export class RightsVaultService {
         },
       });
       if (otherActive > 0) {
-        throw new ConflictException('Grant ja possui outra versao ACTIVE');
+        throw new ConflictException('Grant já possui outra versão ACTIVE');
       }
 
       const now = new Date();
@@ -784,7 +784,7 @@ export class RightsVaultService {
       const version = await this.scopedVersion(tx, context, grantId, versionNumber);
       if (version.status === CreatorRightsGrantStatus.REVOKED) return version;
       if (version.status === CreatorRightsGrantStatus.SUPERSEDED) {
-        throw new ConflictException('Versao SUPERSEDED permanece historica e imutavel');
+        throw new ConflictException('Versão SUPERSEDED permanece historica e imutável');
       }
       const revokedAt = new Date();
       const updated = await tx.creatorRightsGrantVersion.update({
@@ -843,12 +843,12 @@ export class RightsVaultService {
         grantVersion.status === CreatorRightsGrantStatus.SUPERSEDED
       ) {
         throw new ConflictException(
-          'Grant version terminal nao recebe novo consentimento',
+          'Grant version terminal não recebe novo consentimento',
         );
       }
 
       const creator = await tx.creator.findUnique({ where: { id: dto.creatorId } });
-      if (!creator) throw new NotFoundException('Creator nao encontrado');
+      if (!creator) throw new NotFoundException('Creator não encontrado');
       if (creator.status !== CreatorStatus.ACTIVE) {
         throw new ConflictException(
           'Novo consentimento exige Creator ACTIVE com identidade governada no CN1',
@@ -965,12 +965,12 @@ export class RightsVaultService {
       const consent = await tx.creatorRightsConsent.findFirst({
         where: { id: consentId, grantVersionId: grantVersion.id },
       });
-      if (!consent) throw new NotFoundException('Rights consent nao encontrado');
+      if (!consent) throw new NotFoundException('Rights consent não encontrado');
       if (consent.status === CreatorRightsConsentStatus.REVOKED) {
         return { consent, grantVersion };
       }
       if (consent.status === CreatorRightsConsentStatus.SUPERSEDED) {
-        throw new ConflictException('Consentimento SUPERSEDED e historico e imutavel');
+        throw new ConflictException('Consentimento SUPERSEDED e histórico e imutável');
       }
 
       const revokedAt = new Date();

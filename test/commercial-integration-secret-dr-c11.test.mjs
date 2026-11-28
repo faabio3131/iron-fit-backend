@@ -198,7 +198,7 @@ test('C11 DB-only restored metadata cannot resolve a credential without physical
 
   await assert.rejects(
     resolver.resolveForExternalBoundary(restored.id, { scope: 'GLOBAL' }),
-    /Vault fisico nao configurado/,
+    /Vault físico não configurado/,
   );
 });
 

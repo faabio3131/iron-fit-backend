@@ -44,7 +44,7 @@ export class ContentLifecycleController {
       return { scope: CreatorRightsScope.TENANT, gymId: user.activeGymId };
     }
 
-    throw new ForbiddenException('Lifecycle scope invalido');
+    throw new ForbiddenException('Lifecycle scope inválido');
   }
 
   @Get(':scope/items/:contentId')

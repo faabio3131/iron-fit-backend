@@ -30,7 +30,7 @@ export class PhysicalAccessRecoveryService implements OnModuleInit, OnModuleDest
     expired: number;
     uncertain: number;
   }> {
-    if (!Number.isFinite(now.getTime())) throw new Error('Data de recuperacao invalida');
+    if (!Number.isFinite(now.getTime())) throw new Error('Data de recuperação inválida');
     const uncertain = await this.prisma.physicalAccessAttempt.updateMany({
       where: { state: 'RELEASE_IN_FLIGHT', expiresAt: { lt: now } },
       data: { state: 'RELEASE_UNCERTAIN' },
@@ -47,7 +47,7 @@ export class PhysicalAccessRecoveryService implements OnModuleInit, OnModuleDest
 
   /** Tenant-scoped operational read; excludes SDK secrets and raw credentials. */
   async listUncertain(gymId: string, limit = 100) {
-    if (!gymId) throw new Error('Academia obrigatoria');
+    if (!gymId) throw new Error('Academia obrigatória');
     const take = Math.max(1, Math.min(limit, 100));
     return this.prisma.physicalAccessAttempt.findMany({
       where: { gymId, state: 'RELEASE_UNCERTAIN' },
@@ -66,7 +66,7 @@ export class PhysicalAccessRecoveryService implements OnModuleInit, OnModuleDest
     });
   }
   async listRecent(gymId: string, limit = 100) {
-    if (!gymId) throw new Error('Academia obrigatoria');
+    if (!gymId) throw new Error('Academia obrigatória');
     return this.prisma.physicalAccessAttempt.findMany({
       where: { gymId },
       select: {

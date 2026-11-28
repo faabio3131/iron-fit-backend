@@ -43,7 +43,7 @@ test('AI0 G6 validates provider output and reuses canonical workout equipment va
   assert.match(service, /validateAdvisoryOutput/);
   assert.match(service, /this\.workouts\.createAiCandidate/);
   assert.match(workouts, /findEquipmentExerciseMapping/);
-  assert.match(workouts, /Equipamento incompativel com o exercicio/);
+  assert.match(workouts, /Equipamento incompatível com o exercício/);
   assert.match(workouts, /where: \{ id: \{ in: equipmentIds \}, gymId, active: true, operationalStatus: 'OPERATIONAL' \}/);
 });
 

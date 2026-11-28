@@ -33,7 +33,7 @@ export class TenantPaymentWebhookReconcileService {
     const event = await this.prisma.tenantPaymentWebhookInbox.findFirst({
       where: { id: eventId, gymId },
     });
-    if (!event) throw new NotFoundException('Evento de pagamento nao encontrado');
+    if (!event) throw new NotFoundException('Evento de pagamento não encontrado');
     if (event.status === 'RECONCILED') {
       return { eventId: event.id, status: 'RECONCILED', idempotent: true };
     }
@@ -54,7 +54,7 @@ export class TenantPaymentWebhookReconcileService {
       select: { id: true },
     });
     if (!linkedCharge) {
-      throw new ConflictException('Evento nao corresponde a uma cobranca tenant');
+      throw new ConflictException('Evento não corresponde a uma cobrança tenant');
     }
     const claimed = await this.prisma.tenantPaymentWebhookInbox.updateMany({
       where: { id: event.id, gymId, status: event.status },

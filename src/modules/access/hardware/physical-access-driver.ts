@@ -81,7 +81,7 @@ export class PhysicalAccessDriverRegistry {
   resolve(manufacturer: AccessManufacturer): PhysicalAccessDriver {
     const driver = this.drivers.get(manufacturer);
     if (!driver) {
-      throw new PhysicalDeviceUnavailableError(manufacturer, 'driver nao homologado ou indisponivel');
+      throw new PhysicalDeviceUnavailableError(manufacturer, 'driver não homologado ou indisponível');
     }
     return driver;
   }
@@ -104,6 +104,6 @@ export function assertPhysicalDeviceScope(
 
 export function assertFreshPhysicalCommand(command: PhysicalReleaseCommand, now = new Date()): void {
   if (!command.authorizationId || !command.deviceId || !Number.isFinite(command.expiresAt.getTime()) || command.expiresAt <= now) {
-    throw new Error('Autorizacao fisica expirada ou invalida');
+    throw new Error('Autorização física expirada ou inválida');
   }
 }

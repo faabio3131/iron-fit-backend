@@ -61,7 +61,7 @@ export class FmCommandControlPlaneService {
    */
   async aiUsage(days?: string) {
     if (days !== undefined && !/^[1-9][0-9]?$/.test(days)) {
-      throw new BadRequestException('Janela de consumo de IA invalida');
+      throw new BadRequestException('Janela de consumo de IA inválida');
     }
     const windowDays = days === undefined ? 30 : Number(days);
     if (!Number.isSafeInteger(windowDays) || windowDays < 1 || windowDays > 90) {
@@ -321,7 +321,7 @@ export class FmCommandControlPlaneService {
   ) {
     const key = idempotencyKey.trim();
     if (!key || key.length > 160) {
-      throw new BadRequestException('Idempotency-Key invalido');
+      throw new BadRequestException('Idempotency-Key inválido');
     }
 
     const hash = payloadHash(dto);
@@ -336,7 +336,7 @@ export class FmCommandControlPlaneService {
       if (existing.status === 'COMPLETED' && existing.result) {
         return { idempotent: true, result: existing.result };
       }
-      throw new ConflictException('Comando FM Command ja recebido e nao pode ser reexecutado automaticamente');
+      throw new ConflictException('Comando FM Command já recebido e não pode ser reexecutado automaticamente');
     }
 
     // Fail closed before the command ledger's Gym foreign key is written.
@@ -348,7 +348,7 @@ export class FmCommandControlPlaneService {
       select: { id: true },
     });
     if (!scopedSubscription) {
-      throw new NotFoundException('Assinatura IRON nao encontrada');
+      throw new NotFoundException('Assinatura IRON não encontrada');
     }
 
     try {
@@ -405,7 +405,7 @@ export class FmCommandControlPlaneService {
 
   private async transitionPlan(dto: FmCommandSubscriptionCommandDto) {
     if (!dto.planCode || !dto.planVersion || !dto.transitionKind) {
-      throw new BadRequestException('Transicao de plano exige planCode, planVersion e transitionKind');
+      throw new BadRequestException('Transição de plano exige planCode, planVersion e transitionKind');
     }
 
     const expectedKind = dto.commercialStatus === 'upgrade'
@@ -432,7 +432,7 @@ export class FmCommandControlPlaneService {
 
   private async syncStatus(dto: FmCommandSubscriptionCommandDto) {
     if (!dto.entitlementStatus) {
-      throw new BadRequestException('Sincronizacao de status exige entitlementStatus');
+      throw new BadRequestException('Sincronização de status exige entitlementStatus');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -440,7 +440,7 @@ export class FmCommandControlPlaneService {
         where: { id: dto.expectedSubscriptionId, gymId: dto.gymId },
         include: { planVersion: { include: { productPlan: true } } },
       });
-      if (!current) throw new NotFoundException('Assinatura IRON nao encontrada');
+      if (!current) throw new NotFoundException('Assinatura IRON não encontrada');
 
       const target = dto.entitlementStatus as TenantProductSubscriptionStatus;
 
@@ -457,7 +457,7 @@ export class FmCommandControlPlaneService {
         if (!Number.isFinite(date.getTime()) ||
             date.getTime() <= now ||
             date.getTime() > now + 400 * 24 * 60 * 60 * 1000) {
-          throw new BadRequestException('paidThrough fora do periodo permitido');
+          throw new BadRequestException('paidThrough fora do período permitido');
         }
         verifiedPaidThrough = date;
       }
@@ -465,7 +465,7 @@ export class FmCommandControlPlaneService {
         current.status === TenantProductSubscriptionStatus.CANCELED &&
         target !== TenantProductSubscriptionStatus.CANCELED
       ) {
-        throw new ConflictException('Assinatura cancelada nao pode ser reativada por status.sync');
+        throw new ConflictException('Assinatura cancelada não pode ser reativada por status.sync');
       }
 
       const nextPaidThrough = verifiedPaidThrough &&

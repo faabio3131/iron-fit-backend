@@ -68,7 +68,7 @@ test('EQ5 submissions are deterministic, duplicate-safe and fail closed when cat
   assert.ok(service.includes('candidateFingerprint'));
   assert.ok(service.includes('gymId_fingerprint'));
   assert.ok(service.includes("error.code === 'P2002'"));
-  assert.ok(service.includes('Equipamento ja existe no catalogo mestre'));
+  assert.ok(service.includes('Equipamento já existe no catalogo mestre'));
   assert.ok(service.includes("{ name: { equals: proposedName, mode: 'insensitive' } }"));
 });
 
@@ -106,7 +106,7 @@ test('EQ5 APPROVE is the only candidate path that creates global catalog knowled
   assert.ok(reviewSection.includes('EquipmentCatalogCandidateDecision.APPROVE'));
   assert.ok(reviewSection.includes('tx.equipmentCatalogItem.create'));
   assert.ok(reviewSection.includes("source: 'EQ5_CANDIDATE_APPROVAL'"));
-  assert.ok(reviewSection.includes('Item canonico equivalente ja existe; use decisao MERGE'));
+  assert.ok(reviewSection.includes('Item canonico equivalente já existe; use decisão MERGE'));
   assert.ok(reviewSection.includes('EQUIPMENT_CATALOG_ITEM_CREATED_FROM_CANDIDATE'));
   assert.ok(reviewSection.includes('EQUIPMENT_CATALOG_CANDIDATE_${nextStatus}'));
   assert.ok(reviewSection.includes('TransactionIsolationLevel.Serializable'));
@@ -117,7 +117,7 @@ test('EQ5 MERGE and REJECT preserve governed final-state semantics', () => {
   assert.ok(reviewDto.includes("MERGE = 'MERGE'"));
   assert.ok(reviewDto.includes("REJECT = 'REJECT'"));
   assert.ok(service.includes('MERGE exige catalogItemId existente'));
-  assert.ok(service.includes('REJECT exige justificativa de revisao'));
+  assert.ok(service.includes('REJECT exige justificativa de revisão'));
   assert.ok(service.includes("if (candidate.status !== 'PENDING')"));
   assert.ok(service.includes('idempotent: true'));
   assert.ok(docs.includes('APPROVE ou MERGE **não seleciona automaticamente**'));

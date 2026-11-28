@@ -114,7 +114,7 @@ test('charge creation rejects a subscription that is not for the same gym and st
         },
         'gym-a',
       ),
-    /Assinatura nao encontrada/,
+    /Assinatura não encontrada/,
   );
 });
 

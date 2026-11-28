@@ -163,7 +163,7 @@ export class AggregatorReconciliationService {
 
   private requireGym(gymId?: string) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return gymId;
   }
@@ -182,7 +182,7 @@ export class AggregatorReconciliationService {
       }
     }
 
-    throw new ConflictException('Falha de concorrencia na reconciliacao');
+    throw new ConflictException('Falha de concorrência na reconciliação');
   }
 
   async linkPhysicalEntry(
@@ -208,14 +208,14 @@ export class AggregatorReconciliationService {
             },
           });
           if (!visit) {
-            throw new NotFoundException('Autorizacao de visita nao encontrada');
+            throw new NotFoundException('Autorização de visita não encontrada');
           }
           if (
             visit.status !== AggregatorVisitStatus.CONFIRMED &&
             visit.status !== AggregatorVisitStatus.PROVISIONAL
           ) {
             throw new ConflictException(
-              'Somente visita confirmada ou provisoria pode ser vinculada a entrada fisica',
+              'Somente visita confirmada ou provisória pode ser vinculada a entrada física',
             );
           }
 
@@ -229,10 +229,10 @@ export class AggregatorReconciliationService {
             },
           });
           if (!accessEvent) {
-            throw new NotFoundException('Evento fisico nao encontrado');
+            throw new NotFoundException('Evento físico não encontrado');
           }
           if (!accessEvent.allowed) {
-            throw new ConflictException('Evento fisico negado nao pode ser conciliado como entrada');
+            throw new ConflictException('Evento físico negado não pode ser conciliado como entrada');
           }
           if (
             !visit.member.studentId ||
@@ -240,7 +240,7 @@ export class AggregatorReconciliationService {
             visit.member.studentId !== accessEvent.studentId
           ) {
             throw new ConflictException(
-              'Identidade do evento fisico nao corresponde ao membro aggregator',
+              'Identidade do evento físico não corresponde ao membro aggregator',
             );
           }
 
@@ -251,7 +251,7 @@ export class AggregatorReconciliationService {
           if (existingByVisit) {
             if (existingByVisit.accessEventId !== accessEvent.id) {
               throw new ConflictException(
-                'Autorizacao ja vinculada a outro evento fisico',
+                'Autorização já vinculada a outro evento físico',
               );
             }
             return existingByVisit;
@@ -263,7 +263,7 @@ export class AggregatorReconciliationService {
             });
           if (existingByEvent) {
             throw new ConflictException(
-              'Evento fisico ja vinculado a outra autorizacao aggregator',
+              'Evento físico já vinculado a outra autorização aggregator',
             );
           }
 
@@ -464,7 +464,7 @@ export class AggregatorReconciliationService {
           });
 
           if (!visit) {
-            throw new NotFoundException('Autorizacao de visita nao encontrada');
+            throw new NotFoundException('Autorização de visita não encontrada');
           }
 
           const settlement = visit.settlements[0] ?? null;
@@ -608,7 +608,7 @@ export class AggregatorReconciliationService {
     });
 
     if (!settlement) {
-      throw new NotFoundException('Settlement nao encontrado');
+      throw new NotFoundException('Settlement não encontrado');
     }
     if (settlement.visitAuthorizationId) {
       return this.reconcileVisit(
@@ -639,11 +639,11 @@ export class AggregatorReconciliationService {
             },
           });
           if (!orphan) {
-            throw new NotFoundException('Settlement nao encontrado');
+            throw new NotFoundException('Settlement não encontrado');
           }
           if (orphan.visitAuthorizationId) {
             throw new ConflictException(
-              'Settlement foi vinculado a uma visita; execute a reconciliacao da visita',
+              'Settlement foi vinculado a uma visita; execute a reconciliação da visita',
             );
           }
 

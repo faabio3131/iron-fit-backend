@@ -14,5 +14,5 @@ export async function accessMembershipDenial(db: PrismaService | Prisma.Transact
     where: { gymId, studentId, status: { in: ['PENDING', 'PROCESSING'] }, dueDate: { lt: now } },
     select: { id: true },
   });
-  return overdue ? 'Mensalidade vencida: procure a recepcao' : null;
+  return overdue ? 'Mensalidade vencida: procure a recepção' : null;
 }

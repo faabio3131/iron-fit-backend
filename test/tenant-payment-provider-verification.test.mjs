@@ -87,17 +87,17 @@ test('pending provider status does not mark charge paid or emit receipt audit', 
 
 test('foreign-tenant charge and missing payment connection never access Vault or ledger', async () => {
   const foreign = fixture({ chargeGym: 'gym-b' });
-  await assert.rejects(() => foreign.service.reconcile('charge-a', 'account-a', 'gym-a', 'owner-a'), /Cobranca nao encontrada/);
+  await assert.rejects(() => foreign.service.reconcile('charge-a', 'account-a', 'gym-a', 'owner-a'), /Cobrança não encontrada/);
   assert.equal(foreign.calls.resolved.length, 0);
   const wrong = fixture({ connection: false });
-  await assert.rejects(() => wrong.service.reconcile('charge-a', 'account-a', 'gym-a', 'owner-a'), /Conexao de pagamento indisponivel/);
+  await assert.rejects(() => wrong.service.reconcile('charge-a', 'account-a', 'gym-a', 'owner-a'), /Conexão de pagamento indisponível/);
   assert.equal(wrong.calls.payments.length, 0);
   assert.equal(wrong.calls.resolved.length, 0);
 });
 
 test('verified status with missing payment reference fails closed', async () => {
   const { service, calls } = fixture({ verifiedPaymentRef: null });
-  await assert.rejects(() => service.reconcile('charge-a', 'account-a', 'gym-a', 'owner-a'), /referencia verificavel/);
+  await assert.rejects(() => service.reconcile('charge-a', 'account-a', 'gym-a', 'owner-a'), /referência verificável/);
   assert.equal(calls.payments.length, 0);
 });
 

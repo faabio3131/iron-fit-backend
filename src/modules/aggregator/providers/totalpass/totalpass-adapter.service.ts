@@ -46,7 +46,7 @@ export class TotalPassAdapterService {
 
   private requireGym(gymId?: string) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return gymId;
   }
@@ -131,7 +131,7 @@ export class TotalPassAdapterService {
     });
 
     if (!member) {
-      throw new NotFoundException('Membro TotalPass nao encontrado');
+      throw new NotFoundException('Membro TotalPass não encontrado');
     }
 
     const existing = await this.prisma.aggregatorVisitAuthorization.findUnique({
