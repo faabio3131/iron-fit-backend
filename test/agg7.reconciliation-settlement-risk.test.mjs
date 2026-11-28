@@ -275,7 +275,7 @@ test('AGG7 physical link refuses a foreign student even inside same gym', async 
         'gym-a',
         'reception-a',
       ),
-    /Identidade do evento fisico nao corresponde/,
+    /Identidade do evento físico não corresponde/,
   );
 });
 

@@ -116,6 +116,6 @@ test('O12 current billing fails closed when approved grace policy is incomplete'
 
   await assert.rejects(
     () => service.getCurrent('gym-a'),
-    /Politica comercial da Launch Matrix APPROVED incompleta/,
+    /Política comercial da Launch Matrix APPROVED incompleta/,
   );
 });

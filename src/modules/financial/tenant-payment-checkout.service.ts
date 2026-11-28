@@ -43,7 +43,7 @@ function safeCheckoutUrl(raw: string | null): string | null {
     parsed = new URL(raw);
   } catch {
     throw new ServiceUnavailableException(
-      'Provider retornou checkoutUrl invalida',
+      'Provider retornou checkoutUrl inválida',
     );
   }
   if (parsed.protocol !== 'https:') {
@@ -58,7 +58,7 @@ function safeProviderRef(raw: string): string {
   const value = raw.trim();
   if (!value || value.length > 512) {
     throw new ServiceUnavailableException(
-      'Provider retornou referencia de cobranca invalida',
+      'Provider retornou referência de cobrança inválida',
     );
   }
   return value;
@@ -69,7 +69,7 @@ function safePixQrCode(raw: string | null): string | null {
   const value = raw.trim();
   if (!value || value.length > 4096) {
     throw new ServiceUnavailableException(
-      'Provider retornou PIX invalido',
+      'Provider retornou PIX inválido',
     );
   }
   return value;
@@ -145,7 +145,7 @@ export class TenantPaymentCheckoutService {
     if (capable.length !== 1) {
       throw new ServiceUnavailableException(
         capable.length === 0
-          ? 'Gateway tenant nao configurado/homologado'
+          ? 'Gateway tenant não configurado/homologado'
           : 'Mais de um gateway ativo: informe providerConnectionId para selecionar explicitamente',
       );
     }
@@ -162,14 +162,14 @@ export class TenantPaymentCheckoutService {
       where: { id: chargeId, gymId },
     });
     if (!charge) {
-      throw new NotFoundException('Cobranca nao encontrada');
+      throw new NotFoundException('Cobrança não encontrada');
     }
     if (
       charge.status !== ChargeStatus.PENDING &&
       charge.status !== ChargeStatus.FAILED
     ) {
       throw new ConflictException(
-        'Cobranca nao aceita nova sessao de pagamento',
+        'Cobrança não aceita nova sessão de pagamento',
       );
     }
 
@@ -189,7 +189,7 @@ export class TenantPaymentCheckoutService {
         };
       }
       throw new ConflictException(
-        'Cobranca ja possui sessao de pagamento com outro requestId',
+        'Cobrança já possui sessão de pagamento com outro requestId',
       );
     }
 
@@ -226,7 +226,7 @@ export class TenantPaymentCheckoutService {
 
     if (!checkoutUrl && !pixQrCode) {
       throw new ServiceUnavailableException(
-        'Provider nao retornou meio de checkout utilizavel',
+        'Provider não retornou meio de checkout utilizável',
       );
     }
 
@@ -268,7 +268,7 @@ export class TenantPaymentCheckoutService {
         };
       }
       throw new BadRequestException(
-        'Conflito ao criar sessao de pagamento',
+        'Conflito ao criar sessão de pagamento',
       );
     }
 

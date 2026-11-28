@@ -42,13 +42,13 @@ test('new device enrolls inactive with no network credential and tenant scope', 
 
 test('device activation remains blocked without provisioned device token', async () => {
   const h = make();
-  await assert.rejects(() => h.service.setActive('gym-a', 'owner-a', 'd-a', true), /nao provisionado/);
+  await assert.rejects(() => h.service.setActive('gym-a', 'owner-a', 'd-a', true), /não provisionado/);
   assert.equal(h.calls.filter(x => x[0] === 'update').length, 0);
 });
 
 test('device activation remains blocked without installed protocol driver', async () => {
   const h = make({ tokenHash: 'sha256-token' });
-  await assert.rejects(() => h.service.setActive('gym-a', 'owner-a', 'd-a', true), /driver nao homologado/);
+  await assert.rejects(() => h.service.setActive('gym-a', 'owner-a', 'd-a', true), /driver não homologado/);
   assert.equal(h.calls.filter(x => x[0] === 'update').length, 0);
 });
 
@@ -64,7 +64,7 @@ test('device activation requires real registered driver and scoped write', async
 
 test('foreign tenant cannot update another academy hardware', async () => {
   const h = make({ tokenHash: 'hash' });
-  await assert.rejects(() => h.service.setActive('gym-b', 'owner-b', 'd-a', false), /nao encontrado/);
+  await assert.rejects(() => h.service.setActive('gym-b', 'owner-b', 'd-a', false), /não encontrado/);
   assert.equal(h.calls.filter(x => x[0] === 'update').length, 0);
 });
 
@@ -83,7 +83,7 @@ test('unsupported model cannot be activated even if a brand driver exists', asyn
     release: async () => null,
     verifyPassage: async () => false,
   });
-  await assert.rejects(() => h.service.setActive('gym-a', 'owner-a', 'd-a', true), /nao homologado/);
+  await assert.rejects(() => h.service.setActive('gym-a', 'owner-a', 'd-a', true), /não homologado/);
   assert.equal(h.calls.filter(x => x[0] === 'update').length, 0);
 });
 
@@ -124,7 +124,7 @@ test('an unhomologated local SDK device cannot be activated even after token pro
     model: 'Pedestal', firmwareVersion: 'approved-firmware', deviceTokenHash: 'hash', certificationStatus: 'NOT_HOMOLOGATED',
     certificationRef: null,
   });
-  await assert.rejects(() => h.service.setActive('gym-a', 'owner-a', 'd-a', true), /Homologacao/);
+  await assert.rejects(() => h.service.setActive('gym-a', 'owner-a', 'd-a', true), /Homologação/);
   assert.equal(h.calls.some(x => x[0] === 'update'), false);
 });
 

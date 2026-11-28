@@ -33,7 +33,7 @@ export class FinancialService {
         }
       }
     }
-    throw new BadRequestException('Falha de concorrencia financeira');
+    throw new BadRequestException('Falha de concorrência financeira');
   }
 
   private parseBooleanFilter(value: string | undefined, label: string) {
@@ -47,7 +47,7 @@ export class FinancialService {
     if (!value) return undefined;
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) {
-      throw new BadRequestException(`Data ${label} invalida`);
+      throw new BadRequestException(`Data ${label} inválida`);
     }
     return date;
   }
@@ -59,7 +59,7 @@ export class FinancialService {
   ): T | undefined {
     if (!value) return undefined;
     if (!allowed.includes(value as T)) {
-      throw new BadRequestException(`${label} invalido`);
+      throw new BadRequestException(`${label} inválido`);
     }
     return value as T;
   }
@@ -71,7 +71,7 @@ export class FinancialService {
   ) {
     const gym = await this.prisma.gym.findFirst({ where: { id: gymId, active: true } });
     if (!gym) {
-      throw new NotFoundException('Academia nao encontrada');
+      throw new NotFoundException('Academia não encontrada');
     }
 
     const account = await this.prisma.financialAccount.create({
@@ -116,7 +116,7 @@ export class FinancialService {
     });
 
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
 
     const subscription = await this.prisma.subscription.create({
@@ -182,7 +182,7 @@ export class FinancialService {
     });
 
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
 
     if (dto.subscriptionId) {
@@ -194,7 +194,7 @@ export class FinancialService {
         },
       });
       if (!subscription) {
-        throw new NotFoundException('Assinatura nao encontrada');
+        throw new NotFoundException('Assinatura não encontrada');
       }
     }
 
@@ -243,11 +243,11 @@ export class FinancialService {
           });
 
           if (!charge) {
-            throw new NotFoundException('Cobranca nao encontrada');
+            throw new NotFoundException('Cobrança não encontrada');
           }
 
           if (charge.student.gymId !== gymId) {
-            throw new NotFoundException('Cobranca nao encontrada');
+            throw new NotFoundException('Cobrança não encontrada');
           }
 
           if (
@@ -255,14 +255,14 @@ export class FinancialService {
             (charge.subscription.gymId !== gymId ||
               charge.subscription.studentId !== charge.studentId)
           ) {
-            throw new BadRequestException('Inconsistencia entre cobranca e assinatura');
+            throw new BadRequestException('Inconsistência entre cobrança e assinatura');
           }
 
           const account = await tx.financialAccount.findFirst({
             where: { id: dto.accountId, gymId, active: true },
           });
           if (!account) {
-            throw new NotFoundException('Conta nao encontrada');
+            throw new NotFoundException('Conta não encontrada');
           }
 
           const existingTransaction = await tx.financialTransaction.findFirst({
@@ -271,7 +271,7 @@ export class FinancialService {
 
           if (charge.status === 'PAID') {
             if (!existingTransaction) {
-              throw new BadRequestException('Cobranca paga sem transacao financeira correspondente');
+              throw new BadRequestException('Cobrança paga sem transação financeira correspondente');
             }
             const materialized = await materializeIronFiscalHandoff(tx, {
               gymId,
@@ -293,7 +293,7 @@ export class FinancialService {
           }
 
           if (existingTransaction) {
-            throw new BadRequestException('Transacao financeira duplicada para cobranca nao paga');
+            throw new BadRequestException('Transação financeira duplicada para cobrança não paga');
           }
 
           // A hosted checkout is not proof of money received. The manual
@@ -305,7 +305,7 @@ export class FinancialService {
               !verifiedProviderEvidence.paymentRef ||
               verifiedProviderEvidence.connectionId !== charge.gatewayConnectionId)
           ) {
-            throw new ConflictException('Cobranca vinculada ao gateway exige confirmacao verificada pelo provider');
+            throw new ConflictException('Cobrança vinculada ao gateway exige confirmação verificada pelo provider');
           }
 
           const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
@@ -450,7 +450,7 @@ export class FinancialService {
           include: { student: true },
         });
         if (!charge || charge.student.gymId !== gymId) {
-          throw new NotFoundException('Cobranca nao encontrada');
+          throw new NotFoundException('Cobrança não encontrada');
         }
         if (!charge.gatewayRequestId || !charge.gatewayChargeId ||
             charge.gatewayConnectionId !== evidence.connectionId ||
@@ -458,14 +458,14 @@ export class FinancialService {
             !Number.isSafeInteger(evidence.refundedAmount) ||
             evidence.refundedAmount <= 0 ||
             evidence.refundedAmount !== charge.amount) {
-          throw new ConflictException('Estorno sem comprovacao integral da operacao tenant');
+          throw new ConflictException('Estorno sem comprovação integral da operação tenant');
         }
         const original = await tx.financialTransaction.findFirst({
           where: { gymId, source: 'charge', sourceId: charge.id },
         });
         if (!original || original.type !== 'INCOME' || original.status !== 'PAID' ||
             original.amount !== charge.amount || !original.accountId) {
-          throw new ConflictException('Recebimento original nao reconciliado para estorno');
+          throw new ConflictException('Recebimento original não reconciliado para estorno');
         }
         const existing = await tx.financialTransaction.findFirst({
           where: { gymId, source: 'charge_refund', sourceId: charge.id },
@@ -481,14 +481,14 @@ export class FinancialService {
           data: { status: ChargeStatus.REFUNDED },
         });
         if (update.count !== 1) {
-          throw new ConflictException('Estorno concorrente, recarregue a cobranca');
+          throw new ConflictException('Estorno concorrente, recarregue a cobrança');
         }
         const reversal = await tx.financialTransaction.create({
           data: {
             gymId,
             type: TransactionType.EXPENSE,
             accountId: original.accountId,
-            description: 'Estorno integral verificado da cobranca ' + charge.id,
+            description: 'Estorno integral verificado da cobrança ' + charge.id,
             amount: charge.amount,
             paidAt: new Date(),
             status: TransactionStatus.PAID,
@@ -538,7 +538,7 @@ export class FinancialService {
     const status = this.parseEnumFilter(
       normalized.status,
       Object.values(ChargeStatus),
-      'Status da cobranca',
+      'Status da cobrança',
     );
     const dueFrom = this.parseDateFilter(normalized.dueFrom, 'inicial');
     const dueTo = this.parseDateFilter(normalized.dueTo, 'final');
@@ -546,12 +546,12 @@ export class FinancialService {
 
     if (dueFrom && dueTo && dueFrom.getTime() > dueTo.getTime()) {
       throw new BadRequestException(
-        'Data inicial nao pode ser posterior a data final',
+        'Data inicial não pode ser posterior a data final',
       );
     }
     if (overdue === true && status && status !== ChargeStatus.PENDING) {
       throw new BadRequestException(
-        'Filtro de inadimplencia exige cobranca PENDING',
+        'Filtro de inadimplência exige cobrança PENDING',
       );
     }
 
@@ -600,18 +600,18 @@ export class FinancialService {
     const status = this.parseEnumFilter(
       filters.status,
       Object.values(TransactionStatus),
-      'Status da transacao',
+      'Status da transação',
     );
     const type = this.parseEnumFilter(
       filters.type,
       Object.values(TransactionType),
-      'Tipo da transacao',
+      'Tipo da transação',
     );
     const from = this.parseDateFilter(filters.from, 'inicial');
     const to = this.parseDateFilter(filters.to, 'final');
     if (from && to && from.getTime() > to.getTime()) {
       throw new BadRequestException(
-        'Data inicial nao pode ser posterior a data final',
+        'Data inicial não pode ser posterior a data final',
       );
     }
 

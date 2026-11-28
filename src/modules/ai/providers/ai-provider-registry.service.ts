@@ -12,7 +12,7 @@ export class AiProviderRegistryService {
 
   register(adapter: AiProviderAdapter) {
     if (this.providers.has(adapter.providerCode)) {
-      throw new ConflictException(`Provider AI ja registrado: ${adapter.providerCode}`);
+      throw new ConflictException(`Provider AI já registrado: ${adapter.providerCode}`);
     }
     this.providers.set(adapter.providerCode, adapter);
   }

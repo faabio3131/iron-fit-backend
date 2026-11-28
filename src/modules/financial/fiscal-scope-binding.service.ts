@@ -17,7 +17,7 @@ function externalScopeId(raw: string, field: string): string {
     value.length > 128 ||
     /[\u0000-\u001F\u007F]/.test(value)
   ) {
-    throw new ConflictException(field + ' invalido');
+    throw new ConflictException(field + ' inválido');
   }
   return value;
 }
@@ -131,7 +131,7 @@ export class FiscalScopeBindingService {
     });
     if (!binding || !binding.active) {
       throw new NotFoundException(
-        'Fiscal scope binding nao configurado para tenant/ambiente',
+        'Fiscal scope binding não configurado para tenant/ambiente',
       );
     }
     return binding;

@@ -93,7 +93,7 @@ test('AGG5 Future Provider Contract rejects invalid provider identities', () => 
         adapterVersion: 'v1',
         capabilities,
       }),
-    /providerCode canonico invalido/,
+    /providerCode canonico inválido/,
   );
 });
 

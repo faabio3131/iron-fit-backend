@@ -248,13 +248,13 @@ test('I5 forged or replayed OAuth state fails closed', async () => {
 
   await assert.rejects(
     () => fx.service.claimCallback('meta', 'forged-state-' + 'x'.repeat(40), 'code'),
-    /callback invalido|state invalido/,
+    /callback inválido|state inválido/,
   );
 
   await fx.service.claimCallback('meta', state, 'code-a');
   await assert.rejects(
     () => fx.service.claimCallback('meta', state, 'code-b'),
-    /callback invalido|ja consumido/,
+    /callback inválido|já consumido/,
   );
 });
 
@@ -272,7 +272,7 @@ test('I7 enforces explicit least-privilege capability selection and exact scoped
             'https://iron.example.com/api/v1/integrations/oauth/meta/callback',
         },
       ),
-    /selecao explicita.*least privilege/,
+    /seleção explicita.*least privilege/,
   );
 
   const started = await fx.service.startTenantAuthorization(
@@ -308,7 +308,7 @@ test('I7 enforces explicit least-privilege capability selection and exact scoped
           capabilities: ['meta.whatsapp'],
         },
       ),
-    /scope OAuth invalido/,
+    /scope OAuth inválido/,
   );
 });
 

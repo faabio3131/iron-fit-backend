@@ -23,7 +23,7 @@ import { IntegrationCredentialAdminService } from './integration-credential-admi
 
 function tenantScope(user: any) {
   const gymId = user?.activeGymId ?? user?.gymId;
-  if (!gymId) throw new BadRequestException('Tenant ativo obrigatorio para administrar integracoes');
+  if (!gymId) throw new BadRequestException('Tenant ativo obrigatório para administrar integrações');
   return { scope: 'TENANT' as const, gymId };
 }
 

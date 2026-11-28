@@ -65,7 +65,7 @@ export class SaasBillingProviderConnectionService {
         expectedCode.toLowerCase() !== adapter.code.toLowerCase()
       ) {
         throw new BadRequestException(
-          'Provider SaaS billing nao autorizado',
+          'Provider SaaS billing não autorizado',
         );
       }
       adapter.assertAvailable();
@@ -117,7 +117,7 @@ export class SaasBillingProviderConnectionService {
     if (capable.length !== 1) {
       throw new ServiceUnavailableException(
         capable.length === 0
-          ? 'Provider SaaS billing GLOBAL nao configurado/homologado'
+          ? 'Provider SaaS billing GLOBAL não configurado/homologado'
           : 'Provider SaaS billing GLOBAL ambiguo',
       );
     }
@@ -128,7 +128,7 @@ export class SaasBillingProviderConnectionService {
       expectedCode.toLowerCase() !== connection.providerCode.toLowerCase()
     ) {
       throw new BadRequestException(
-        'Provider SaaS billing nao autorizado',
+        'Provider SaaS billing não autorizado',
       );
     }
 

@@ -49,5 +49,5 @@ test('workouts findAll refuses an unscoped tenant context', async () => {
   };
 
   const service = new WorkoutsService(prisma);
-  await assert.rejects(() => service.findAll(), /Tenant ativo obrigatorio/);
+  await assert.rejects(() => service.findAll(), /Tenant ativo obrigatório/);
 });

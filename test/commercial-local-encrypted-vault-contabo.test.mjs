@@ -46,11 +46,11 @@ test('LOCAL_ENCRYPTED vault encrypts, resolves, rotates and revokes without plai
     });
     await assert.rejects(
       () => h.adapter.putSecret({ reference, value: 'different' }),
-      /secretReference ja existe/,
+      /secretReference já existe/,
     );
     await assert.rejects(
       () => h.adapter.putSecret({ reference, value: 'rotated', expectedVersion: 9 }),
-      /Versao esperada/,
+      /Versão esperada/,
     );
     assert.deepEqual(
       await h.adapter.putSecret({ reference, value: 'rotated', expectedVersion: 1 }),
@@ -58,7 +58,7 @@ test('LOCAL_ENCRYPTED vault encrypts, resolves, rotates and revokes without plai
     );
     assert.equal((await h.adapter.getSecret(reference)).value, 'rotated');
     await h.adapter.revokeSecret(reference);
-    await assert.rejects(() => h.adapter.getSecret(reference), /Segredo indisponivel/);
+    await assert.rejects(() => h.adapter.getSecret(reference), /Segredo indisponível/);
   } finally {
     await rm(h.root, { recursive: true, force: true });
   }
@@ -72,12 +72,12 @@ test('LOCAL_ENCRYPTED vault fails closed on tampering and unsafe master-key perm
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     record.ciphertext = Buffer.from('tampered').toString('base64');
     await writeFile(recordPath, JSON.stringify(record), { mode: 0o600 });
-    await assert.rejects(() => h.adapter.getSecret(reference), /Segredo indisponivel/);
+    await assert.rejects(() => h.adapter.getSecret(reference), /Segredo indisponível/);
 
     await chmod(h.keyFile, 0o644);
     await assert.rejects(
       () => h.adapter.inspectSecret(reference),
-      /Chave mestra.*indisponivel/,
+      /Chave mestra.*indisponível/,
     );
   } finally {
     await rm(h.root, { recursive: true, force: true });

@@ -176,7 +176,7 @@ test('G sends EMAIL_CHANGE only to the target e-mail, not the current account e-
 
   assert.equal(result.accepted, 1);
   assert.equal(fx.captured.dispatches[0].recipient, 'new-owner@example.com');
-  assert.match(fx.captured.dispatches[0].subject, /alteracao/i);
+  assert.match(fx.captured.dispatches[0].subject, /alteração/i);
 });
 
 test('G fails closed when more than one GLOBAL e-mail connection is eligible and schedules sanitized retry', async () => {

@@ -44,7 +44,7 @@ export class AggregatorVisitAuthorizationService {
 
   private requireGym(gymId?: string) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return gymId;
   }
@@ -63,7 +63,7 @@ export class AggregatorVisitAuthorizationService {
       }
     }
 
-    throw new ConflictException('Falha de concorrencia na autorizacao de visita');
+    throw new ConflictException('Falha de concorrência na autorização de visita');
   }
 
   async authorize(
@@ -94,7 +94,7 @@ export class AggregatorVisitAuthorizationService {
           });
 
           if (!member) {
-            throw new NotFoundException('Membro agregador nao encontrado');
+            throw new NotFoundException('Membro agregador não encontrado');
           }
 
           const existing = await tx.aggregatorVisitAuthorization.findUnique({
@@ -221,7 +221,7 @@ export class AggregatorVisitAuthorizationService {
     });
 
     if (!authorization) {
-      throw new NotFoundException('Autorizacao de visita nao encontrada');
+      throw new NotFoundException('Autorização de visita não encontrada');
     }
 
     return authorization;

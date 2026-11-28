@@ -38,7 +38,7 @@ export class AggregatorIntelligenceService {
 
   private requireGym(gymId?: string) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return gymId;
   }

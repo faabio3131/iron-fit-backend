@@ -30,20 +30,20 @@ export class AiCreditCheckoutController {
       isSuperAdmin: user.isSuperAdmin === true,
     });
     if (!aiCreditCheckoutReady())
-      throw new ServiceUnavailableException('Checkout de creditos IA nao habilitado');
+      throw new ServiceUnavailableException('Checkout de créditos IA não habilitado');
     const endpoint = process.env.FMCC_IRON_CREDITS_CHECKOUT_URL;
     const token = process.env.FMCC_IRON_CREDITS_CHECKOUT_TOKEN?.trim();
     if (!endpoint || !token || token.length < 32)
-      throw new ServiceUnavailableException('Checkout de creditos IA nao configurado');
+      throw new ServiceUnavailableException('Checkout de créditos IA não configurado');
     let url: URL;
     try { url = new URL(endpoint); }
-    catch { throw new ServiceUnavailableException('Checkout de creditos IA indisponivel'); }
+    catch { throw new ServiceUnavailableException('Checkout de créditos IA indisponível'); }
     // Fixed server-side URL: never forward arbitrary tenant-provided destinations or credentials.
     if (url.protocol !== 'https:' ||
       url.pathname !== '/api/internal/iron/ai-credits/checkout' ||
       url.search || url.hash || url.username || url.password ||
       url.hostname !== 'app.fmcommand.com.br') {
-      throw new ServiceUnavailableException('Checkout de creditos IA indisponivel');
+      throw new ServiceUnavailableException('Checkout de créditos IA indisponível');
     }
     let response: Response;
     try {
@@ -55,21 +55,21 @@ export class AiCreditCheckoutController {
         redirect: 'error', cache: 'no-store',
         signal: AbortSignal.timeout(12000),
       });
-    } catch { throw new ServiceUnavailableException('FM Command indisponivel'); }
-    if (!response.ok) throw new BadGatewayException('Checkout de creditos nao autorizado pelo FM Command');
+    } catch { throw new ServiceUnavailableException('FM Command indisponível'); }
+    if (!response.ok) throw new BadGatewayException('Checkout de créditos não autorizado pelo FM Command');
     let result: any;
     try {
       const text = await response.text();
       if (text.length > 4096) throw new Error('oversize');
       result = JSON.parse(text);
-    } catch { throw new BadGatewayException('Resposta do checkout invalida'); }
+    } catch { throw new BadGatewayException('Resposta do checkout inválida'); }
     let checkoutUrl: URL;
     try { checkoutUrl = new URL(result.checkoutUrl); }
-    catch { throw new BadGatewayException('Checkout indisponivel'); }
+    catch { throw new BadGatewayException('Checkout indisponível'); }
     if (checkoutUrl.protocol !== 'https:' || checkoutUrl.hostname !== 'pay.cakto.com.br'
       || checkoutUrl.username || checkoutUrl.password || checkoutUrl.hash
       || !/^[0-9a-f-]{36}$/i.test(checkoutUrl.searchParams.get('sck') ?? '')) {
-      throw new BadGatewayException('Checkout externo invalido');
+      throw new BadGatewayException('Checkout externo inválido');
     }
     return {
       checkoutUrl: checkoutUrl.toString(), invoiceId: result.invoiceId,

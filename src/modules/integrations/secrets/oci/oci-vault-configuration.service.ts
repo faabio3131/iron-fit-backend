@@ -20,13 +20,13 @@ export interface OciVaultSettings {
 
 function required(config: ConfigService, name: string): string {
   const value = config.get<string>(name)?.trim();
-  if (!value) throw new ServiceUnavailableException(name + ' obrigatoria para OCI Vault');
+  if (!value) throw new ServiceUnavailableException(name + ' obrigatória para OCI Vault');
   return value;
 }
 
 function assertOcid(value: string, kind: string, name: string): string {
   if (!value.startsWith('ocid1.' + kind + '.')) {
-    throw new ServiceUnavailableException(name + ' deve ser um OCID ' + kind + ' valido');
+    throw new ServiceUnavailableException(name + ' deve ser um OCID ' + kind + ' válido');
   }
   return value;
 }
@@ -46,7 +46,7 @@ export class OciVaultConfigurationService {
 
   requireSettings(): OciVaultSettings {
     if (!this.isEnabled()) {
-      throw new ServiceUnavailableException('OCI Vault nao esta habilitado');
+      throw new ServiceUnavailableException('OCI Vault não esta habilitado');
     }
 
     const authMode = required(this.config, 'OCI_VAULT_AUTH_MODE').toUpperCase();
@@ -61,7 +61,7 @@ export class OciVaultConfigurationService {
       && this.config.get<string>('NODE_ENV')?.trim().toLowerCase() === 'production'
     ) {
       throw new ServiceUnavailableException(
-        'CONFIG_FILE e proibido para OCI Vault em producao',
+        'CONFIG_FILE e proibido para OCI Vault em produção',
       );
     }
 

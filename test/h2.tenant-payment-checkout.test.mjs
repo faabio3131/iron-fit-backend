@@ -303,7 +303,7 @@ test('H2 cannot select payment connection from another tenant', async () => {
       requestId: '88888888-8888-4888-8888-888888888888',
       providerConnectionId: 'foreign',
     }, 'gym-a', 'owner-a'),
-    /Gateway tenant nao configurado/,
+    /Gateway tenant não configurado/,
   );
   assert.equal(fx.captured.secretCalls.length, 0);
   assert.equal(fx.captured.adapterCalls.length, 0);

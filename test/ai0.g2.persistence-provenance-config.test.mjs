@@ -51,8 +51,8 @@ test('AI0 G2 service versions profiles server-side and audits without secret ref
 test('AI0 G2 execution trace is idempotent by requestId and binds profile provenance', async () => {
   const service = await source('src/modules/ai/ai-persistence.service.ts');
   assert.match(service, /findUnique\(\{\s*where: \{ requestId: input\.requestId \}/);
-  assert.match(service, /requestId ja vinculado a outra execucao de IA/);
-  assert.match(service, /Perfil de configuracao nao corresponde a proveniencia/);
+  assert.match(service, /requestId já vinculado a outra execução de IA/);
+  assert.match(service, /Perfil de configuração não corresponde a proveniência/);
   assert.match(service, /AI_EXECUTION_TRACED/);
 });
 

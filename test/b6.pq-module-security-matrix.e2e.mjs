@@ -69,7 +69,7 @@ test('P/Q live module matrix: all canonically exposed read surfaces, role denial
   const fiscal = await request('/financial/fiscal/scope-binding', {
     token: owner.access_token, expected: 404,
   });
-  assert.match(String(fiscal.payload?.message), /nao configurado/i);
+  assert.match(String(fiscal.payload?.message), /não configurado/i);
 
   const employees = [];
   for (const roleName of ['MANAGER', 'RECEPTION', 'TRAINER']) {

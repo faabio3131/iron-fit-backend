@@ -42,7 +42,7 @@ export function nextPhysicalAccessState(
 ): PhysicalAccessState {
   const next = transitions[state]?.[action];
   if (!next) {
-    throw new Error(`Transicao de acesso fisico invalida: ${state} -> ${action}`);
+    throw new Error(`Transição de acesso físico inválida: ${state} -> ${action}`);
   }
   return next;
 }

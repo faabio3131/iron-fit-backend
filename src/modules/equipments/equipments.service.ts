@@ -25,16 +25,16 @@ export class EquipmentsService {
 
   async updateOperationalStatus(id: string, gymId: string, userId: string, status: string) {
     if (!['OPERATIONAL', 'MAINTENANCE', 'OUT_OF_SERVICE'].includes(status)) {
-      throw new BadRequestException('Estado operacional invalido');
+      throw new BadRequestException('Estado operacional inválido');
     }
     await this.ensureActiveGym(gymId);
     const entitlement = await this.entitlements.resolveFeature(gymId, 'equipment.inventory');
     if (entitlement.kind !== 'FEATURE' || entitlement.value !== true) {
-      throw new ForbiddenException('Inventario de equipamentos indisponivel para esta academia');
+      throw new ForbiddenException('Inventário de equipamentos indisponível para esta academia');
     }
     return this.prisma.$transaction(async (tx) => {
       const equipment = await tx.equipment.findFirst({ where: { id, gymId } });
-      if (!equipment) throw new NotFoundException('Equipamento nao encontrado');
+      if (!equipment) throw new NotFoundException('Equipamento não encontrado');
       if (equipment.operationalStatus === status) return equipment;
       const changedAt = new Date();
       const changed = await tx.equipment.updateMany({
@@ -54,7 +54,7 @@ export class EquipmentsService {
     });
 
     if (!gym) {
-      throw new NotFoundException('Academia nao encontrada');
+      throw new NotFoundException('Academia não encontrada');
     }
   }
 
@@ -98,7 +98,7 @@ export class EquipmentsService {
     await this.ensureActiveGym(gymId);
     void dto;
     throw new BadRequestException(
-      'Cadastro manual de novos equipamentos encerrado; use o catalogo mestre ou envie um candidato para revisao',
+      'Cadastro manual de novos equipamentos encerrado; use o catalogo mestre ou envie um candidato para revisão',
     );
   }
 
@@ -156,7 +156,7 @@ export class EquipmentsService {
       select: { id: true, name: true },
     });
     if (!exercise) {
-      throw new NotFoundException('Exercicio nao encontrado');
+      throw new NotFoundException('Exercício não encontrado');
     }
 
     const inventory = await this.prisma.equipment.findMany({
@@ -201,7 +201,7 @@ export class EquipmentsService {
     const proposedName = dto.proposedName.trim().replace(/\s+/g, ' ');
     const proposedSlug = this.slugifyCatalogName(proposedName);
     if (!proposedSlug) {
-      throw new BadRequestException('Nome de equipamento candidato invalido');
+      throw new BadRequestException('Nome de equipamento candidato inválido');
     }
 
     const fingerprint = this.candidateFingerprint(dto);
@@ -220,7 +220,7 @@ export class EquipmentsService {
         });
         if (existingCatalog) {
           throw new BadRequestException(
-            'Equipamento ja existe no catalogo mestre; use a selecao de inventario',
+            'Equipamento já existe no catalogo mestre; use a seleção de inventário',
           );
         }
 
@@ -311,7 +311,7 @@ export class EquipmentsService {
           where: { id: candidateId },
         });
         if (!candidate) {
-          throw new NotFoundException('Candidato de equipamento nao encontrado');
+          throw new NotFoundException('Candidato de equipamento não encontrado');
         }
 
         if (candidate.status !== 'PENDING') {
@@ -336,7 +336,7 @@ export class EquipmentsService {
             where: { id: dto.catalogItemId, active: true },
           });
           if (!catalogItem) {
-            throw new NotFoundException('Item canonico para merge nao encontrado');
+            throw new NotFoundException('Item canonico para merge não encontrado');
           }
           resolvedCatalogItemId = catalogItem.id;
           nextStatus = 'MERGED';
@@ -349,7 +349,7 @@ export class EquipmentsService {
 
           if (!canonicalSlug || !canonicalCategory) {
             throw new BadRequestException(
-              'APPROVE exige nome/slug valido e categoria canonica definida',
+              'APPROVE exige nome/slug válido e categoria canonica definida',
             );
           }
 
@@ -364,7 +364,7 @@ export class EquipmentsService {
           });
           if (duplicate) {
             throw new BadRequestException(
-              'Item canonico equivalente ja existe; use decisao MERGE',
+              'Item canonico equivalente já existe; use decisão MERGE',
             );
           }
 
@@ -402,7 +402,7 @@ export class EquipmentsService {
           }, tx);
         } else {
           if (!dto.reviewNotes?.trim()) {
-            throw new BadRequestException('REJECT exige justificativa de revisao');
+            throw new BadRequestException('REJECT exige justificativa de revisão');
           }
           nextStatus = 'REJECTED';
         }
@@ -440,7 +440,7 @@ export class EquipmentsService {
     } catch (error) {
       if (this.isUniqueConflict(error)) {
         throw new BadRequestException(
-          'Conflito de identidade canonica; revise o candidato e use MERGE quando o item ja existir',
+          'Conflito de identidade canonica; revise o candidato e use MERGE quando o item já existir',
         );
       }
       throw error;
@@ -464,7 +464,7 @@ export class EquipmentsService {
     });
 
     if (catalogItems.length !== catalogItemIds.length) {
-      throw new BadRequestException('Um ou mais equipamentos do catalogo sao invalidos ou inativos');
+      throw new BadRequestException('Um ou mais equipamentos do catalogo são inválidos ou inativos');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -531,7 +531,7 @@ export class EquipmentsService {
           include: { catalogItem: true },
         });
         if (!existing) {
-          throw new NotFoundException('Equipamento do catalogo nao selecionado por esta academia');
+          throw new NotFoundException('Equipamento do catalogo não selecionado por esta academia');
         }
         if (!existing.active) {
           return existing;
@@ -562,7 +562,7 @@ export class EquipmentsService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         (error.code === 'P2025' || error.code === 'P2034')
       ) {
-        throw new BadRequestException('Inventario alterado por outra operacao; atualize e tente novamente');
+        throw new BadRequestException('Inventário alterado por outra operação; atualize e tente novamente');
       }
       throw error;
     }
@@ -586,7 +586,7 @@ export class EquipmentsService {
     });
 
     if (!equipment) {
-      throw new NotFoundException('Equipamento nao encontrado');
+      throw new NotFoundException('Equipamento não encontrado');
     }
 
     return equipment;

@@ -12,7 +12,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       })
       .catch(() => {
         this.logger.error(
-          'Banco inacessivel no boot. Servidor seguira no ar e reconectara a cada query.',
+          'Banco inacessível no boot. Servidor seguira no ar e reconectara a cada query.',
         );
       });
   }

@@ -33,7 +33,7 @@ export class UsersService {
   async create(dto: CreateUserDto, actor: any) {
     if (passwordPolicyViolations(dto.password).length > 0) {
       throw new BadRequestException(
-        'Senha deve ter 12-128 caracteres com maiuscula, minuscula, numero e simbolo',
+        'Senha deve ter 12-128 caracteres com maiúscula, minúscula, número e símbolo',
       );
     }
 
@@ -42,7 +42,7 @@ export class UsersService {
     });
 
     if (existingUser) {
-      throw new ConflictException('Email ja cadastrado');
+      throw new ConflictException('Email já cadastrado');
     }
 
     let role: any = null;
@@ -50,11 +50,11 @@ export class UsersService {
 
     if (dto.roleName || dto.gymId) {
       if (!dto.roleName) {
-        throw new BadRequestException('Role obrigatoria para vinculo com academia');
+        throw new BadRequestException('Role obrigatória para vínculo com academia');
       }
 
       if (!canAssignRole(actor.roles ?? [], dto.roleName, actor.isSuperAdmin === true)) {
-        throw new ForbiddenException('Role nao permitida para o usuario autenticado');
+        throw new ForbiddenException('Role não permitida para o usuário autenticado');
       }
 
       try {
@@ -65,7 +65,7 @@ export class UsersService {
           isSuperAdmin: actor.isSuperAdmin === true,
         });
       } catch {
-        throw new ForbiddenException('Tenant nao permitido para atribuicao');
+        throw new ForbiddenException('Tenant não permitido para atribuição');
       }
 
       if (assignmentGymId) {
@@ -74,7 +74,7 @@ export class UsersService {
         });
 
         if (!gym) {
-          throw new NotFoundException('Academia nao encontrada');
+          throw new NotFoundException('Academia não encontrada');
         }
       }
 
@@ -83,7 +83,7 @@ export class UsersService {
       });
 
       if (!role) {
-        throw new NotFoundException('Role nao encontrado');
+        throw new NotFoundException('Role não encontrado');
       }
     }
 
@@ -190,7 +190,7 @@ export class UsersService {
     });
 
     if (!membership) {
-      throw new NotFoundException('Membro da equipe nao encontrado');
+      throw new NotFoundException('Membro da equipe não encontrado');
     }
 
     if (
@@ -252,7 +252,7 @@ export class UsersService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         (error.code === 'P2025' || error.code === 'P2034')
       ) {
-        throw new ConflictException('Vinculo foi alterado; atualize a equipe e tente novamente');
+        throw new ConflictException('Vínculo foi alterado; atualize a equipe e tente novamente');
       }
       throw error;
     }
@@ -264,12 +264,12 @@ export class UsersService {
     const { gymId, membership } = await this.findManagedMembership(userId, actor);
 
     if (!canAssignRole(actor.roles ?? [], roleName, actor.isSuperAdmin === true)) {
-      throw new ForbiddenException('Role nao permitida para o usuario autenticado');
+      throw new ForbiddenException('Role não permitida para o usuário autenticado');
     }
 
     const role = await this.prisma.role.findUnique({ where: { name: roleName as any } });
     if (!role) {
-      throw new NotFoundException('Role nao encontrado');
+      throw new NotFoundException('Role não encontrado');
     }
 
     if (membership.roleId !== role.id) {
@@ -300,7 +300,7 @@ export class UsersService {
           error instanceof Prisma.PrismaClientKnownRequestError &&
           (error.code === 'P2025' || error.code === 'P2034')
         ) {
-          throw new ConflictException('Vinculo foi alterado; atualize a equipe e tente novamente');
+          throw new ConflictException('Vínculo foi alterado; atualize a equipe e tente novamente');
         }
         throw error;
       }

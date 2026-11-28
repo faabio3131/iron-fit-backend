@@ -15,7 +15,7 @@ export class ExercisesService {
     });
 
     if (existing) {
-      throw new ConflictException('Exercicio ja existe no catalogo');
+      throw new ConflictException('Exercício já existe no catalogo');
     }
 
     try {
@@ -33,7 +33,7 @@ export class ExercisesService {
       // The unique DB index remains authoritative when concurrent creators
       // both pass the friendly preliminary existence check.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('Exercicio ja existe no catalogo');
+        throw new ConflictException('Exercício já existe no catalogo');
       }
       throw error;
     }

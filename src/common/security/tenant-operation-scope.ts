@@ -9,17 +9,17 @@ export function resolveTenantOperationGymId(params: {
 
   if (isSuperAdmin && !activeGymId) {
     if (!requestedGymId) {
-      throw new BadRequestException('Academia obrigatoria para operacao global');
+      throw new BadRequestException('Academia obrigatória para operação global');
     }
     return requestedGymId;
   }
 
   if (!activeGymId) {
-    throw new BadRequestException('Tenant ativo obrigatorio');
+    throw new BadRequestException('Tenant ativo obrigatório');
   }
 
   if (requestedGymId && requestedGymId !== activeGymId) {
-    throw new NotFoundException('Academia nao encontrada');
+    throw new NotFoundException('Academia não encontrada');
   }
 
   return activeGymId;

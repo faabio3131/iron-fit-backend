@@ -16,7 +16,7 @@ export class FmCommandControlPlaneGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const configured = process.env.FMCC_IRON_CONTROL_PLANE_TOKEN?.trim();
     if (!configured || configured.length < 32) {
-      throw new ServiceUnavailableException('FM Command control-plane indisponivel');
+      throw new ServiceUnavailableException('FM Command control-plane indisponível');
     }
 
     const request = context.switchToHttp().getRequest();
@@ -25,12 +25,12 @@ export class FmCommandControlPlaneGuard implements CanActivate {
     const supplied = match?.[1]?.trim() ?? '';
 
     if (!supplied || !timingSafeEqual(digest(configured), digest(supplied))) {
-      throw new UnauthorizedException('FM Command control-plane nao autorizado');
+      throw new UnauthorizedException('FM Command control-plane não autorizado');
     }
 
     const correlationId = String(request.headers?.['x-correlation-id'] ?? '').trim();
     if (!correlationId || correlationId.length > 128) {
-      throw new UnauthorizedException('Correlation ID obrigatorio');
+      throw new UnauthorizedException('Correlation ID obrigatório');
     }
 
     request.fmCommandCorrelationId = correlationId;

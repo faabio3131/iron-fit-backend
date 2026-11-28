@@ -59,13 +59,13 @@ export function defineProductFeature(
   definition: ProductFeatureDefinition,
 ): Readonly<ProductFeatureDefinition> {
   if (!FEATURE_KEY_PATTERN.test(definition.key)) {
-    throw new Error(`feature key canonica invalida: ${definition.key}`);
+    throw new Error(`feature key canonica inválida: ${definition.key}`);
   }
   if (!CAPABILITY_DOMAIN_PATTERN.test(definition.domain)) {
-    throw new Error(`domain de capability invalido: ${definition.key}`);
+    throw new Error(`domain de capability inválido: ${definition.key}`);
   }
   if (!definition.description.trim()) {
-    throw new Error(`feature sem descricao: ${definition.key}`);
+    throw new Error(`feature sem descrição: ${definition.key}`);
   }
 
   if (definition.kind === 'FEATURE' && definition.failClosedDefault !== false) {
@@ -101,7 +101,7 @@ export function definePlanVersionReference(
   reference: ProductPlanVersionReference,
 ): Readonly<ProductPlanVersionReference> {
   if (!PLAN_CODE_PATTERN.test(reference.planCode)) {
-    throw new Error('planCode canonico invalido');
+    throw new Error('planCode canonico inválido');
   }
   if (!Number.isInteger(reference.version) || reference.version < 1) {
     throw new Error('version deve ser inteiro positivo');
@@ -217,14 +217,14 @@ export const PRODUCT_FEATURE_CATALOG_V1 = Object.freeze([
     key: 'ai.workout_monthly_max',
     kind: 'LIMIT',
     domain: 'AI',
-    description: 'Limite mensal de pedidos de geracao de treino por academia.',
+    description: 'Limite mensal de pedidos de geração de treino por academia.',
     failClosedDefault: 0,
   }),
   defineProductFeature({
     key: 'ai.advisory_monthly_max',
     kind: 'LIMIT',
     domain: 'AI',
-    description: 'Limite mensal de outras acoes de IA por academia.',
+    description: 'Limite mensal de outras ações de IA por academia.',
     failClosedDefault: 0,
   }),
   defineProductFeature({

@@ -34,7 +34,7 @@ test('O9 rejects inverted slot time ranges before persistence', async () => {
         },
         'gym-a',
       ),
-    /Horario inicial deve ser anterior/,
+    /Horário inicial deve ser anterior/,
   );
   assert.equal(created, false);
 });
@@ -74,7 +74,7 @@ test('O9 rejects booking when date weekday diverges from the canonical slot', as
         },
         'gym-a',
       ),
-    /Data escolhida nao corresponde ao dia da semana do horario/,
+    /Data escolhida não corresponde ao dia da semana do horário/,
   );
   assert.equal(created, false);
 });

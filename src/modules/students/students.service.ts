@@ -52,7 +52,7 @@ export class StudentsService {
       if (paid.kind !== 'LIMIT' || paid.source !== 'PLAN_ENTITLEMENT' ||
           typeof paid.value !== 'number' || !Number.isSafeInteger(paid.value) ||
           paid.value < 1) {
-        throw new ServiceUnavailableException('Limite de alunos do plano nao configurado');
+        throw new ServiceUnavailableException('Limite de alunos do plano não configurado');
       }
       return {max:paid.value,isTrial:false};
     }
@@ -89,7 +89,7 @@ export class StudentsService {
       resolution.value < 1
     ) {
       throw new ServiceUnavailableException(
-        'Limite de alunos do trial nao configurado',
+        'Limite de alunos do trial não configurado',
       );
     }
     return {max:resolution.value,isTrial:true};
@@ -104,11 +104,11 @@ export class StudentsService {
 
   async create(dto: CreateStudentDto, userGymId?: string, actorUserId?: string) {
     if (!userGymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
 
     if (dto.gymId && dto.gymId !== userGymId) {
-      throw new NotFoundException('Academia nao encontrada');
+      throw new NotFoundException('Academia não encontrada');
     }
 
     const cpf = normalizeCpf(dto.cpf);
@@ -117,7 +117,7 @@ export class StudentsService {
     });
 
     if (!gym) {
-      throw new NotFoundException('Academia nao encontrada');
+      throw new NotFoundException('Academia não encontrada');
     }
 
     const existingStudent = await this.prisma.student.findFirst({
@@ -129,7 +129,7 @@ export class StudentsService {
     });
 
     if (existingStudent) {
-      throw new ConflictException('Aluno ja cadastrado nesta academia');
+      throw new ConflictException('Aluno já cadastrado nesta academia');
     }
 
     const existingUser = await this.prisma.user.findUnique({
@@ -141,7 +141,7 @@ export class StudentsService {
     });
 
     if (!studentRole) {
-      throw new NotFoundException('Role de aluno nao encontrada');
+      throw new NotFoundException('Role de aluno não encontrada');
     }
 
     const studentLimit = await this.activeStudentLimit(userGymId);
@@ -283,13 +283,13 @@ export class StudentsService {
       } catch (error) {
         if (this.retryable(error) && attempt < SERIALIZABLE_ATTEMPTS) continue;
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-          throw new ConflictException('Cadastro ja existente para estes dados');
+          throw new ConflictException('Cadastro já existente para estes dados');
         }
         throw error;
       }
     }
 
-    throw new ConflictException('Falha de concorrencia ao cadastrar aluno');
+    throw new ConflictException('Falha de concorrência ao cadastrar aluno');
   }
 
   /**
@@ -298,7 +298,7 @@ export class StudentsService {
    * recuperação de senha, nunca um convite.
    */
   async reissueAccessInvite(studentId: string, userGymId: string | undefined, actorUserId?: string) {
-    if (!userGymId) throw new NotFoundException('Academia nao encontrada');
+    if (!userGymId) throw new NotFoundException('Academia não encontrada');
     const student = await this.prisma.student.findFirst({
       where: { id: studentId, gymId: userGymId },
       include: { user: { select: { id: true, active: true, email: true } } },
@@ -333,7 +333,7 @@ export class StudentsService {
   async acceptInvite(dto: AcceptStudentInviteDto) {
     if (passwordPolicyViolations(dto.password).length > 0) {
       throw new BadRequestException(
-        'Senha deve ter 12-128 caracteres com maiuscula, minuscula, numero e simbolo',
+        'Senha deve ter 12-128 caracteres com maiúscula, minúscula, número e símbolo',
       );
     }
 
@@ -351,7 +351,7 @@ export class StudentsService {
     });
 
     if (!invite) {
-      throw new UnauthorizedException('Convite invalido ou expirado');
+      throw new UnauthorizedException('Convite inválido ou expirado');
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
@@ -369,7 +369,7 @@ export class StudentsService {
         data: { revokedAt: new Date() },
       });
       if (claimed.count !== 1) {
-        throw new UnauthorizedException('Convite invalido ou expirado');
+        throw new UnauthorizedException('Convite inválido ou expirado');
       }
       await tx.user.update({
         where: { id: invite.userId },
@@ -410,7 +410,7 @@ export class StudentsService {
     });
 
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
 
     return {
@@ -434,12 +434,12 @@ export class StudentsService {
 
   // Read-only coach/management projection; do not expose requestId, secrets, or raw session notes.
   async getWorkoutExecutions(studentId: string, gymId?: string | null) {
-    if (!gymId) throw new NotFoundException('Aluno nao encontrado');
+    if (!gymId) throw new NotFoundException('Aluno não encontrado');
     const student = await this.prisma.student.findFirst({
       where: { id: studentId, gymId },
       select: { id: true },
     });
-    if (!student) throw new NotFoundException('Aluno nao encontrado');
+    if (!student) throw new NotFoundException('Aluno não encontrado');
     return this.prisma.workoutExecution.findMany({
       where: { studentId: student.id, gymId },
       orderBy: { completedAt: 'desc' },
@@ -458,7 +458,7 @@ export class StudentsService {
     actorUserId?: string,
   ) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
 
     // Only write explicitly supplied consents. Rewriting stale values of
@@ -485,7 +485,7 @@ export class StudentsService {
             },
           });
           if (!previous) {
-            throw new NotFoundException('Aluno nao encontrado');
+            throw new NotFoundException('Aluno não encontrado');
           }
 
           // Tenant authority is checked at write-time too. Atomic with audit.
@@ -519,12 +519,12 @@ export class StudentsService {
       } catch (error) {
         if (this.retryable(error) && attempt < SERIALIZABLE_ATTEMPTS) continue;
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-          throw new NotFoundException('Aluno nao encontrado');
+          throw new NotFoundException('Aluno não encontrado');
         }
         throw error;
       }
     }
 
-    throw new ConflictException('Falha de concorrencia ao atualizar consentimentos');
+    throw new ConflictException('Falha de concorrência ao atualizar consentimentos');
   }
 }

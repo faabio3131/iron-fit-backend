@@ -59,7 +59,7 @@ export class AccessService {
     if (!value) return undefined;
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) {
-      throw new BadRequestException(`Data ${label} invalida`);
+      throw new BadRequestException(`Data ${label} inválida`);
     }
     return date;
   }
@@ -218,7 +218,7 @@ export class AccessService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         (error.code === 'P2025' || error.code === 'P2034')
       ) {
-        throw new ConflictException('Credencial alterada por outra operacao; atualize e tente novamente');
+        throw new ConflictException('Credencial alterada por outra operação; atualize e tente novamente');
       }
       throw error;
     }
@@ -324,7 +324,7 @@ export class AccessService {
           throw new NotFoundException('Dispositivo não encontrado');
         }
         if (!allowInactiveEnrollment && device.manufacturer) {
-          throw new ForbiddenException('Token de catraca fisica exige provisionamento protegido pelo proprietario');
+          throw new ForbiddenException('Token de catraca física exige provisionamento protegido pelo proprietário');
         }
 
         // Do not provision secrets for a device that changed tenant/status
@@ -351,7 +351,7 @@ export class AccessService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         (error.code === 'P2025' || error.code === 'P2034')
       ) {
-        throw new ConflictException('Dispositivo alterado por outra operacao; atualize e tente novamente');
+        throw new ConflictException('Dispositivo alterado por outra operação; atualize e tente novamente');
       }
       throw error;
     }
@@ -395,9 +395,9 @@ export class AccessService {
         gymId: device.gymId,
         deviceId: device.id,
         allowed: false,
-        denialReason: 'Autenticacao do dispositivo invalida',
+        denialReason: 'Autenticação do dispositivo inválida',
       });
-      return { allowed: false, denialReason: 'Autenticacao do dispositivo invalida', eventId: event.id, student: null };
+      return { allowed: false, denialReason: 'Autenticação do dispositivo inválida', eventId: event.id, student: null };
     }
 
     if (!Number.isSafeInteger(params.timestamp) || Math.abs(Date.now() - params.timestamp) > SCAN_MAX_AGE_MS) {
@@ -405,9 +405,9 @@ export class AccessService {
         gymId: device.gymId,
         deviceId: device.id,
         allowed: false,
-        denialReason: 'Requisicao de acesso expirada',
+        denialReason: 'Requisição de acesso expirada',
       });
-      return { allowed: false, denialReason: 'Requisicao de acesso expirada', eventId: event.id, student: null };
+      return { allowed: false, denialReason: 'Requisição de acesso expirada', eventId: event.id, student: null };
     }
 
     try {
@@ -448,7 +448,7 @@ export class AccessService {
 
     if (!credential) {
       allowed = false;
-      denialReason = 'Credencial invalida';
+      denialReason = 'Credencial inválida';
     } else if (!credentialBelongsToGym) {
       allowed = false;
       denialReason = 'Credencial de outra academia';
@@ -460,7 +460,7 @@ export class AccessService {
       denialReason = 'Credencial expirada';
     } else if (credential.student.status !== 'ACTIVE') {
       allowed = false;
-      denialReason = 'Matricula inativa';
+      denialReason = 'Matrícula inativa';
     }
 
     const safeStudentId = credentialBelongsToGym ? credential!.studentId : null;

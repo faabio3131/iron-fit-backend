@@ -80,7 +80,7 @@ test('FM-only AI provider catalog uses global credential authority', async () =>
   for (const capability of ['ai.workout_insights', 'ai.advisory_chat', 'ai.workout_generation', 'ai.content_recommendation']) assert.ok(bootstrap.includes(capability));
   assert.match(bootstrap, /authModels: \['API_KEY'\]/);
   assert.match(management, /if \(!featureKey\)/);
-  assert.match(management, /Provider nao possui entitlement comercial configurado para tenant/);
+  assert.match(management, /Provider não possui entitlement comercial configurado para tenant/);
 });
 
 test('FM provider credential probes use fixed trusted endpoints and never expose keys', async () => {

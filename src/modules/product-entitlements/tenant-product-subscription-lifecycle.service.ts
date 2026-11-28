@@ -37,7 +37,7 @@ export class TenantProductSubscriptionLifecycleService {
       }
     }
 
-    throw new ConflictException('Falha de concorrencia na transicao de plano SaaS');
+    throw new ConflictException('Falha de concorrência na transição de plano SaaS');
   }
 
   private subscriptionSnapshot(subscription: any) {
@@ -62,9 +62,9 @@ export class TenantProductSubscriptionLifecycleService {
       where: { id: dto.gymId },
       select: { id: true, active: true },
     });
-    if (!gym) throw new NotFoundException('Gym nao encontrada');
+    if (!gym) throw new NotFoundException('Gym não encontrada');
     if (!gym.active) {
-      throw new ConflictException('Gym inativa nao pode trocar plano SaaS');
+      throw new ConflictException('Gym inativa não pode trocar plano SaaS');
     }
 
     const targetVersion = await tx.productPlanVersion.findFirst({
@@ -75,11 +75,11 @@ export class TenantProductSubscriptionLifecycleService {
       include: { productPlan: true },
     });
     if (!targetVersion) {
-      throw new NotFoundException('Versao alvo de ProductPlan nao encontrada');
+      throw new NotFoundException('Versão alvo de ProductPlan não encontrada');
     }
     if (targetVersion.status !== ProductPlanVersionStatus.PUBLISHED) {
       throw new ConflictException(
-        'Somente versao PUBLISHED pode receber nova transicao de assinatura tenant',
+        'Somente versão PUBLISHED pode receber nova transição de assinatura tenant',
       );
     }
 
@@ -91,7 +91,7 @@ export class TenantProductSubscriptionLifecycleService {
       include: { planVersion: { include: { productPlan: true } } },
     });
     if (!current) {
-      throw new ConflictException('Tenant nao possui assinatura SaaS ACTIVE para transicao');
+      throw new ConflictException('Tenant não possui assinatura SaaS ACTIVE para transição');
     }
 
     if (current.planVersionId === targetVersion.id) {
@@ -105,7 +105,7 @@ export class TenantProductSubscriptionLifecycleService {
 
     if (current.id !== dto.expectedCurrentSubscriptionId) {
       throw new ConflictException(
-        'Assinatura SaaS corrente mudou; recarregue o estado antes de nova transicao',
+        'Assinatura SaaS corrente mudou; recarregue o estado antes de nova transição',
       );
     }
 

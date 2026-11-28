@@ -18,7 +18,7 @@ export interface FiscalHandoffPayloadSource {
 function money(amountMinor: number) {
   if (!Number.isInteger(amountMinor) || amountMinor <= 0) {
     throw new ServiceUnavailableException(
-      'Fiscal handoff possui amountMinor invalido',
+      'Fiscal handoff possui amountMinor inválido',
     );
   }
   return {
@@ -31,7 +31,7 @@ function paymentMethod(raw: unknown): string {
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (!value || value.length > 64) {
     throw new ServiceUnavailableException(
-      'Fiscal handoff sem paymentMethod valido',
+      'Fiscal handoff sem paymentMethod válido',
     );
   }
   return value;
@@ -55,7 +55,7 @@ export function assertCanonicalFiscalHandoff(
     row.operationKind !== 'recurring_charge'
   ) {
     throw new ServiceUnavailableException(
-      'Fiscal handoff possui operationKind nao suportado',
+      'Fiscal handoff possui operationKind não suportado',
     );
   }
   if (!(row.settledAt instanceof Date)) {

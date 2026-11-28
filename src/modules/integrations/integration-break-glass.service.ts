@@ -72,7 +72,7 @@ export class IntegrationBreakGlassService {
     const normalized = reason.trim();
     if (SECRET_REASON_PATTERN.test(normalized)) {
       throw new ConflictException(
-        'Motivo de break-glass nao pode conter credenciais ou segredos',
+        'Motivo de break-glass não pode conter credenciais ou segredos',
       );
     }
     return normalized;
@@ -136,7 +136,7 @@ export class IntegrationBreakGlassService {
       || !connection.secretRotatedAt
     ) {
       throw new NotFoundException(
-        'Connection elegivel para break-glass nao encontrada no ambiente ativo',
+        'Connection elegível para break-glass não encontrada no ambiente ativo',
       );
     }
 
@@ -145,7 +145,7 @@ export class IntegrationBreakGlassService {
       && connection.secretExpiresAt <= new Date()
     ) {
       throw new ConflictException(
-        'Credencial expirada nao pode ser usada em break-glass',
+        'Credencial expirada não pode ser usada em break-glass',
       );
     }
 
@@ -182,7 +182,7 @@ export class IntegrationBreakGlassService {
     const reason = this.assertSafeReason(dto.reason);
     if (dto.operation !== IntegrationBreakGlassOperation.PROVIDER_VERIFY) {
       throw new ConflictException(
-        'Operacao break-glass nao autorizada',
+        'Operação break-glass não autorizada',
       );
     }
     const connection = await this.requireConnection(dto.connectionId);
@@ -230,12 +230,12 @@ export class IntegrationBreakGlassService {
     if (!grant) throw new NotFoundException('Break-glass request inexistente');
     if (grant.requestedByUserId === userId) {
       throw new ForbiddenException(
-        'Solicitante nao pode aprovar o proprio break-glass',
+        'Solicitante não pode aprovar o próprio break-glass',
       );
     }
     if (grant.status !== IntegrationBreakGlassStatus.REQUESTED) {
       throw new ConflictException(
-        'Break-glass nao esta pendente de aprovacao',
+        'Break-glass não esta pendente de aprovação',
       );
     }
 
@@ -263,7 +263,7 @@ export class IntegrationBreakGlassService {
     });
     if (changed.count !== 1) {
       throw new ConflictException(
-        'Break-glass mudou durante aprovacao',
+        'Break-glass mudou durante aprovação',
       );
     }
 
@@ -314,7 +314,7 @@ export class IntegrationBreakGlassService {
       || grant.expiresAt <= new Date()
     ) {
       throw new ConflictException(
-        'Break-glass nao esta aprovado ou expirou',
+        'Break-glass não esta aprovado ou expirou',
       );
     }
 
@@ -345,7 +345,7 @@ export class IntegrationBreakGlassService {
     });
     if (claimed.count !== 1) {
       throw new ConflictException(
-        'Break-glass ja foi consumido, revogado ou expirou',
+        'Break-glass já foi consumido, revogado ou expirou',
       );
     }
 
@@ -353,16 +353,16 @@ export class IntegrationBreakGlassService {
       const physical = await this.vault.getSecret(secretReference);
       if (physical.version !== secretVersion) {
         throw new ServiceUnavailableException(
-          'Versao fisica diverge do estado canonico',
+          'Versão física diverge do estado canonico',
         );
       }
       if (physical.expiresAt && physical.expiresAt <= new Date()) {
-        throw new ServiceUnavailableException('Segredo fisico expirado');
+        throw new ServiceUnavailableException('Segredo físico expirado');
       }
 
       if (grant.operation !== IntegrationBreakGlassOperation.PROVIDER_VERIFY) {
         throw new ServiceUnavailableException(
-          'Operacao break-glass sem handler governado',
+          'Operação break-glass sem handler governado',
         );
       }
 
@@ -437,7 +437,7 @@ export class IntegrationBreakGlassService {
         });
         if (verified.count !== 1) {
           throw new ConflictException(
-            'Credencial mudou durante conclusao do break-glass',
+            'Credencial mudou durante conclusão do break-glass',
           );
         }
 
@@ -532,7 +532,7 @@ export class IntegrationBreakGlassService {
     });
     if (changed.count !== 1) {
       throw new ConflictException(
-        'Break-glass nao pode mais ser revogado',
+        'Break-glass não pode mais ser revogado',
       );
     }
 

@@ -44,7 +44,7 @@ export class VendorBridgedPhysicalDriver implements PhysicalAccessDriver {
     private readonly bridge: VendorProtocolBridge,
   ) {
     if (bridge.manufacturer !== manufacturer) {
-      throw new Error('Fornecedor do protocolo nao corresponde ao driver');
+      throw new Error('Fornecedor do protocolo não corresponde ao driver');
     }
     this.manufacturer = manufacturer;
     this.transport = transport;
@@ -60,15 +60,15 @@ export class VendorBridgedPhysicalDriver implements PhysicalAccessDriver {
     assertPhysicalDeviceScope(device, command.deviceId, device.gymId);
     if (device.manufacturer !== this.manufacturer) throw new Error('Fabricante do dispositivo divergente');
     assertFreshPhysicalCommand(command);
-    if (!this.supportsDevice(device)) throw new PhysicalDeviceUnavailableError(this.manufacturer, 'modelo/firmware nao homologado');
+    if (!this.supportsDevice(device)) throw new PhysicalDeviceUnavailableError(this.manufacturer, 'modelo/firmware não homologado');
     try {
       const receipt = await this.bridge.open(device, command);
       if (!receipt || receipt.authorizationId !== command.authorizationId || receipt.accepted !== true) {
-        throw new Error('Comando nao confirmado pelo controlador');
+        throw new Error('Comando não confirmado pelo controlador');
       }
       return receipt;
     } catch {
-      throw new PhysicalDeviceUnavailableError(this.manufacturer, 'falha no comando de liberacao');
+      throw new PhysicalDeviceUnavailableError(this.manufacturer, 'falha no comando de liberação');
     }
   }
 

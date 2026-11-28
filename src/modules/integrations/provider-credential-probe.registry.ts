@@ -30,7 +30,7 @@ export class IntegrationCredentialProbeRegistry {
     const probe = this.probes.get(key);
     if (!probe) {
       throw new ServiceUnavailableException(
-        'Provider credential probe nao configurado para ' + key,
+        'Provider credential probe não configurado para ' + key,
       );
     }
     return probe;

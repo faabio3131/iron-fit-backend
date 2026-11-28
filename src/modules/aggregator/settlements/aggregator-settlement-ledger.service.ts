@@ -37,7 +37,7 @@ export class AggregatorSettlementLedgerService {
 
   private requireGym(gymId?: string) {
     if (!gymId) {
-      throw new BadRequestException('Tenant ativo obrigatorio');
+      throw new BadRequestException('Tenant ativo obrigatório');
     }
     return gymId;
   }
@@ -56,7 +56,7 @@ export class AggregatorSettlementLedgerService {
       }
     }
 
-    throw new ConflictException('Falha de concorrencia no settlement ledger');
+    throw new ConflictException('Falha de concorrência no settlement ledger');
   }
 
   async recordProviderSettlement(
@@ -69,14 +69,14 @@ export class AggregatorSettlementLedgerService {
     const periodEnd = toDate(input.periodEnd);
 
     if (periodStart && periodEnd && periodEnd < periodStart) {
-      throw new BadRequestException('Periodo de settlement invalido');
+      throw new BadRequestException('Período de settlement inválido');
     }
 
     if (
       (input.amountExpected !== undefined || input.amountConfirmed !== undefined) &&
       !input.currency
     ) {
-      throw new BadRequestException('Moeda obrigatoria quando houver valor financeiro');
+      throw new BadRequestException('Moeda obrigatória quando houver valor financeiro');
     }
 
     return this.withSerializableRetry(() =>
@@ -88,7 +88,7 @@ export class AggregatorSettlementLedgerService {
           });
 
           if (!connection) {
-            throw new NotFoundException('Conexao de aggregator nao encontrada');
+            throw new NotFoundException('Conexão de aggregator não encontrada');
           }
 
           let matchedVisitId: string | null = null;
@@ -119,7 +119,7 @@ export class AggregatorSettlementLedgerService {
               existing.externalVisitId !== input.externalVisitId
             ) {
               throw new ConflictException(
-                'Settlement externo ja vinculado a outra visita externa',
+                'Settlement externo já vinculado a outra visita externa',
               );
             }
             if (
@@ -128,7 +128,7 @@ export class AggregatorSettlementLedgerService {
               existing.visitAuthorizationId !== matchedVisitId
             ) {
               throw new ConflictException(
-                'Settlement externo ja vinculado a outra autorizacao',
+                'Settlement externo já vinculado a outra autorização',
               );
             }
             if (
@@ -136,7 +136,7 @@ export class AggregatorSettlementLedgerService {
               input.currency &&
               existing.currency !== input.currency
             ) {
-              throw new ConflictException('Moeda do settlement nao pode ser alterada');
+              throw new ConflictException('Moeda do settlement não pode ser alterada');
             }
 
             const updated = await tx.aggregatorSettlement.update({

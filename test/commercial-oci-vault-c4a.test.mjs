@@ -112,7 +112,7 @@ test('C4A OCI adapter rotates only from the expected physical version', async ()
       value: 'new-secret',
       expectedVersion: 9,
     }),
-    /Versao esperada/,
+    /Versão esperada/,
   );
   assert.equal(fake.state.updated.length, 0);
 

@@ -77,7 +77,7 @@ test('P1 student completion is academy-scoped, server-prescribed, audited and id
   assert.equal(rows.length, 1);
   assert.equal(audits.length, 1);
   await assert.rejects(() => service.completeWorkoutSession('user-a', 'gym-a', 'workout-b', 'session-a', requestId),
-    /Identificador ja utilizado/);
+    /Identificador já utilizado/);
 });
 
 test('P1 student completion rejects cross-gym, inactive, unapproved, invalid or malformed requests', async () => {
@@ -85,16 +85,16 @@ test('P1 student completion rejects cross-gym, inactive, unapproved, invalid or 
   await assert.rejects(() => ok.service.completeWorkoutSession('user-a', 'gym-b', 'workout-a', 'session-a', requestId),
     /Perfil de aluno/);
   await assert.rejects(() => ok.service.completeWorkoutSession('user-a', 'gym-a', 'workout-a', 'session-a', 'short'),
-    /Identificador de execucao invalido/);
+    /Identificador de execução inválido/);
   const inactive = harness({ studentStatus: 'SUSPENDED' });
   await assert.rejects(() => inactive.service.completeWorkoutSession('user-a', 'gym-a', 'workout-a', 'session-a', requestId),
-    /Matricula inativa/);
+    /Matrícula inativa/);
   const unavailable = harness({ workoutActive: false });
   await assert.rejects(() => unavailable.service.completeWorkoutSession('user-a', 'gym-a', 'workout-a', 'session-a', requestId),
-    /Sessao ativa/);
+    /Sessão ativa/);
   const partial = harness({ sets: [3, null] });
   await assert.rejects(() => partial.service.completeWorkoutSession('user-a', 'gym-a', 'workout-a', 'session-a', requestId),
-    /Prescricao incompleta/);
+    /Prescrição incompleta/);
   for (const ctx of [ok, inactive, unavailable, partial]) assert.equal(ctx.rows.length, 0);
 });
 

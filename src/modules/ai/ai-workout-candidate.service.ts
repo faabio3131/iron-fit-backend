@@ -50,7 +50,7 @@ export class AiWorkoutCandidateService {
   async generate(user: AuthenticatedProfessionalIdentity, gymId: string, dto: AiWorkoutCandidateRequestDto) {
     const actorId = user?.id?.trim();
     if (!actorId || !gymId?.trim()) {
-      throw new ForbiddenException('AI workout candidate exige usuario e tenant autenticados');
+      throw new ForbiddenException('AI workout candidate exige usuário e tenant autenticados');
     }
 
     const purpose = 'workout_candidate_generation';
@@ -259,7 +259,7 @@ export class AiWorkoutCandidateService {
     output: WorkoutCandidateOutput,
   ): CreateWorkoutDto {
     if (!Array.isArray(output.sessions) || output.sessions.length === 0 || output.sessions.length > 14) {
-      throw new BadGatewayException('Resposta AI deve conter entre 1 e 14 sessoes');
+      throw new BadGatewayException('Resposta AI deve conter entre 1 e 14 sessões');
     }
 
     return {
@@ -275,7 +275,7 @@ export class AiWorkoutCandidateService {
         const row = this.record(session, 'sessao');
         const exercises = Array.isArray(row.exercises) ? row.exercises : [];
         if (exercises.length === 0 || exercises.length > 40) {
-          throw new BadGatewayException('Sessao AI deve conter entre 1 e 40 exercicios');
+          throw new BadGatewayException('Sessão AI deve conter entre 1 e 40 exercícios');
         }
         return {
           name: this.requiredText(row.name, 160),
@@ -304,14 +304,14 @@ export class AiWorkoutCandidateService {
 
   private record(value: unknown, label: string): Record<string, unknown> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      throw new BadGatewayException(`Resposta AI contem ${label} invalido`);
+      throw new BadGatewayException(`Resposta AI contem ${label} inválido`);
     }
     return value as Record<string, unknown>;
   }
 
   private requiredText(value: unknown, max: number) {
     if (typeof value !== 'string' || !value.trim()) {
-      throw new BadGatewayException('Resposta AI contem texto obrigatorio invalido');
+      throw new BadGatewayException('Resposta AI contem texto obrigatório inválido');
     }
     return value.trim().slice(0, max);
   }
@@ -333,7 +333,7 @@ export class AiWorkoutCandidateService {
     if (value === undefined || value === null || value === '') return undefined;
     const text = this.requiredText(value, 64);
     if (Number.isNaN(Date.parse(text))) {
-      throw new BadGatewayException('Resposta AI contem data invalida');
+      throw new BadGatewayException('Resposta AI contem data inválida');
     }
     return text;
   }
@@ -341,7 +341,7 @@ export class AiWorkoutCandidateService {
   private requiredUuid(value: unknown): string {
     const text = this.requiredText(value, 64);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(text)) {
-      throw new BadGatewayException('Resposta AI contem UUID invalido');
+      throw new BadGatewayException('Resposta AI contem UUID inválido');
     }
     return text;
   }

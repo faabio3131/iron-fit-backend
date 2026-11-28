@@ -13,7 +13,7 @@ export class IntegrationProviderRegistry {
   register(descriptor: IntegrationProviderDescriptor): Readonly<IntegrationProviderDescriptor> {
     const providerCode = assertProviderCode(descriptor.providerCode);
     if (this.providers.has(providerCode)) {
-      throw new ConflictException('Integration provider ' + providerCode + ' ja registrado');
+      throw new ConflictException('Integration provider ' + providerCode + ' já registrado');
     }
 
     const capabilities = [...new Set(descriptor.capabilities.map(assertCapability))];
@@ -39,7 +39,7 @@ export class IntegrationProviderRegistry {
   require(providerCode: string): Readonly<IntegrationProviderDescriptor> {
     const normalized = assertProviderCode(providerCode);
     const descriptor = this.providers.get(normalized);
-    if (!descriptor) throw new NotFoundException('Integration provider ' + normalized + ' nao registrado');
+    if (!descriptor) throw new NotFoundException('Integration provider ' + normalized + ' não registrado');
     return descriptor;
   }
 

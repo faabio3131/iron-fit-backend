@@ -11,7 +11,7 @@ export class PortalService {
 
   private async getStudentByUserId(userId: string, gymId?: string | null) {
     if (!gymId) {
-      throw new NotFoundException('Perfil de aluno nao encontrado para este usuario');
+      throw new NotFoundException('Perfil de aluno não encontrado para este usuário');
     }
 
     const student = await this.prisma.student.findFirst({
@@ -23,7 +23,7 @@ export class PortalService {
     });
 
     if (!student) {
-      throw new NotFoundException('Perfil de aluno nao encontrado para este usuario');
+      throw new NotFoundException('Perfil de aluno não encontrado para este usuário');
     }
 
     return student;
@@ -91,7 +91,7 @@ export class PortalService {
   ) {
     const student = await this.getStudentByUserId(userId, gymId);
     if (!/^[A-Za-z0-9_-]{20,96}$/.test(requestId)) {
-      throw new BadRequestException('Identificador de execucao invalido');
+      throw new BadRequestException('Identificador de execução inválido');
     }
 
     const response = (row: {
@@ -114,7 +114,7 @@ export class PortalService {
           if (old) {
             if (old.workoutId !== workoutId || old.sessionId !== sessionId ||
                 old.gymId !== student.gymId) {
-              throw new ConflictException('Identificador ja utilizado para outra sessao');
+              throw new ConflictException('Identificador já utilizado para outra sessão');
             }
             return response(old, true);
           }
@@ -123,7 +123,7 @@ export class PortalService {
             where: { id: student.id, userId, gymId: student.gymId, status: 'ACTIVE' },
             select: { id: true },
           });
-          if (!activeStudent) throw new BadRequestException('Matricula inativa nao permite concluir treino');
+          if (!activeStudent) throw new BadRequestException('Matrícula inativa não permite concluir treino');
 
           const workout = await tx.workout.findFirst({
             where: {
@@ -144,11 +144,11 @@ export class PortalService {
             },
           });
           const session = workout?.sessions[0];
-          if (!session) throw new NotFoundException('Sessao ativa do aluno nao encontrada');
+          if (!session) throw new NotFoundException('Sessão ativa do aluno não encontrada');
           if (!session.exercises.length || session.exercises.some((ex) =>
             !Number.isInteger(ex.sets) || (ex.sets ?? 0) <= 0 || (ex.sets ?? 0) > 100
           )) {
-            throw new BadRequestException('Prescricao incompleta; peca revisao ao professor');
+            throw new BadRequestException('Prescrição incompleta; peca revisão ao professor');
           }
 
           // Derived exclusively from the approved server prescription. A browser
@@ -177,16 +177,16 @@ export class PortalService {
         if (existing) {
           if (existing.gymId !== student.gymId ||
               existing.workoutId !== workoutId || existing.sessionId !== sessionId) {
-            throw new ConflictException('Identificador ja utilizado para outra sessao');
+            throw new ConflictException('Identificador já utilizado para outra sessão');
           }
           return response(existing, true);
         }
         if (attempt === 2) {
-          throw new ConflictException('Execucao concorrente; tente novamente com o mesmo identificador');
+          throw new ConflictException('Execução concorrente; tente novamente com o mesmo identificador');
         }
       }
     }
-    throw new ConflictException('Nao foi possivel registrar a execucao');
+    throw new ConflictException('Não foi possível registrar a execução');
   }
 
   async getAssessments(userId: string, gymId?: string | null) {
@@ -242,7 +242,7 @@ export class PortalService {
     gymId?: string | null,
   ) {
     if (!gymId) {
-      throw new NotFoundException('Perfil de aluno nao encontrado para este usuario');
+      throw new NotFoundException('Perfil de aluno não encontrado para este usuário');
     }
 
     // Only user-supplied fields are mutable. Reconstructing all seven values
@@ -258,7 +258,7 @@ export class PortalService {
       }
     }
     if (Object.keys(changes).length === 0) {
-      throw new BadRequestException('Informe ao menos uma preferencia para atualizar');
+      throw new BadRequestException('Informe ao menos uma preferência para atualizar');
     }
 
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -269,7 +269,7 @@ export class PortalService {
             select: { id: true, gymId: true, consentComm: true },
           });
           if (!s) {
-            throw new NotFoundException('Perfil de aluno nao encontrado para este usuario');
+            throw new NotFoundException('Perfil de aluno não encontrado para este usuário');
           }
           const previous = await tx.communicationPreference.findUnique({
             where: { studentId: s.id },
@@ -337,12 +337,12 @@ export class PortalService {
         // confirm a preference until the transaction and audit commit.
         if (error?.code === 'P2034' || error?.code === 'P2002') {
           if (attempt < 2) continue;
-          throw new ConflictException('Preferencias alteradas em outra operacao; tente novamente');
+          throw new ConflictException('Preferências alteradas em outra operação; tente novamente');
         }
         throw error;
       }
     }
-    throw new ConflictException('Preferencias alteradas em outra operacao; tente novamente');
+    throw new ConflictException('Preferências alteradas em outra operação; tente novamente');
   }
 
   async getCharges(userId: string, gymId?: string | null) {
@@ -362,7 +362,7 @@ export class PortalService {
   async checkIn(userId: string, gymId?: string | null) {
     const s = await this.getStudentByUserId(userId, gymId);
     if (s.status !== 'ACTIVE') {
-      throw new BadRequestException('Matricula inativa nao permite check-in');
+      throw new BadRequestException('Matrícula inativa não permite check-in');
     }
 
     const now = new Date();
@@ -414,7 +414,7 @@ export class PortalService {
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error: any) {
       if (error?.code === 'P2025' || error?.code === 'P2034') {
-        throw new BadRequestException('Agendamento nao pode receber check-in; atualize sua agenda');
+        throw new BadRequestException('Agendamento não pode receber check-in; atualize sua agenda');
       }
       throw error;
     }

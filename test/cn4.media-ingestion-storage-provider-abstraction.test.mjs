@@ -53,8 +53,8 @@ test('CN4 registry selects provider server-side and fails closed when config or 
   const dto = await source(DTO);
 
   assert.match(registry, /process\.env\.IRON_MEDIA_PROVIDER_CODE/);
-  assert.match(registry, /nao esta configurado\/homologado/);
-  assert.match(registry, /nao esta registrado\/homologado/);
+  assert.match(registry, /não esta configurado\/homologado/);
+  assert.match(registry, /não esta registrado\/homologado/);
   assert.doesNotMatch(dto, /providerCode|gymId/);
 });
 
@@ -91,7 +91,7 @@ test('CN4 prepare is idempotent by asset requestKey and never lets request choos
   assert.match(service, /requestKey: dto\.requestKey/);
   assert.match(service, /providers\.getConfigured\(\)/);
   assert.doesNotMatch(dto, /provider/);
-  assert.match(service, /requestKey de ingestao ja terminou em FAILED/);
+  assert.match(service, /requestKey de ingestao já terminou em FAILED/);
 });
 
 test('CN4 revalidates CN2 rights before prepare, verify promotion and delivery', async () => {
@@ -112,7 +112,7 @@ test('CN4 verify requires real provider SHA-256 and refuses ETag-only integrity'
   assert.match(service, /INTEGRITY_HASH_UNAVAILABLE/);
   assert.match(service, /INTEGRITY_MISMATCH/);
   assert.match(service, /actualSha256 !== snapshot\.mediaAsset\.integritySha256/);
-  assert.match(service, /Provider nao comprovou SHA-256 verificavel do objeto/);
+  assert.match(service, /Provider não comprovou SHA-256 verificável do objeto/);
 });
 
 test('CN4 only creates storage object after valid inspection and final serializable rights recheck', async () => {

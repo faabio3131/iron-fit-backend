@@ -60,7 +60,7 @@ test('portal refuses to resolve a student without active tenant context', async 
 
   await assert.rejects(
     () => service.getProfile('user-a', null),
-    /Perfil de aluno nao encontrado/,
+    /Perfil de aluno não encontrado/,
   );
   assert.equal(dbCalled, false);
 });

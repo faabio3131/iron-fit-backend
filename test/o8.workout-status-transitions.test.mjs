@@ -39,7 +39,7 @@ test('O8 blocks direct activation of an AI candidate or draft', async () => {
     const fixture = prismaWithWorkout(initial);
     await assert.rejects(
       () => new WorkoutsService(fixture.prisma).updateStatus('workout-1', 'ACTIVE', 'reviewer-1', 'gym-1'),
-      new RegExp('Transicao de treino invalida: ' + initial + ' -> ACTIVE'),
+      new RegExp('Transição de treino inválida: ' + initial + ' -> ACTIVE'),
     );
     assert.equal(fixture.updates.length, 0);
     assert.equal(fixture.audits.length, 0);
@@ -67,7 +67,7 @@ test('O8 rejects stale updates under concurrency without false audit', async () 
   const fixture = prismaWithWorkout('APPROVED', { conflict: true });
   await assert.rejects(
     () => new WorkoutsService(fixture.prisma).updateStatus('workout-1', 'ACTIVE', 'reviewer-2', 'gym-1'),
-    /Treino foi alterado por outra operacao/,
+    /Treino foi alterado por outra operação/,
   );
   assert.deepEqual(fixture.updates[0].where, { id: 'workout-1', status: 'APPROVED' });
   assert.equal(fixture.audits.length, 0);
@@ -86,13 +86,13 @@ test('O8 enforces tenant and prevents reopening expired workout', async () => {
   const foreign = prismaWithWorkout('APPROVED', { gymId: 'other-gym' });
   await assert.rejects(
     () => new WorkoutsService(foreign.prisma).updateStatus('workout-1', 'ACTIVE', 'reviewer-2', 'gym-1'),
-    /Treino nao encontrado/,
+    /Treino não encontrado/,
   );
   assert.equal(foreign.updates.length, 0);
   const expired = prismaWithWorkout('EXPIRED');
   await assert.rejects(
     () => new WorkoutsService(expired.prisma).updateStatus('workout-1', 'APPROVED', 'reviewer-2', 'gym-1'),
-    /Transicao de treino invalida: EXPIRED -> APPROVED/,
+    /Transição de treino inválida: EXPIRED -> APPROVED/,
   );
   assert.equal(expired.updates.length, 0);
 });

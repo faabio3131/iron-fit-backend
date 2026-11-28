@@ -14,7 +14,7 @@ export class StepUpService {
       data: { stepUpExpiresAt: expiresAt },
     });
     if (result.count !== 1) {
-      throw new UnauthorizedException('Sessao invalida');
+      throw new UnauthorizedException('Sessão inválida');
     }
     return { active: true, expiresAt };
   }
@@ -34,7 +34,7 @@ export class StepUpService {
   async assertActive(userId: string, sessionId: string) {
     const state = await this.status(userId, sessionId);
     if (!state.active) {
-      throw new ForbiddenException('Reautenticacao administrativa necessaria');
+      throw new ForbiddenException('Reautenticação administrativa necessária');
     }
     return state;
   }

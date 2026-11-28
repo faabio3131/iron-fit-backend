@@ -78,11 +78,11 @@ test('partial refund and wrong tenant cannot create compensating expense', async
     () => fx.service.refundVerifiedGatewayCharge('charge-a', 'gym-a', 'owner-a', {
       ...evidence, refundedAmount: 1000,
     }),
-    /comprovacao integral/,
+    /comprovação integral/,
   );
   await assert.rejects(
     () => fx.service.refundVerifiedGatewayCharge('charge-a', 'gym-other', 'owner-other', evidence),
-    /Cobranca nao encontrada/,
+    /Cobrança não encontrada/,
   );
   assert.equal(fx.getStatus(), 'PAID');
   assert.equal(fx.countRefunds(), 0);

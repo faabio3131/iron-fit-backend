@@ -110,10 +110,10 @@ test('P6 missing or divergent CNPJ blocks before external Vault/S2S calls', asyn
 
 test('P6 reject PROD, missing Bridge and forged delegation response without releasing token', async () => {
   const prod=fixture({environment:IntegrationEnvironment.PROD});
-  await assert.rejects(prod.service.prepare('gym-a','owner-a'), /homologacao/);
+  await assert.rejects(prod.service.prepare('gym-a','owner-a'), /homologação/);
   assert.equal(prod.calls.some(x=>x.kind==='post'),false);
   const missing=fixture({bridgeMissing:true});
-  await assert.rejects(missing.service.prepare('gym-a','owner-a'), /Conexao fiscal/);
+  await assert.rejects(missing.service.prepare('gym-a','owner-a'), /Conexão fiscal/);
   for(const response of [
     { status:'PENDING_UPLOAD', delegation_token:TOKEN, expires_at:new Date(Date.now()+120_000).toISOString(),
       upload_path:'https://evil.example/' },

@@ -45,7 +45,7 @@ export class CreatorCommercialController {
       }
       return { scope: CreatorRightsScope.TENANT, gymId: user.activeGymId };
     }
-    throw new ForbiddenException('Commercial scope invalido');
+    throw new ForbiddenException('Commercial scope inválido');
   }
 
   @Post(':scope/agreements')

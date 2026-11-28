@@ -15,7 +15,7 @@ test('tenant actor cannot override active Gym A with Gym B', () => {
       requestedGymId: 'gym-b',
       isSuperAdmin: false,
     }),
-    /Academia nao encontrada/,
+    /Academia não encontrada/,
   );
 });
 
@@ -26,7 +26,7 @@ test('global SUPER_ADMIN must choose an explicit tenant for domain operations', 
       requestedGymId: null,
       isSuperAdmin: true,
     }),
-    /Academia obrigatoria/,
+    /Academia obrigatória/,
   );
   assert.equal(
     resolveTenantOperationGymId({
@@ -149,7 +149,7 @@ test('communication message cannot use a template from another gym', async () =>
       channel: 'WHATSAPP',
       body: 'Teste',
     }, 'gym-a'),
-    /Template nao encontrado/,
+    /Template não encontrado/,
   );
   assert.equal(messageCreated, false);
 });

@@ -156,10 +156,10 @@ const SECRET_REFERENCE_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9/_:.-]{2,255}$/;
 
 export function assertSecretReference(secretReference: string): string {
   if (!SECRET_REFERENCE_PATTERN.test(secretReference)) {
-    throw new Error('secretReference invalida');
+    throw new Error('secretReference inválida');
   }
   if (/\s/.test(secretReference) || secretReference.includes('=')) {
-    throw new Error('secretReference deve ser uma referencia, nunca um segredo inline');
+    throw new Error('secretReference deve ser uma referência, nunca um segredo inline');
   }
   return secretReference;
 }
@@ -173,33 +173,33 @@ export function defineAiExternalConfiguration(
   }
   if (configuration.pricing && Object.values(configuration.pricing).some((value) => !Number.isSafeInteger(value) || value < 0 || value > 1_000_000_000)) throw new Error('AI pricing invalid');
   if (configuration.pricing && (configuration.pricing.inputNanoUsdPerToken === undefined || configuration.pricing.outputNanoUsdPerToken === undefined)) throw new Error('AI pricing incomplete');
-  if (configuration.maxOutputTokens !== undefined && (!Number.isInteger(configuration.maxOutputTokens) || configuration.maxOutputTokens < 1 || configuration.maxOutputTokens > 8192)) throw new Error('maxOutputTokens invalido');
+  if (configuration.maxOutputTokens !== undefined && (!Number.isInteger(configuration.maxOutputTokens) || configuration.maxOutputTokens < 1 || configuration.maxOutputTokens > 8192)) throw new Error('maxOutputTokens inválido');
   if (!AI_CAPABILITIES.includes(configuration.capability)) {
-    throw new Error('capability de IA invalida');
+    throw new Error('capability de IA inválida');
   }
   if (!PROVIDER_CODE_PATTERN.test(configuration.providerCode)) {
-    throw new Error('providerCode invalido');
+    throw new Error('providerCode inválido');
   }
   if (!MODEL_CODE_PATTERN.test(configuration.modelCode)) {
-    throw new Error('modelCode invalido');
+    throw new Error('modelCode inválido');
   }
   if (!Number.isInteger(configuration.version) || configuration.version < 1) {
     throw new Error('version deve ser inteiro positivo');
   }
   if (!Number.isInteger(configuration.timeoutMs) || configuration.timeoutMs < 100 || configuration.timeoutMs > 120000) {
-    throw new Error('timeoutMs invalido');
+    throw new Error('timeoutMs inválido');
   }
   if (
     configuration.budgetUnits !== undefined &&
     (!Number.isSafeInteger(configuration.budgetUnits) || configuration.budgetUnits < 0)
   ) {
-    throw new Error('budgetUnits invalido');
+    throw new Error('budgetUnits inválido');
   }
   if (configuration.scope === 'TENANT' && !configuration.tenantId) {
-    throw new Error('configuracao TENANT exige tenantId');
+    throw new Error('configuração TENANT exige tenantId');
   }
   if (configuration.scope === 'GLOBAL' && configuration.tenantId) {
-    throw new Error('configuracao GLOBAL nao aceita tenantId');
+    throw new Error('configuração GLOBAL não aceita tenantId');
   }
   if (configuration.endpoint && !configuration.endpoint.startsWith('https://')) {
     throw new Error('endpoint externo deve usar HTTPS');
@@ -225,7 +225,7 @@ export function defineAiPromptIdentity(
   prompt: AiPromptIdentity,
 ): Readonly<AiPromptIdentity> {
   if (!PROMPT_KEY_PATTERN.test(prompt.promptKey)) {
-    throw new Error('promptKey invalido');
+    throw new Error('promptKey inválido');
   }
   if (!Number.isInteger(prompt.promptVersion) || prompt.promptVersion < 1) {
     throw new Error('promptVersion deve ser inteiro positivo');

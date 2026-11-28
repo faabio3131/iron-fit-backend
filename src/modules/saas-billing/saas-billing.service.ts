@@ -73,12 +73,12 @@ export class SaasBillingService {
         if (!retryable || attempt === SERIALIZABLE_ATTEMPTS) throw error;
       }
     }
-    throw new ConflictException('Falha de concorrencia no billing SaaS');
+    throw new ConflictException('Falha de concorrência no billing SaaS');
   }
 
   private requireGymId(gymId?: string | null): string {
     if (!gymId?.trim()) {
-      throw new BadRequestException('Tenant ativo obrigatorio para billing SaaS');
+      throw new BadRequestException('Tenant ativo obrigatório para billing SaaS');
     }
     return gymId;
   }
@@ -95,18 +95,18 @@ export class SaasBillingService {
     const configured = this.config.get<string>('SAAS_BILLING_PROVIDER')?.trim();
     if (!configured) {
       throw new ServiceUnavailableException(
-        'Provider SaaS billing nao configurado/homologado',
+        'Provider SaaS billing não configurado/homologado',
       );
     }
     if (
       expectedCode &&
       expectedCode.toLowerCase() !== configured.toLowerCase()
     ) {
-      throw new BadRequestException('Provider SaaS billing nao autorizado');
+      throw new BadRequestException('Provider SaaS billing não autorizado');
     }
     if (configured !== this.sandbox.code) {
       throw new ServiceUnavailableException(
-        'Provider SaaS billing configurado ainda nao possui adapter homologado',
+        'Provider SaaS billing configurado ainda não possui adapter homologado',
       );
     }
     this.sandbox.assertAvailable();
@@ -136,7 +136,7 @@ export class SaasBillingService {
       (policy.dunningGraceDays ?? 31) > 30
     ) {
       throw new ServiceUnavailableException(
-        'Politica comercial da Launch Matrix APPROVED incompleta',
+        'Política comercial da Launch Matrix APPROVED incompleta',
       );
     }
     return policy;
@@ -169,10 +169,10 @@ export class SaasBillingService {
       price.effectiveFrom > at ||
       (price.effectiveUntil && price.effectiveUntil <= at)
     ) {
-      throw new NotFoundException('Preco SaaS ativo nao encontrado');
+      throw new NotFoundException('Preco SaaS ativo não encontrado');
     }
     if (price.planVersion.status !== ProductPlanVersionStatus.PUBLISHED) {
-      throw new ConflictException('Preco SaaS aponta para versao de plano nao publicada');
+      throw new ConflictException('Preco SaaS aponta para versão de plano não publicada');
     }
     return price;
   }
@@ -230,7 +230,7 @@ export class SaasBillingService {
       });
       if (existing) {
         if (!this.samePrice(existing, dto)) {
-          throw new ConflictException('priceCode SaaS ja existe com outra definicao');
+          throw new ConflictException('priceCode SaaS já existe com outra definição');
         }
         return { ...existing, idempotent: true };
       }
@@ -242,7 +242,7 @@ export class SaasBillingService {
         },
         include: { productPlan: true },
       });
-      if (!version) throw new NotFoundException('ProductPlanVersion nao encontrada');
+      if (!version) throw new NotFoundException('ProductPlanVersion não encontrada');
       if (version.status !== ProductPlanVersionStatus.PUBLISHED) {
         throw new ConflictException('Somente ProductPlanVersion PUBLISHED pode receber preco');
       }
@@ -356,7 +356,7 @@ export class SaasBillingService {
       const current = await this.activeProductSubscription(tx, gymId);
       if (!current) {
         throw new ConflictException(
-          'Tenant sem assinatura SaaS ACTIVE; checkout nao pode conceder acesso',
+          'Tenant sem assinatura SaaS ACTIVE; checkout não pode conceder acesso',
         );
       }
 
@@ -393,7 +393,7 @@ export class SaasBillingService {
 
       const amountMinor = amountOverride ?? price.amountMinor;
       if (!Number.isInteger(amountMinor) || amountMinor < 0) {
-        throw new BadRequestException('Valor de checkout SaaS invalido');
+        throw new BadRequestException('Valor de checkout SaaS inválido');
       }
 
       const checkout = await tx.saasCheckoutSession.create({
@@ -457,14 +457,14 @@ export class SaasBillingService {
       const current = await tx.saasCheckoutSession.findUnique({
         where: { id: prepared.checkout.id },
       });
-      if (!current) throw new NotFoundException('Checkout SaaS nao encontrado');
+      if (!current) throw new NotFoundException('Checkout SaaS não encontrado');
 
       if (
         current.providerSessionRef &&
         current.providerSessionRef !== providerResult.providerSessionRef
       ) {
         throw new ConflictException(
-          'Provider retornou referencia divergente para o mesmo checkout',
+          'Provider retornou referência divergente para o mesmo checkout',
         );
       }
 
@@ -540,7 +540,7 @@ export class SaasBillingService {
       snapshot.status !== SaasBillingAgreementStatus.ACTIVE ||
       !snapshot.price
     ) {
-      throw new ConflictException('Billing SaaS ACTIVE obrigatorio para troca de plano');
+      throw new ConflictException('Billing SaaS ACTIVE obrigatório para troca de plano');
     }
 
     const target = await this.priceByCode(this.prisma, dto.priceCode);
@@ -549,7 +549,7 @@ export class SaasBillingService {
     }
     if (target.interval !== snapshot.price.interval) {
       throw new ConflictException(
-        'Mudanca de intervalo exige operacao comercial administrativa dedicada',
+        'Mudanca de intervalo exige operação comercial administrativa dedicada',
       );
     }
 
@@ -585,7 +585,7 @@ export class SaasBillingService {
       throw new ConflictException('DOWNGRADE exige preco alvo inferior ao atual');
     }
     if (!snapshot.currentPeriodEnd) {
-      throw new ConflictException('DOWNGRADE exige periodo corrente materializado');
+      throw new ConflictException('DOWNGRADE exige período corrente materializado');
     }
 
     return this.serializable(async (tx) => {
@@ -607,7 +607,7 @@ export class SaasBillingService {
             agreement,
           };
         }
-        throw new ConflictException('Ja existe transicao de plano pendente');
+        throw new ConflictException('Já existe transição de plano pendente');
       }
 
       const effectiveAt = snapshot.currentPeriodEnd!;
@@ -762,11 +762,11 @@ export class SaasBillingService {
     const value = data[key];
     if (value === undefined || value === null || value === '') return fallback ?? null;
     if (typeof value !== 'string') {
-      throw new BadRequestException(`Webhook billing possui ${key} invalido`);
+      throw new BadRequestException(`Webhook billing possui ${key} inválido`);
     }
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) {
-      throw new BadRequestException(`Webhook billing possui ${key} invalido`);
+      throw new BadRequestException(`Webhook billing possui ${key} inválido`);
     }
     return parsed;
   }
@@ -823,7 +823,7 @@ export class SaasBillingService {
           agreement: true,
         },
       });
-      if (!checkout) throw new NotFoundException('Checkout SaaS do webhook nao encontrado');
+      if (!checkout) throw new NotFoundException('Checkout SaaS do webhook não encontrado');
 
       const amountMinor = this.requiredPositiveInt(data, 'amountMinor');
       const currency = this.requiredText(data, 'currency');
@@ -843,7 +843,7 @@ export class SaasBillingService {
         this.periodEnd(periodStart, checkout.price.interval),
       )!;
       if (periodEnd <= periodStart) {
-        throw new BadRequestException('Periodo de invoice SaaS invalido');
+        throw new BadRequestException('Período de invoice SaaS inválido');
       }
 
       invoice = await tx.saasInvoice.create({
@@ -870,7 +870,7 @@ export class SaasBillingService {
     }
 
     if (!invoice || invoice.providerCode !== providerCode) {
-      throw new ConflictException('Invoice SaaS nao pertence ao provider do webhook');
+      throw new ConflictException('Invoice SaaS não pertence ao provider do webhook');
     }
     return { invoice, checkout };
   }
@@ -884,7 +884,7 @@ export class SaasBillingService {
       include: { planVersion: { include: { productPlan: true } } },
     });
     if (!subscription) {
-      throw new ConflictException('Assinatura SaaS canônica do billing nao existe');
+      throw new ConflictException('Assinatura SaaS canônica do billing não existe');
     }
     const otherActive = await tx.tenantProductSubscription.findFirst({
       where: {
@@ -899,7 +899,7 @@ export class SaasBillingService {
       );
     }
     if (subscription.status === TenantProductSubscriptionStatus.CANCELED) {
-      throw new ConflictException('Assinatura SaaS canônica cancelada nao pode ser reativada por webhook');
+      throw new ConflictException('Assinatura SaaS canônica cancelada não pode ser reativada por webhook');
     }
     return subscription;
   }
@@ -927,7 +927,7 @@ export class SaasBillingService {
     const amountMinor = this.requiredPositiveInt(data, 'amountMinor');
     const currency = this.requiredText(data, 'currency');
     if (amountMinor !== invoice.amountDueMinor || currency !== invoice.currency) {
-      throw new ConflictException('Pagamento nao corresponde integralmente ao invoice SaaS');
+      throw new ConflictException('Pagamento não corresponde integralmente ao invoice SaaS');
     }
 
     const existingPayment = await tx.saasPayment.findUnique({
@@ -941,7 +941,7 @@ export class SaasBillingService {
         existingPayment.amountMinor !== amountMinor ||
         existingPayment.currency !== currency)
     ) {
-      throw new ConflictException('Referencia de pagamento reutilizada com dados divergentes');
+      throw new ConflictException('Referência de pagamento reutilizada com dados divergentes');
     }
     if (!existingPayment) {
       await tx.saasPayment.create({
@@ -973,7 +973,7 @@ export class SaasBillingService {
       where: { id: invoice.agreementId },
     });
     if (!agreement || agreement.status === SaasBillingAgreementStatus.CANCELED) {
-      throw new ConflictException('Billing agreement nao pode receber pagamento');
+      throw new ConflictException('Billing agreement não pode receber pagamento');
     }
 
     let canonical = await this.canonicalSubscriptionForAgreement(tx, agreement);
@@ -1106,7 +1106,7 @@ export class SaasBillingService {
       existing.amountMinor !== amountMinor ||
       existing.currency !== currency
     ) {
-      throw new ConflictException('Referencia de pagamento falho reutilizada');
+      throw new ConflictException('Referência de pagamento falho reutilizada');
     }
 
     await tx.saasInvoice.update({
@@ -1160,7 +1160,7 @@ export class SaasBillingService {
         },
       },
     });
-    if (!checkout) throw new NotFoundException('Checkout SaaS nao encontrado');
+    if (!checkout) throw new NotFoundException('Checkout SaaS não encontrado');
     if (checkout.status === SaasCheckoutStatus.COMPLETED) {
       return { checkout, idempotent: true };
     }
@@ -1274,7 +1274,7 @@ export class SaasBillingService {
   private asOf(dto: RunSaasBillingDto): Date {
     const date = dto.asOf ? new Date(dto.asOf) : new Date();
     if (Number.isNaN(date.getTime())) {
-      throw new BadRequestException('asOf invalido');
+      throw new BadRequestException('asOf inválido');
     }
     return date;
   }
@@ -1517,14 +1517,14 @@ export class SaasBillingService {
       },
     });
     if (!invoice || invoice.status === SaasInvoiceStatus.VOID) {
-      throw new NotFoundException('Invoice SaaS elegivel para refund nao encontrado');
+      throw new NotFoundException('Invoice SaaS elegível para refund não encontrado');
     }
     const payment = invoice.payments.find(
       (item) =>
         item.status === SaasPaymentStatus.SUCCEEDED ||
         item.status === SaasPaymentStatus.REFUNDED,
     );
-    if (!payment) throw new ConflictException('Invoice SaaS nao possui pagamento confirmado');
+    if (!payment) throw new ConflictException('Invoice SaaS não possui pagamento confirmado');
 
     const refunded = invoice.refunds
       .filter((item) => item.status === SaasRefundStatus.SUCCEEDED)

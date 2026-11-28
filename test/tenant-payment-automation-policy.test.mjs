@@ -50,7 +50,7 @@ test('tenant owner must choose an active financial account before enabling autom
   const fx = fixture({ accountPresent: false });
   await assert.rejects(
     () => fx.service.configure('gym-a', 'account-a', true, 'owner-a'),
-    /Conta financeira nao encontrada/,
+    /Conta financeira não encontrada/,
   );
   assert.equal(fx.state.policies.length, 0);
   assert.equal(fx.state.audits.length, 0);

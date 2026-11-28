@@ -51,7 +51,7 @@ test('FISCAL-1 rejects unknown fiscal status instead of widening the query', asy
 
   await assert.rejects(
     () => fx.service.listTenantHandoffs('gym-a', 'invented'),
-    /Status fiscal invalido/,
+    /Status fiscal inválido/,
   );
   assert.equal(fx.calls.length, 0);
 });

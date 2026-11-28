@@ -114,7 +114,7 @@ test('invalid device token is denied and audited', async () => {
   });
 
   assert.equal(result.allowed, false);
-  assert.equal(result.denialReason, 'Autenticacao do dispositivo invalida');
+  assert.equal(result.denialReason, 'Autenticação do dispositivo inválida');
   assert.equal(result.eventId, 'event-1');
 });
 

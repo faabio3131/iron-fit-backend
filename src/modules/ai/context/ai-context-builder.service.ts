@@ -35,7 +35,7 @@ export class AiContextBuilderService {
 
   async buildStudentAdvisoryContext(request: AiStudentContextRequest) {
     if (!request.gymId?.trim() || !request.userId?.trim()) {
-      throw new ForbiddenException('Contexto AI exige tenant e usuario autenticados');
+      throw new ForbiddenException('Contexto AI exige tenant e usuário autenticados');
     }
 
     const student = await this.prisma.student.findFirst({
@@ -76,7 +76,7 @@ export class AiContextBuilderService {
         },
       },
     });
-    if (!student) throw new NotFoundException('Aluno ativo nao encontrado no tenant');
+    if (!student) throw new NotFoundException('Aluno ativo não encontrado no tenant');
 
     const equipment = await this.prisma.equipment.findMany({
       where: { gymId: request.gymId, active: true },
@@ -121,7 +121,7 @@ export class AiContextBuilderService {
 
   async buildWorkoutGenerationContext(request: AiWorkoutGenerationContextRequest) {
     if (!request.gymId?.trim() || !request.studentId?.trim()) {
-      throw new ForbiddenException('Geracao AI exige tenant e aluno alvo');
+      throw new ForbiddenException('Geração AI exige tenant e aluno alvo');
     }
 
     const student = await this.prisma.student.findFirst({
@@ -163,9 +163,9 @@ export class AiContextBuilderService {
         },
       },
     });
-    if (!student) throw new NotFoundException('Aluno ativo nao encontrado no tenant');
+    if (!student) throw new NotFoundException('Aluno ativo não encontrado no tenant');
     if (request.assessmentId && student.assessments.length === 0) {
-      throw new NotFoundException('Avaliacao nao encontrada para o aluno no tenant');
+      throw new NotFoundException('Avaliação não encontrada para o aluno no tenant');
     }
 
     const equipment = await this.prisma.equipment.findMany({
@@ -215,7 +215,7 @@ export class AiContextBuilderService {
   ) {
     if (!request.gymId?.trim() || !request.userId?.trim()) {
       throw new ForbiddenException(
-        'Recomendacao de conteudo exige tenant e aluno autenticados',
+        'Recomendação de conteúdo exige tenant e aluno autenticados',
       );
     }
 
@@ -260,7 +260,7 @@ export class AiContextBuilderService {
       },
     });
     if (!student) {
-      throw new NotFoundException('Aluno ativo nao encontrado no tenant');
+      throw new NotFoundException('Aluno ativo não encontrado no tenant');
     }
 
     const canonicalExercises = new Map<
@@ -294,7 +294,7 @@ export class AiContextBuilderService {
       for (const exerciseId of requestedIds) {
         if (!canonicalExercises.has(exerciseId)) {
           throw new ForbiddenException(
-            'Exercicio solicitado nao pertence ao treino ativo/aprovado do aluno',
+            'Exercício solicitado não pertence ao treino ativo/aprovado do aluno',
           );
         }
       }
@@ -346,7 +346,7 @@ export class AiContextBuilderService {
     userId: string,
     isStudent = true,
   ) {
-    if (!gymId?.trim()) throw new ForbiddenException('Conteudo AI exige tenant ativo');
+    if (!gymId?.trim()) throw new ForbiddenException('Conteúdo AI exige tenant ativo');
     return this.content.resolveExerciseContent(gymId, exerciseId, userId, isStudent);
   }
 }
