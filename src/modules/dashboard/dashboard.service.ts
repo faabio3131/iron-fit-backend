@@ -7,6 +7,30 @@ import { tenantChargeReadSelect } from '../financial/charge-read-model';
 export class DashboardService {
   constructor(private prisma: PrismaService) {}
 
+  /** Dia civil (AAAA-MM-DD) de um instante no fuso da academia. */
+  static dayKey(instant: Date, timeZone: string): string {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
+    } catch {
+      return instant.toISOString().slice(0, 10);
+    }
+  }
+
+  /** Últimos `days` dias civis no fuso da academia, do mais antigo ao de hoje. */
+  static dayWindow(now: Date, days: number, timeZone: string): string[] {
+    const keys = new Set<string>();
+    for (let offsetHours = 0; keys.size < days && offsetHours < (days + 2) * 24; offsetHours += 12) {
+      keys.add(DashboardService.dayKey(new Date(now.getTime() - offsetHours * 3_600_000), timeZone));
+    }
+    return [...keys].slice(0, days).sort();
+  }
+
+  private async gymTimeZone(userGymId?: string): Promise<string> {
+    if (!userGymId) return 'America/Sao_Paulo';
+    const gym = await (this.prisma as any).gym?.findUnique?.({ where: { id: userGymId }, select: { timezone: true } }).catch(() => null);
+    return typeof gym?.timezone === 'string' && gym.timezone ? gym.timezone : 'America/Sao_Paulo';
+  }
+
   private gymFilter(userGymId?: string) {
     if (!userGymId) throw new ForbiddenException('Selecione uma academia para consultar o painel.');
     return { gymId: userGymId };
@@ -86,7 +110,7 @@ export class DashboardService {
 
   async getRevenueByDay(userGymId?: string, days: number = 30) {
     const since = new Date();
-    since.setDate(since.getDate() - days);
+    since.setDate(since.getDate() - days - 1);
 
     const transactions = await this.prisma.financialTransaction.findMany({
       where: {
@@ -98,16 +122,13 @@ export class DashboardService {
       select: { paidAt: true, amount: true },
     });
 
+    const timeZone = await this.gymTimeZone(userGymId);
     const byDay: Record<string, number> = {};
-    for (let i = 0; i < days; i++) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      byDay[d.toISOString().split('T')[0]] = 0;
-    }
+    for (const key of DashboardService.dayWindow(new Date(), days, timeZone)) byDay[key] = 0;
 
     for (const t of transactions) {
       if (t.paidAt) {
-        const key = t.paidAt.toISOString().split('T')[0];
+        const key = DashboardService.dayKey(t.paidAt, timeZone);
         if (byDay[key] !== undefined) byDay[key] += t.amount;
       }
     }
@@ -119,7 +140,7 @@ export class DashboardService {
 
   async getAttendance(userGymId?: string, days: number = 7) {
     const since = new Date();
-    since.setDate(since.getDate() - days);
+    since.setDate(since.getDate() - days - 1);
 
     const checkins = await this.prisma.studentSchedule.findMany({
       where: {
@@ -130,16 +151,13 @@ export class DashboardService {
       select: { checkedInAt: true },
     });
 
+    const timeZone = await this.gymTimeZone(userGymId);
     const byDay: Record<string, number> = {};
-    for (let i = 0; i < days; i++) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      byDay[d.toISOString().split('T')[0]] = 0;
-    }
+    for (const key of DashboardService.dayWindow(new Date(), days, timeZone)) byDay[key] = 0;
 
     for (const c of checkins) {
       if (c.checkedInAt) {
-        const key = c.checkedInAt.toISOString().split('T')[0];
+        const key = DashboardService.dayKey(c.checkedInAt, timeZone);
         if (byDay[key] !== undefined) byDay[key] += 1;
       }
     }

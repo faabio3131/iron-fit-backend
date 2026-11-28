@@ -17,7 +17,7 @@ export class AccessTerminalService {
       gymId, userId: actor, active: true, user: { active: true }, gym: { active: true },
       role: { name: { in: roles } },
     } });
-    if (!membership) throw new ForbiddenException('Operacao de acesso nao autorizada');
+    if (!membership) throw new ForbiddenException('Operação de acesso não autorizada');
   }
 
   private async atomic<T>(action: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
@@ -29,7 +29,7 @@ export class AccessTerminalService {
         if (attempt === 2) throw new ConflictException('Operacao concorrente; repita com o mesmo identificador');
       }
     }
-    throw new ConflictException('Operacao nao confirmada');
+    throw new ConflictException('Operação não confirmada');
   }
 
   async checkIn(gymId: string, actor: string, dto: TerminalCheckInDto) {
@@ -54,11 +54,11 @@ export class AccessTerminalService {
         else studentId = credential.studentId;
       }
       const student = studentId ? await tx.student.findFirst({ where: { id: studentId, gymId }, select: { id: true, status: true } }) : null;
-      if (!denial && !student) denial = 'Aluno nao encontrado nesta academia';
+      if (!denial && !student) denial = 'Aluno não encontrado nesta academia';
       if (!denial && student?.status !== 'ACTIVE') denial = 'Matricula inativa';
       if (!denial && student) denial = await accessMembershipDenial(tx, gymId, student.id, now);
       const assessed = !denial && student ? await tx.assessment.findFirst({ where: { studentId: student.id, student: { gymId } }, select: { id: true } }) : null;
-      const warning = !denial && !assessed ? 'Avaliacao fisica nao cadastrada' : null;
+      const warning = !denial && !assessed ? 'Avaliação física não cadastrada' : null;
       const event = await this.access.recordEvent({
         gymId, deviceId: null, studentId: student?.id ?? null, allowed: !denial, denialReason: denial,
         warning, source: 'RECEPTION_TERMINAL', actorUserId: actor, requestId: dto.requestId, requestFingerprint: fingerprint,
@@ -83,7 +83,7 @@ export class AccessTerminalService {
     return this.atomic(async tx => {
       await this.authorize(tx, gymId, actor, ['STUDENT']);
       const student = await tx.student.findFirst({ where: { gymId, userId: actor, status: 'ACTIVE' }, select: { id: true } });
-      if (!student) throw new NotFoundException('Matricula ativa nao encontrada');
+      if (!student) throw new NotFoundException('Matrícula ativa não encontrada');
       const now = new Date();
       const recent = await tx.accessCredential.findFirst({
         where: { studentId: student.id, selfService: true, createdAt: { gt: new Date(now.getTime() - 15000) } }, select: { id: true },

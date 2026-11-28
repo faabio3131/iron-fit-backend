@@ -48,7 +48,7 @@ export class WorkoutsService {
         return [{ exerciseId: exercise.id, ...(equipment ? { equipmentId: equipment.id } : {}), order: exerciseIndex + 1, sets: reference.sets ?? 3, reps: reference.reps ?? '10–12', restSeconds: reference.restSeconds ?? 60 }];
       }) }));
       return { id: template.id, name: template.name, version: 1, goal: template.goal, level: template.level, weeklyFrequency: template.weeklyFrequency,
-        notes: 'Modelo inicial: revisar avaliacao, restricoes, carga, series e aparelhos antes de aprovar para o aluno.',
+        notes: 'Modelo inicial: revisar avaliação, restrições, carga, séries e aparelhos antes de aprovar para o aluno.',
         status: 'DRAFT', createdByAI: false, requiresHumanReview: true,
         ready: missingExercises.length === 0 && missingEquipment.length === 0, missingExercises, missingEquipment, sessions };
     });
@@ -86,7 +86,7 @@ export class WorkoutsService {
     });
 
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
 
     if (dto.assessmentId) {
@@ -302,7 +302,7 @@ export class WorkoutsService {
     });
 
     if (!student) {
-      throw new NotFoundException('Aluno nao encontrado');
+      throw new NotFoundException('Aluno não encontrado');
     }
 
     const workouts = await this.prisma.workout.findMany({
