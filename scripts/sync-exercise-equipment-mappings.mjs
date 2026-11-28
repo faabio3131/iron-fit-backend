@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mappingPath = path.join(root, 'data', 'equipment', 'exercise-equipment-capability-map.v1.tsv');
 const prisma = new PrismaClient();
 const SOURCE_VERSION = 'v1';
+const DRY_RUN = process.argv.includes('--dry-run');
 const COMPATIBILITIES = new Set(['PRIMARY', 'ALTERNATIVE', 'OPTIONAL']);
 
 function parseMappings() {
@@ -80,6 +81,11 @@ async function main() {
       sourceVersion: SOURCE_VERSION,
     });
     grouped.set(mapping.catalogSlug, list);
+  }
+
+  if (DRY_RUN) {
+    console.log(`DRY RUN ok: ${mappings.length} mappings, ${exerciseNames.length} exercises, ${catalogSlugs.length} catalog items. Nothing written.`);
+    return;
   }
 
   await prisma.$transaction(
