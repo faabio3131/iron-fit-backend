@@ -39,8 +39,8 @@ function fixture({
       return trialCnpj === null ? null : { cnpj: trialCnpj };
     }},
   };
-  const dispatch = { resolveBridgeContext: async (gymId) => {
-    calls.push({ kind: 'resolve', gymId });
+  const dispatch = { resolveBridgeContext: async (gymId, options) => {
+    calls.push({ kind: 'resolve', gymId, options });
     if (bridgeMissing) throw new Error('secret=NEVER_SERIALIZE');
     return connection;
   }};
@@ -108,10 +108,20 @@ test('P6 missing or divergent CNPJ blocks before external Vault/S2S calls', asyn
   }
 });
 
-test('P6 reject PROD, missing Bridge and forged delegation response without releasing token', async () => {
+test('P6 PROD runtime delegates only into the NFCore homologation Vault scope', async () => {
   const prod=fixture({environment:IntegrationEnvironment.PROD});
-  await assert.rejects(prod.service.prepare('gym-a','owner-a'), /homologação/);
-  assert.equal(prod.calls.some(x=>x.kind==='post'),false);
+  const result=await prod.service.prepare('gym-a','owner-a');
+  assert.equal(result.officialHomologation,'NOT_VERIFIED');
+  const resolves=prod.calls.filter(x=>x.kind==='resolve');
+  assert.equal(resolves.length,1);
+  assert.deepEqual(resolves[0].options,{ fiscalEnvironment: IntegrationEnvironment.HOMOLOG });
+  assert.equal(prod.audits[0].next.environment,IntegrationEnvironment.HOMOLOG);
+});
+
+test('P6 reject DEV runtime, missing Bridge and forged delegation response without releasing token', async () => {
+  const dev=fixture({environment:'DEV'});
+  await assert.rejects(dev.service.prepare('gym-a','owner-a'), /HOMOLOG ou PROD/);
+  assert.equal(dev.calls.some(x=>x.kind==='post'||x.kind==='resolve'),false);
   const missing=fixture({bridgeMissing:true});
   await assert.rejects(missing.service.prepare('gym-a','owner-a'), /Conexão fiscal/);
   for(const response of [

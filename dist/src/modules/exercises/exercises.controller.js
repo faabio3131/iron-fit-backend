@@ -16,6 +16,7 @@ exports.ExercisesController = void 0;
 const common_1 = require("@nestjs/common");
 const exercises_service_1 = require("./exercises.service");
 const create_exercise_dto_1 = require("./dto/create-exercise.dto");
+const exercise_query_dto_1 = require("./dto/exercise-query.dto");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
 const roles_decorator_1 = require("../../common/decorators/roles.decorator");
@@ -27,8 +28,8 @@ let ExercisesController = class ExercisesController {
     create(dto) {
         return this.exercisesService.create(dto);
     }
-    findAll() {
-        return this.exercisesService.findAll();
+    findAll(query) {
+        return this.exercisesService.findAll(query);
     }
 };
 exports.ExercisesController = ExercisesController;
@@ -43,8 +44,9 @@ __decorate([
 __decorate([
     (0, common_1.Get)(),
     (0, roles_decorator_1.Roles)('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER', 'RECEPTION'),
+    __param(0, (0, common_1.Query)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
+    __metadata("design:paramtypes", [exercise_query_dto_1.ExerciseQueryDto]),
     __metadata("design:returntype", void 0)
 ], ExercisesController.prototype, "findAll", null);
 exports.ExercisesController = ExercisesController = __decorate([

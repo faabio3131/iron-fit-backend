@@ -16,29 +16,45 @@ exports.PortalController = void 0;
 const common_1 = require("@nestjs/common");
 const portal_service_1 = require("./portal.service");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
+const roles_guard_1 = require("../../common/guards/roles.guard");
+const roles_decorator_1 = require("../../common/decorators/roles.decorator");
 const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
+const update_my_communication_preferences_dto_1 = require("./dto/update-my-communication-preferences.dto");
+const complete_workout_session_dto_1 = require("./dto/complete-workout-session.dto");
 let PortalController = class PortalController {
     portalService;
     constructor(portalService) {
         this.portalService = portalService;
     }
     profile(user) {
-        return this.portalService.getProfile(user.id);
+        return this.portalService.getProfile(user.id, user.activeGymId ?? user.gymId);
     }
     workouts(user) {
-        return this.portalService.getWorkouts(user.id);
+        return this.portalService.getWorkouts(user.id, user.activeGymId ?? user.gymId);
+    }
+    workoutExecutions(user) {
+        return this.portalService.getWorkoutExecutions(user.id, user.activeGymId ?? user.gymId);
+    }
+    completeWorkoutSession(user, workoutId, sessionId, dto) {
+        return this.portalService.completeWorkoutSession(user.id, user.activeGymId ?? user.gymId, workoutId, sessionId, dto.requestId);
     }
     assessments(user) {
-        return this.portalService.getAssessments(user.id);
+        return this.portalService.getAssessments(user.id, user.activeGymId ?? user.gymId);
     }
     schedules(user) {
-        return this.portalService.getSchedules(user.id);
+        return this.portalService.getSchedules(user.id, user.activeGymId ?? user.gymId);
+    }
+    preferences(user) {
+        return this.portalService.getCommunicationPreferences(user.id, user.activeGymId ?? user.gymId);
+    }
+    updatePreferences(user, dto) {
+        return this.portalService.updateCommunicationPreferences(user.id, dto, user.activeGymId ?? user.gymId);
     }
     charges(user) {
-        return this.portalService.getCharges(user.id);
+        return this.portalService.getCharges(user.id, user.activeGymId ?? user.gymId);
     }
     checkIn(user) {
-        return this.portalService.checkIn(user.id);
+        return this.portalService.checkIn(user.id, user.activeGymId ?? user.gymId);
     }
 };
 exports.PortalController = PortalController;
@@ -57,6 +73,23 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], PortalController.prototype, "workouts", null);
 __decorate([
+    (0, common_1.Get)('workout-executions'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], PortalController.prototype, "workoutExecutions", null);
+__decorate([
+    (0, common_1.Post)('workouts/:workoutId/sessions/:sessionId/completions'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Param)('workoutId')),
+    __param(2, (0, common_1.Param)('sessionId')),
+    __param(3, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String, complete_workout_session_dto_1.CompleteWorkoutSessionDto]),
+    __metadata("design:returntype", void 0)
+], PortalController.prototype, "completeWorkoutSession", null);
+__decorate([
     (0, common_1.Get)('assessments'),
     __param(0, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
@@ -70,6 +103,21 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], PortalController.prototype, "schedules", null);
+__decorate([
+    (0, common_1.Get)('preferences'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], PortalController.prototype, "preferences", null);
+__decorate([
+    (0, common_1.Patch)('preferences'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, update_my_communication_preferences_dto_1.UpdateMyCommunicationPreferencesDto]),
+    __metadata("design:returntype", void 0)
+], PortalController.prototype, "updatePreferences", null);
 __decorate([
     (0, common_1.Get)('charges'),
     __param(0, (0, current_user_decorator_1.CurrentUser)()),
@@ -86,7 +134,8 @@ __decorate([
 ], PortalController.prototype, "checkIn", null);
 exports.PortalController = PortalController = __decorate([
     (0, common_1.Controller)('me'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('STUDENT'),
     __metadata("design:paramtypes", [portal_service_1.PortalService])
 ], PortalController);
 //# sourceMappingURL=portal.controller.js.map

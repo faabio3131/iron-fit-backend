@@ -10,14 +10,17 @@ exports.StudentsModule = void 0;
 const common_1 = require("@nestjs/common");
 const students_controller_1 = require("./students.controller");
 const students_service_1 = require("./students.service");
-const prisma_service_1 = require("../../prisma/prisma.service");
+const prisma_module_1 = require("../../prisma/prisma.module");
+const audit_service_1 = require("../../common/audit/audit.service");
+const product_entitlements_module_1 = require("../product-entitlements/product-entitlements.module");
 let StudentsModule = class StudentsModule {
 };
 exports.StudentsModule = StudentsModule;
 exports.StudentsModule = StudentsModule = __decorate([
     (0, common_1.Module)({
-        controllers: [students_controller_1.StudentsController],
-        providers: [students_service_1.StudentsService, prisma_service_1.PrismaService],
+        imports: [prisma_module_1.PrismaModule, product_entitlements_module_1.ProductEntitlementsModule],
+        controllers: [students_controller_1.StudentsController, students_controller_1.StudentOnboardingController],
+        providers: [students_service_1.StudentsService, audit_service_1.AuditService],
         exports: [students_service_1.StudentsService],
     })
 ], StudentsModule);

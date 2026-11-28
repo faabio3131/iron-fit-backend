@@ -14,6 +14,9 @@ const class_validator_1 = require("class-validator");
 class LoginDto {
     email;
     password;
+    gymId;
+    mfaCode;
+    recoveryCode;
 }
 exports.LoginDto = LoginDto;
 __decorate([
@@ -23,6 +26,25 @@ __decorate([
 __decorate([
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.MinLength)(6),
+    (0, class_validator_1.MaxLength)(128),
     __metadata("design:type", String)
 ], LoginDto.prototype, "password", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsUUID)(),
+    __metadata("design:type", String)
+], LoginDto.prototype, "gymId", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(6, 6),
+    __metadata("design:type", String)
+], LoginDto.prototype, "mfaCode", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MinLength)(8),
+    (0, class_validator_1.MaxLength)(64),
+    __metadata("design:type", String)
+], LoginDto.prototype, "recoveryCode", void 0);
 //# sourceMappingURL=login.dto.js.map

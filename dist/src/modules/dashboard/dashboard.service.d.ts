@@ -2,8 +2,26 @@ import { PrismaService } from '../../prisma/prisma.service';
 export declare class DashboardService {
     private prisma;
     constructor(prisma: PrismaService);
+    static dayKey(instant: Date, timeZone: string): string;
+    static dayWindow(now: Date, days: number, timeZone: string): string[];
+    private gymTimeZone;
     private gymFilter;
-    getSummary(userGymId?: string): Promise<{
+    getSummary(userGymId?: string, options?: {
+        includeFinancial?: boolean;
+    }): Promise<{
+        workouts: {
+            total: number;
+            approved: number;
+            drafts: number;
+        };
+        generatedAt: Date;
+        revenue?: {
+            thisMonth: number;
+        } | undefined;
+        charges?: {
+            pending: number;
+            overdue: number;
+        } | undefined;
         students: {
             total: number;
             active: number;
@@ -12,19 +30,6 @@ export declare class DashboardService {
         equipments: {
             total: number;
         };
-        revenue: {
-            thisMonth: number;
-        };
-        charges: {
-            pending: number;
-            overdue: number;
-        };
-        workouts: {
-            total: number;
-            approved: number;
-            drafts: number;
-        };
-        generatedAt: Date;
     }>;
     getRevenueByDay(userGymId?: string, days?: number): Promise<{
         date: string;
@@ -34,47 +39,37 @@ export declare class DashboardService {
         date: string;
         count: number;
     }[]>;
-    getOverdueCharges(userGymId?: string): Promise<({
+    getOverdueCharges(userGymId?: string): Promise<{
+        id: string;
+        gymId: string;
+        status: import(".prisma/client").$Enums.ChargeStatus;
         student: {
+            id: string;
             user: {
                 id: string;
                 name: string;
                 email: string;
                 phone: string | null;
-                passwordHash: string;
-                mfaEnabled: boolean;
-                mfaSecret: string | null;
-                active: boolean;
-                createdAt: Date;
-                updatedAt: Date;
             } | null;
-        } & {
-            id: string;
-            userId: string | null;
             gymId: string;
-            birthDate: Date | null;
-            gender: string | null;
-            goal: string | null;
-            level: string | null;
-            consentHealth: boolean;
-            consentComm: boolean;
-            consentBiometry: boolean;
-            status: import(".prisma/client").$Enums.StudentStatus;
-            enrollmentDate: Date;
         };
-    } & {
-        id: string;
-        gymId: string;
-        status: import(".prisma/client").$Enums.ChargeStatus;
         studentId: string;
-        amount: number;
         subscriptionId: string | null;
+        gatewayProviderCode: string | null;
+        gatewayConnectionId: string | null;
+        amount: number;
         dueDate: Date | null;
-        paymentMethod: string | null;
         paidAt: Date | null;
-        gatewayChargeId: string | null;
-        pixQrCode: string | null;
-        paymentLink: string | null;
-    })[]>;
+        paymentMethod: string | null;
+        subscription: {
+            id: string;
+            gymId: string;
+            status: import(".prisma/client").$Enums.SubscriptionStatus;
+            studentId: string;
+            amount: number;
+            planName: string;
+            nextBillingAt: Date | null;
+        } | null;
+    }[]>;
     getUpcomingBirthdays(userGymId?: string, days?: number): Promise<any[]>;
 }

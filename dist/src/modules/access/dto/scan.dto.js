@@ -14,6 +14,9 @@ const class_validator_1 = require("class-validator");
 class ScanDto {
     qrToken;
     deviceId;
+    deviceToken;
+    nonce;
+    timestamp;
 }
 exports.ScanDto = ScanDto;
 __decorate([
@@ -22,7 +25,20 @@ __decorate([
 ], ScanDto.prototype, "qrToken", void 0);
 __decorate([
     (0, class_validator_1.IsUUID)(),
-    (0, class_validator_1.IsOptional)(),
     __metadata("design:type", String)
 ], ScanDto.prototype, "deviceId", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MinLength)(32),
+    __metadata("design:type", String)
+], ScanDto.prototype, "deviceToken", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MinLength)(16),
+    __metadata("design:type", String)
+], ScanDto.prototype, "nonce", void 0);
+__decorate([
+    (0, class_validator_1.IsInt)(),
+    __metadata("design:type", Number)
+], ScanDto.prototype, "timestamp", void 0);
 //# sourceMappingURL=scan.dto.js.map

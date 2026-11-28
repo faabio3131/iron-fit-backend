@@ -10,26 +10,45 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AssessmentsService = void 0;
+const public_user_select_1 = require("../../common/security/public-user-select");
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../../prisma/prisma.service");
+const audit_service_1 = require("../../common/audit/audit.service");
 let AssessmentsService = class AssessmentsService {
     prisma;
+    audit;
     constructor(prisma) {
         this.prisma = prisma;
+        this.audit = new audit_service_1.AuditService(prisma);
+    }
+    requireGymId(userGymId) {
+        if (!userGymId) {
+            throw new common_1.BadRequestException('Tenant ativo obrigatório');
+        }
+        return userGymId;
     }
     async create(dto, userId, userGymId) {
+        const gymId = this.requireGymId(userGymId);
         const student = await this.prisma.student.findFirst({
             where: {
                 id: dto.studentId,
-                ...(userGymId ? { gymId: userGymId } : {}),
+                gymId,
             },
-            include: { user: true },
+            include: { user: { select: public_user_select_1.publicUserSelect } },
         });
         if (!student) {
-            throw new common_1.NotFoundException('Aluno nao encontrado');
+            throw new common_1.NotFoundException('Aluno não encontrado');
+        }
+        if ((dto.weight !== undefined && (!Number.isFinite(dto.weight) || dto.weight <= 0)) ||
+            (dto.height !== undefined && (!Number.isFinite(dto.height) || dto.height <= 0)) ||
+            (dto.bmi !== undefined && (!Number.isFinite(dto.bmi) || dto.bmi <= 0)) ||
+            (dto.bodyFatPercent !== undefined && (!Number.isFinite(dto.bodyFatPercent) ||
+                dto.bodyFatPercent < 0 ||
+                dto.bodyFatPercent > 100))) {
+            throw new common_1.BadRequestException('Medidas da avaliação inválidas');
         }
         let calculatedBmi = dto.bmi;
-        if (!calculatedBmi && dto.weight && dto.height) {
+        if (calculatedBmi === undefined && dto.weight !== undefined && dto.height !== undefined) {
             const heightInMeters = dto.height / 100;
             calculatedBmi = Math.round((dto.weight / (heightInMeters * heightInMeters)) * 10) / 10;
         }
@@ -46,10 +65,23 @@ let AssessmentsService = class AssessmentsService {
                 notes: dto.notes,
             },
         });
+        await this.audit.record({
+            gymId,
+            userId,
+            action: 'ASSESSMENT_CREATED',
+            entity: 'Assessment',
+            entityId: assessment.id,
+            next: {
+                studentId: dto.studentId,
+                bmi: assessment.bmi,
+                bodyFatPercent: assessment.bodyFatPercent,
+                restrictions: assessment.restrictions,
+            },
+        });
         const studentUser = student.user;
         return {
             id: assessment.id,
-            studentName: studentUser ? studentUser.name : 'Sem usuario',
+            studentName: studentUser ? studentUser.name : 'Sem usuário',
             studentEmail: studentUser ? studentUser.email : null,
             weight: assessment.weight,
             height: assessment.height,
@@ -58,21 +90,26 @@ let AssessmentsService = class AssessmentsService {
             measurements: assessment.measurements,
             restrictions: assessment.restrictions,
             notes: assessment.notes,
+            workoutCount: await this.prisma.workout.count({ where: { assessmentId: assessment.id } }),
             createdAt: assessment.createdAt,
         };
     }
     async findAllByStudent(studentId, userGymId) {
+        const gymId = this.requireGymId(userGymId);
         const student = await this.prisma.student.findFirst({
             where: {
                 id: studentId,
-                ...(userGymId ? { gymId: userGymId } : {}),
+                gymId,
             },
         });
         if (!student) {
-            throw new common_1.NotFoundException('Aluno nao encontrado');
+            throw new common_1.NotFoundException('Aluno não encontrado');
         }
         const assessments = await this.prisma.assessment.findMany({
             where: { studentId },
+            include: {
+                _count: { select: { workouts: true } },
+            },
             orderBy: { createdAt: 'desc' },
         });
         return assessments.map((a) => ({
@@ -84,28 +121,27 @@ let AssessmentsService = class AssessmentsService {
             measurements: a.measurements,
             restrictions: a.restrictions,
             notes: a.notes,
+            workoutCount: a._count.workouts,
             createdAt: a.createdAt,
         }));
     }
     async findOne(id, userGymId) {
+        const gymId = this.requireGymId(userGymId);
         const assessment = await this.prisma.assessment.findUnique({
             where: { id },
             include: {
                 student: {
-                    include: { user: true },
+                    include: { user: { select: public_user_select_1.publicUserSelect } },
                 },
             },
         });
-        if (!assessment) {
-            throw new common_1.NotFoundException('Avaliacao nao encontrada');
-        }
-        if (userGymId && assessment.student.gymId !== userGymId) {
-            throw new common_1.ForbiddenException('Sem acesso a esta avaliacao');
+        if (!assessment || assessment.student.gymId !== gymId) {
+            throw new common_1.NotFoundException('Avaliação não encontrada');
         }
         const studentUser = assessment.student.user;
         return {
             id: assessment.id,
-            studentName: studentUser ? studentUser.name : 'Sem usuario',
+            studentName: studentUser ? studentUser.name : 'Sem usuário',
             studentEmail: studentUser ? studentUser.email : null,
             weight: assessment.weight,
             height: assessment.height,
@@ -114,6 +150,7 @@ let AssessmentsService = class AssessmentsService {
             measurements: assessment.measurements,
             restrictions: assessment.restrictions,
             notes: assessment.notes,
+            workoutCount: await this.prisma.workout.count({ where: { assessmentId: assessment.id } }),
             createdAt: assessment.createdAt,
         };
     }

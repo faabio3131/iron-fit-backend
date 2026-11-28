@@ -10,14 +10,17 @@ exports.EquipmentsModule = void 0;
 const common_1 = require("@nestjs/common");
 const equipments_controller_1 = require("./equipments.controller");
 const equipments_service_1 = require("./equipments.service");
-const prisma_service_1 = require("../../prisma/prisma.service");
+const prisma_module_1 = require("../../prisma/prisma.module");
+const audit_service_1 = require("../../common/audit/audit.service");
+const product_entitlements_module_1 = require("../product-entitlements/product-entitlements.module");
 let EquipmentsModule = class EquipmentsModule {
 };
 exports.EquipmentsModule = EquipmentsModule;
 exports.EquipmentsModule = EquipmentsModule = __decorate([
     (0, common_1.Module)({
+        imports: [prisma_module_1.PrismaModule, product_entitlements_module_1.ProductEntitlementsModule],
         controllers: [equipments_controller_1.EquipmentsController],
-        providers: [equipments_service_1.EquipmentsService, prisma_service_1.PrismaService],
+        providers: [equipments_service_1.EquipmentsService, audit_service_1.AuditService],
         exports: [equipments_service_1.EquipmentsService],
     })
 ], EquipmentsModule);

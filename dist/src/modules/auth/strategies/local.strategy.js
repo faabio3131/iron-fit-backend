@@ -17,14 +17,13 @@ const auth_service_1 = require("../auth.service");
 let LocalStrategy = class LocalStrategy extends (0, passport_1.PassportStrategy)(passport_local_1.Strategy) {
     authService;
     constructor(authService) {
-        super({ usernameField: 'email' });
+        super({ usernameField: 'email', passReqToCallback: true });
         this.authService = authService;
     }
-    async validate(email, password) {
-        const user = await this.authService.validateUser(email, password);
-        if (!user) {
+    async validate(req, email, password) {
+        const user = await this.authService.validateUser(email, password, typeof req?.ip === 'string' ? req.ip : null);
+        if (!user)
             throw new common_1.UnauthorizedException();
-        }
         return user;
     }
 };

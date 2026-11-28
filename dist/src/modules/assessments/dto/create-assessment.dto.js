@@ -29,21 +29,26 @@ __decorate([
 ], CreateAssessmentDto.prototype, "studentId", void 0);
 __decorate([
     (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.IsPositive)(),
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Number)
 ], CreateAssessmentDto.prototype, "weight", void 0);
 __decorate([
     (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.IsPositive)(),
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Number)
 ], CreateAssessmentDto.prototype, "height", void 0);
 __decorate([
     (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.IsPositive)(),
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Number)
 ], CreateAssessmentDto.prototype, "bmi", void 0);
 __decorate([
     (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    (0, class_validator_1.Max)(100),
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Number)
 ], CreateAssessmentDto.prototype, "bodyFatPercent", void 0);

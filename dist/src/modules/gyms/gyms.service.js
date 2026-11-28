@@ -12,17 +12,20 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.GymsService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../../prisma/prisma.service");
+const audit_service_1 = require("../../common/audit/audit.service");
 let GymsService = class GymsService {
     prisma;
+    audit;
     constructor(prisma) {
         this.prisma = prisma;
+        this.audit = new audit_service_1.AuditService(prisma);
     }
-    async create(dto) {
+    async create(dto, actorUserId) {
         const existing = await this.prisma.gym.findUnique({
             where: { slug: dto.slug },
         });
         if (existing) {
-            throw new common_1.ConflictException('Slug ja existe');
+            throw new common_1.ConflictException('Slug já existe');
         }
         const gym = await this.prisma.gym.create({
             data: {
@@ -30,6 +33,18 @@ let GymsService = class GymsService {
                 slug: dto.slug,
                 logoUrl: dto.logoUrl,
                 timezone: dto.timezone || 'America/Sao_Paulo',
+            },
+        });
+        await this.audit.record({
+            gymId: gym.id,
+            userId: actorUserId ?? null,
+            action: 'GYM_CREATED',
+            entity: 'Gym',
+            entityId: gym.id,
+            next: {
+                slug: gym.slug,
+                timezone: gym.timezone,
+                active: gym.active,
             },
         });
         return gym;
@@ -40,12 +55,15 @@ let GymsService = class GymsService {
             orderBy: { createdAt: 'desc' },
         });
     }
-    async findOne(id) {
+    async findOne(id, activeGymId, isSuperAdmin = false) {
+        if (!isSuperAdmin && (!activeGymId || id !== activeGymId)) {
+            throw new common_1.NotFoundException('Academia não encontrada');
+        }
         const gym = await this.prisma.gym.findUnique({
             where: { id },
         });
         if (!gym) {
-            throw new common_1.NotFoundException('Academia nao encontrada');
+            throw new common_1.NotFoundException('Academia não encontrada');
         }
         return gym;
     }

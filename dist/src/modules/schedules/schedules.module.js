@@ -10,14 +10,15 @@ exports.SchedulesModule = void 0;
 const common_1 = require("@nestjs/common");
 const schedules_controller_1 = require("./schedules.controller");
 const schedules_service_1 = require("./schedules.service");
-const prisma_service_1 = require("../../prisma/prisma.service");
+const prisma_module_1 = require("../../prisma/prisma.module");
 let SchedulesModule = class SchedulesModule {
 };
 exports.SchedulesModule = SchedulesModule;
 exports.SchedulesModule = SchedulesModule = __decorate([
     (0, common_1.Module)({
+        imports: [prisma_module_1.PrismaModule],
         controllers: [schedules_controller_1.SchedulesController],
-        providers: [schedules_service_1.SchedulesService, prisma_service_1.PrismaService],
+        providers: [schedules_service_1.SchedulesService],
         exports: [schedules_service_1.SchedulesService],
     })
 ], SchedulesModule);

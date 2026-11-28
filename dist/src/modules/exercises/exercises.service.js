@@ -10,7 +10,9 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ExercisesService = void 0;
+const visible_exercise_video_1 = require("./visible-exercise-video");
 const common_1 = require("@nestjs/common");
+const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../../prisma/prisma.service");
 let ExercisesService = class ExercisesService {
     prisma;
@@ -22,23 +24,56 @@ let ExercisesService = class ExercisesService {
             where: { name: dto.name },
         });
         if (existing) {
-            throw new common_1.ConflictException('Exercicio ja existe no catalogo');
+            throw new common_1.ConflictException('Exercício já existe no catalogo');
         }
-        return this.prisma.exercise.create({
-            data: {
-                name: dto.name,
-                muscleGroup: dto.muscleGroup,
-                movement: dto.movement,
-                level: dto.level,
-                videoUrl: dto.videoUrl,
-                contraindications: dto.contraindications,
-            },
-        });
+        try {
+            return (0, visible_exercise_video_1.visibleExercise)(await this.prisma.exercise.create({
+                data: {
+                    name: dto.name,
+                    muscleGroup: dto.muscleGroup,
+                    movement: dto.movement,
+                    level: dto.level,
+                    videoUrl: dto.videoUrl,
+                    contraindications: dto.contraindications,
+                },
+            }));
+        }
+        catch (error) {
+            if (error instanceof client_1.Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+                throw new common_1.ConflictException('Exercício já existe no catalogo');
+            }
+            throw error;
+        }
     }
-    async findAll() {
-        return this.prisma.exercise.findMany({
+    async findAll(query = {}) {
+        const search = query.search?.trim();
+        const exercises = await this.prisma.exercise.findMany({
+            where: {
+                ...(search
+                    ? {
+                        OR: [
+                            { name: { contains: search, mode: 'insensitive' } },
+                            { muscleGroup: { contains: search, mode: 'insensitive' } },
+                            { movement: { contains: search, mode: 'insensitive' } },
+                        ],
+                    }
+                    : {}),
+                ...(query.muscleGroup
+                    ? { muscleGroup: { equals: query.muscleGroup.trim(), mode: 'insensitive' } }
+                    : {}),
+                ...(query.movement
+                    ? { movement: { equals: query.movement.trim(), mode: 'insensitive' } }
+                    : {}),
+                ...(query.level
+                    ? { level: { equals: query.level.trim(), mode: 'insensitive' } }
+                    : {}),
+            },
+            include: {
+                _count: { select: { workoutExercises: true } },
+            },
             orderBy: { name: 'asc' },
         });
+        return exercises.map(visible_exercise_video_1.visibleExercise);
     }
 };
 exports.ExercisesService = ExercisesService;

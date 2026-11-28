@@ -21,22 +21,64 @@ const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
 const roles_decorator_1 = require("../../common/decorators/roles.decorator");
 const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
+const tenant_operation_scope_1 = require("../../common/security/tenant-operation-scope");
 let SchedulesController = class SchedulesController {
     schedulesService;
     constructor(schedulesService) {
         this.schedulesService = schedulesService;
     }
     createSlot(dto, user) {
-        return this.schedulesService.createSlot(dto, user.gymId);
+        const gymId = (0, tenant_operation_scope_1.resolveTenantOperationGymId)({
+            activeGymId: user.activeGymId ?? user.gymId,
+            requestedGymId: dto.gymId,
+            isSuperAdmin: user.isSuperAdmin === true,
+        });
+        return this.schedulesService.createSlot(dto, gymId);
     }
-    findAllSlots(user) {
-        return this.schedulesService.findAllSlots(user.gymId);
+    findAllSlots(user, requestedGymId) {
+        const gymId = (0, tenant_operation_scope_1.resolveTenantOperationGymId)({
+            activeGymId: user.activeGymId ?? user.gymId,
+            requestedGymId,
+            isSuperAdmin: user.isSuperAdmin === true,
+        });
+        return this.schedulesService.findAllSlots(gymId);
     }
-    book(dto, user) {
-        return this.schedulesService.book(dto, user.gymId);
+    findAllSchedules(user, from, to, status, studentId, requestedGymId) {
+        const gymId = (0, tenant_operation_scope_1.resolveTenantOperationGymId)({
+            activeGymId: user.activeGymId ?? user.gymId,
+            requestedGymId,
+            isSuperAdmin: user.isSuperAdmin === true,
+        });
+        return this.schedulesService.findAllSchedules(gymId, {
+            from,
+            to,
+            status,
+            studentId,
+        });
     }
-    checkIn(id, user) {
-        return this.schedulesService.checkIn(id, user.gymId);
+    findByStudent(studentId, user, requestedGymId) {
+        const gymId = (0, tenant_operation_scope_1.resolveTenantOperationGymId)({
+            activeGymId: user.activeGymId ?? user.gymId,
+            requestedGymId,
+            isSuperAdmin: user.isSuperAdmin === true,
+        });
+        return this.schedulesService.findByStudent(studentId, gymId);
+    }
+    book(dto, user, requestedGymId) {
+        const gymId = (0, tenant_operation_scope_1.resolveTenantOperationGymId)({
+            activeGymId: user.activeGymId ?? user.gymId,
+            requestedGymId,
+            isSuperAdmin: user.isSuperAdmin === true,
+        });
+        return this.schedulesService.book(dto, gymId);
+    }
+    checkIn(id, user, requestedGymId) {
+        const gymId = (0, tenant_operation_scope_1.resolveTenantOperationGymId)({
+            activeGymId: user.activeGymId ?? user.gymId,
+            requestedGymId,
+            isSuperAdmin: user.isSuperAdmin === true,
+        });
+        return this.schedulesService.checkIn(id, gymId);
     }
 };
 exports.SchedulesController = SchedulesController;
@@ -53,17 +95,42 @@ __decorate([
     (0, common_1.Get)('schedule-slots'),
     (0, roles_decorator_1.Roles)('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION', 'TRAINER'),
     __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Query)('gymId')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], SchedulesController.prototype, "findAllSlots", null);
+__decorate([
+    (0, common_1.Get)('schedules'),
+    (0, roles_decorator_1.Roles)('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION', 'TRAINER'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Query)('from')),
+    __param(2, (0, common_1.Query)('to')),
+    __param(3, (0, common_1.Query)('status')),
+    __param(4, (0, common_1.Query)('studentId')),
+    __param(5, (0, common_1.Query)('gymId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String, String, String, String]),
+    __metadata("design:returntype", void 0)
+], SchedulesController.prototype, "findAllSchedules", null);
+__decorate([
+    (0, common_1.Get)('students/:studentId/schedules'),
+    (0, roles_decorator_1.Roles)('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION', 'TRAINER'),
+    __param(0, (0, common_1.Param)('studentId')),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
+    __param(2, (0, common_1.Query)('gymId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object, String]),
+    __metadata("design:returntype", void 0)
+], SchedulesController.prototype, "findByStudent", null);
 __decorate([
     (0, common_1.Post)('schedules'),
     (0, roles_decorator_1.Roles)('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION'),
     __param(0, (0, common_1.Body)()),
     __param(1, (0, current_user_decorator_1.CurrentUser)()),
+    __param(2, (0, common_1.Query)('gymId')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [book_student_dto_1.BookStudentDto, Object]),
+    __metadata("design:paramtypes", [book_student_dto_1.BookStudentDto, Object, String]),
     __metadata("design:returntype", void 0)
 ], SchedulesController.prototype, "book", null);
 __decorate([
@@ -71,8 +138,9 @@ __decorate([
     (0, roles_decorator_1.Roles)('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, current_user_decorator_1.CurrentUser)()),
+    __param(2, (0, common_1.Query)('gymId')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:paramtypes", [String, Object, String]),
     __metadata("design:returntype", void 0)
 ], SchedulesController.prototype, "checkIn", null);
 exports.SchedulesController = SchedulesController = __decorate([

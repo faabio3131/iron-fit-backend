@@ -19,19 +19,20 @@ const create_gym_dto_1 = require("./dto/create-gym.dto");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
 const roles_decorator_1 = require("../../common/decorators/roles.decorator");
+const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
 let GymsController = class GymsController {
     gymsService;
     constructor(gymsService) {
         this.gymsService = gymsService;
     }
-    create(dto) {
-        return this.gymsService.create(dto);
+    create(dto, user) {
+        return this.gymsService.create(dto, user.id);
     }
     findAll() {
         return this.gymsService.findAll();
     }
-    findOne(id) {
-        return this.gymsService.findOne(id);
+    findOne(id, user) {
+        return this.gymsService.findOne(id, user.activeGymId ?? user.gymId, user.isSuperAdmin === true);
     }
 };
 exports.GymsController = GymsController;
@@ -39,8 +40,9 @@ __decorate([
     (0, common_1.Post)(),
     (0, roles_decorator_1.Roles)('SUPER_ADMIN'),
     __param(0, (0, common_1.Body)()),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [create_gym_dto_1.CreateGymDto]),
+    __metadata("design:paramtypes", [create_gym_dto_1.CreateGymDto, Object]),
     __metadata("design:returntype", void 0)
 ], GymsController.prototype, "create", null);
 __decorate([
@@ -54,8 +56,9 @@ __decorate([
     (0, common_1.Get)(':id'),
     (0, roles_decorator_1.Roles)('SUPER_ADMIN', 'OWNER', 'MANAGER'),
     __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", void 0)
 ], GymsController.prototype, "findOne", null);
 exports.GymsController = GymsController = __decorate([

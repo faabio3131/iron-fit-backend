@@ -20,16 +20,24 @@ const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
 const roles_decorator_1 = require("../../common/decorators/roles.decorator");
 const current_user_decorator_1 = require("../../common/decorators/current-user.decorator");
+const tenant_operation_scope_1 = require("../../common/security/tenant-operation-scope");
+function resolveGymId(user, requestedGymId) {
+    return (0, tenant_operation_scope_1.resolveTenantOperationGymId)({
+        activeGymId: user.activeGymId ?? user.gymId,
+        requestedGymId,
+        isSuperAdmin: user.isSuperAdmin === true,
+    });
+}
 let AssessmentsController = class AssessmentsController {
     assessmentsService;
     constructor(assessmentsService) {
         this.assessmentsService = assessmentsService;
     }
-    create(studentId, dto, user) {
-        return this.assessmentsService.create({ ...dto, studentId }, user.id, user.gymId);
+    create(studentId, dto, user, requestedGymId) {
+        return this.assessmentsService.create({ ...dto, studentId }, user.id, resolveGymId(user, requestedGymId));
     }
-    findAllByStudent(studentId, user) {
-        return this.assessmentsService.findAllByStudent(studentId, user.gymId);
+    findAllByStudent(studentId, user, requestedGymId) {
+        return this.assessmentsService.findAllByStudent(studentId, resolveGymId(user, requestedGymId));
     }
 };
 exports.AssessmentsController = AssessmentsController;
@@ -39,8 +47,9 @@ __decorate([
     __param(0, (0, common_1.Param)('studentId')),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, current_user_decorator_1.CurrentUser)()),
+    __param(3, (0, common_1.Query)('gymId')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, create_assessment_dto_1.CreateAssessmentDto, Object]),
+    __metadata("design:paramtypes", [String, create_assessment_dto_1.CreateAssessmentDto, Object, String]),
     __metadata("design:returntype", void 0)
 ], AssessmentsController.prototype, "create", null);
 __decorate([
@@ -48,8 +57,9 @@ __decorate([
     (0, roles_decorator_1.Roles)('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER', 'RECEPTION'),
     __param(0, (0, common_1.Param)('studentId')),
     __param(1, (0, current_user_decorator_1.CurrentUser)()),
+    __param(2, (0, common_1.Query)('gymId')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:paramtypes", [String, Object, String]),
     __metadata("design:returntype", void 0)
 ], AssessmentsController.prototype, "findAllByStudent", null);
 exports.AssessmentsController = AssessmentsController = __decorate([
@@ -62,8 +72,8 @@ let AssessmentsByIdController = class AssessmentsByIdController {
     constructor(assessmentsService) {
         this.assessmentsService = assessmentsService;
     }
-    findOne(id, user) {
-        return this.assessmentsService.findOne(id, user.gymId);
+    findOne(id, user, requestedGymId) {
+        return this.assessmentsService.findOne(id, resolveGymId(user, requestedGymId));
     }
 };
 exports.AssessmentsByIdController = AssessmentsByIdController;
@@ -72,8 +82,9 @@ __decorate([
     (0, roles_decorator_1.Roles)('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER', 'RECEPTION'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, current_user_decorator_1.CurrentUser)()),
+    __param(2, (0, common_1.Query)('gymId')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:paramtypes", [String, Object, String]),
     __metadata("design:returntype", void 0)
 ], AssessmentsByIdController.prototype, "findOne", null);
 exports.AssessmentsByIdController = AssessmentsByIdController = __decorate([

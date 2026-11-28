@@ -1,9 +1,13 @@
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../../common/audit/audit.service';
+import { UpdateMyCommunicationPreferencesDto } from './dto/update-my-communication-preferences.dto';
 export declare class PortalService {
     private prisma;
-    constructor(prisma: PrismaService);
+    private audit;
+    constructor(prisma: PrismaService, audit: AuditService);
     private getStudentByUserId;
-    getProfile(userId: string): Promise<{
+    getProfile(userId: string, gymId?: string | null): Promise<{
         id: string;
         name: string | null;
         email: string | null;
@@ -19,51 +23,54 @@ export declare class PortalService {
         goal: string | null;
         level: string | null;
     }>;
-    getWorkouts(userId: string): Promise<({
+    getWorkouts(userId: string, gymId?: string | null): Promise<({
         sessions: ({
             exercises: ({
+                exercise: {
+                    id: string;
+                    name: string;
+                    level: string | null;
+                    muscleGroup: string | null;
+                    movement: string | null;
+                    videoUrl: string | null;
+                    contraindications: Prisma.JsonValue | null;
+                };
                 equipment: {
                     id: string;
                     name: string;
                     active: boolean;
                     gymId: string;
+                    videoUrl: string | null;
+                    contraindications: Prisma.JsonValue | null;
                     standardName: string | null;
                     type: string | null;
                     primaryMuscle: string | null;
-                    secondaryMuscles: import("@prisma/client/runtime/library").JsonValue | null;
+                    secondaryMuscles: Prisma.JsonValue | null;
                     movementPattern: string | null;
                     difficulty: string | null;
-                    contraindications: import("@prisma/client/runtime/library").JsonValue | null;
-                    videoUrl: string | null;
+                    catalogItemId: string | null;
+                    operationalStatus: string;
+                    operationalStatusChangedAt: Date | null;
                 } | null;
-                exercise: {
-                    id: string;
-                    name: string;
-                    level: string | null;
-                    contraindications: import("@prisma/client/runtime/library").JsonValue | null;
-                    videoUrl: string | null;
-                    muscleGroup: string | null;
-                    movement: string | null;
-                };
             } & {
                 id: string;
                 notes: string | null;
+                order: number;
+                sessionId: string;
                 exerciseId: string;
                 equipmentId: string | null;
-                order: number;
                 sets: number | null;
                 reps: string | null;
                 restSeconds: number | null;
                 suggestedLoad: string | null;
-                sessionId: string;
             })[];
         } & {
             id: string;
             name: string;
-            order: number;
-            sessionType: string | null;
-            estimatedMinutes: number | null;
             workoutId: string;
+            sessionType: string | null;
+            order: number;
+            estimatedMinutes: number | null;
         })[];
     } & {
         id: string;
@@ -74,26 +81,46 @@ export declare class PortalService {
         studentId: string;
         notes: string | null;
         assessmentId: string | null;
+        createdByAI: boolean;
+        approvedById: string | null;
         weeklyFrequency: number | null;
         startDate: Date | null;
         validUntil: Date | null;
-        createdByAI: boolean;
-        approvedById: string | null;
     })[]>;
-    getAssessments(userId: string): Promise<{
+    getWorkoutExecutions(userId: string, gymId?: string | null): Promise<{
+        id: string;
+        workoutId: string;
+        sessionId: string;
+        source: string;
+        sessionName: string;
+        workoutGoal: string | null;
+        completedSets: number;
+        completedAt: Date;
+    }[]>;
+    completeWorkoutSession(userId: string, gymId: string | null | undefined, workoutId: string, sessionId: string, requestId: string): Promise<{
+        id: string;
+        workoutId: string;
+        sessionId: string;
+        sessionName: string;
+        completedSets: number;
+        completedAt: Date;
+        source: string;
+        replayed: boolean;
+    }>;
+    getAssessments(userId: string, gymId?: string | null): Promise<{
         id: string;
         createdAt: Date;
         studentId: string;
+        evaluatorId: string | null;
         weight: number | null;
         height: number | null;
         bmi: number | null;
         bodyFatPercent: number | null;
-        measurements: import("@prisma/client/runtime/library").JsonValue | null;
-        restrictions: import("@prisma/client/runtime/library").JsonValue | null;
+        measurements: Prisma.JsonValue | null;
+        restrictions: Prisma.JsonValue | null;
         notes: string | null;
-        evaluatorId: string | null;
     }[]>;
-    getSchedules(userId: string): Promise<({
+    getSchedules(userId: string, gymId?: string | null): Promise<({
         slot: {
             id: string;
             active: boolean;
@@ -111,21 +138,49 @@ export declare class PortalService {
         date: Date;
         checkedInAt: Date | null;
     })[]>;
-    getCharges(userId: string): Promise<{
+    getCommunicationPreferences(userId: string, gymId?: string | null): Promise<{
+        studentId: string;
+        consentComm: boolean;
+        configured: boolean;
+        pushEnabled: boolean;
+        inAppEnabled: boolean;
+        emailEnabled: boolean;
+        whatsappEnabled: boolean;
+        trainingReminders: boolean;
+        paymentReminders: boolean;
+        marketing: boolean;
+    }>;
+    updateCommunicationPreferences(userId: string, dto: UpdateMyCommunicationPreferencesDto, gymId?: string | null): Promise<{
+        studentId: string;
+        consentComm: boolean;
+        configured: boolean;
+        pushEnabled: boolean;
+        inAppEnabled: boolean;
+        emailEnabled: boolean;
+        whatsappEnabled: boolean;
+        trainingReminders: boolean;
+        paymentReminders: boolean;
+        marketing: boolean;
+    }>;
+    getCharges(userId: string, gymId?: string | null): Promise<{
         id: string;
         gymId: string;
         status: import(".prisma/client").$Enums.ChargeStatus;
         studentId: string;
-        amount: number;
+        gatewayRequestId: string | null;
         subscriptionId: string | null;
-        dueDate: Date | null;
-        paymentMethod: string | null;
-        paidAt: Date | null;
+        gatewayProviderCode: string | null;
+        gatewayConnectionId: string | null;
         gatewayChargeId: string | null;
+        gatewayCheckoutExpiresAt: Date | null;
+        amount: number;
+        dueDate: Date | null;
+        paidAt: Date | null;
+        paymentMethod: string | null;
         pixQrCode: string | null;
         paymentLink: string | null;
     }[]>;
-    checkIn(userId: string): Promise<{
+    checkIn(userId: string, gymId?: string | null): Promise<{
         slot: {
             id: string;
             active: boolean;
