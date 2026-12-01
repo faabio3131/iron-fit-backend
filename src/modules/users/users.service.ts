@@ -13,6 +13,7 @@ import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { passwordPolicyViolations, refreshSessionName } from '../auth/auth-security';
 import { AuthService } from '../auth/auth.service';
+import { resolveBcryptCost } from '../../config/runtime-environment';
 import { InviteUserDto } from './dto/invite-user.dto';
 import {
   canAssignRole,
@@ -87,7 +88,7 @@ export class UsersService {
       }
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const passwordHash = await bcrypt.hash(dto.password, resolveBcryptCost());
 
     const user = await this.prisma.user.create({
       data: {

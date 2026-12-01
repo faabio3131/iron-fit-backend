@@ -4,7 +4,11 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { ProductionExceptionFilter } from './common/filters/production-exception.filter';
-import { assertRuntimeStartupConfiguration } from './config/runtime-environment';
+import {
+  assertRuntimeCryptoKeys,
+  assertRuntimeStartupConfiguration,
+  resolveBcryptCost,
+} from './config/runtime-environment';
 
 function resolveCorsOrigins(): string[] {
   const configured = (process.env.CORS_ORIGINS ?? '')
@@ -32,6 +36,8 @@ function resolveTrustProxyHops(): number {
 
 async function bootstrap() {
   const runtimeIdentity = assertRuntimeStartupConfiguration();
+  assertRuntimeCryptoKeys();
+  const bcryptCost = resolveBcryptCost();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
     rawBody: true, // Required for exact-byte Stripe signature verification.
@@ -87,6 +93,7 @@ async function bootstrap() {
       runtimeEnvironment: runtimeIdentity.runtimeEnvironment,
       buildSha: runtimeIdentity.buildSha,
       releaseVersion: runtimeIdentity.releaseVersion,
+      bcryptCost,
     }),
   );
 }

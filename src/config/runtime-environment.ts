@@ -133,3 +133,38 @@ export function assertRuntimeStartupConfiguration(
 
   return identity;
 }
+
+export const DEFAULT_BCRYPT_COST = 12;
+
+export function resolveBcryptCost(
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  const raw = (env.BCRYPT_COST ?? '').trim();
+  if (!raw) return DEFAULT_BCRYPT_COST;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 10 || value > 15) {
+    throw new Error('BCRYPT_COST deve ser inteiro entre 10 e 15');
+  }
+  return value;
+}
+
+function assert32ByteKey(env: NodeJS.ProcessEnv, key: string): void {
+  const raw = required(env, key);
+  const buffer = /^[0-9a-f]{64}$/i.test(raw)
+    ? Buffer.from(raw, 'hex')
+    : Buffer.from(raw, 'base64');
+  if (buffer.length !== 32) {
+    throw new Error(key + ' deve representar exatamente 32 bytes');
+  }
+}
+
+// MFA_ENCRYPTION_KEY and AUTH_ACTION_TOKEN_ENCRYPTION_KEY are otherwise
+// validated lazily, on first use. Requiring them here guarantees a deployment
+// missing either key refuses to boot instead of failing mid-flight on the
+// first MFA enrollment or action-token issuance.
+export function assertRuntimeCryptoKeys(
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  assert32ByteKey(env, 'MFA_ENCRYPTION_KEY');
+  assert32ByteKey(env, 'AUTH_ACTION_TOKEN_ENCRYPTION_KEY');
+}
