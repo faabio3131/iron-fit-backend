@@ -59,7 +59,10 @@ for (const legacy of [false, true]) {
       { sign: () => { jwtCalls += 1; return 'jwt'; } },
       { get: () => undefined },
       { record: async () => {} },
-      { requireVerifiedEmail: () => false },
+      {
+        requireVerifiedEmail: () => false,
+        assertRefreshAllowed: async () => undefined,
+      },
       {},
     );
     await assert.rejects(

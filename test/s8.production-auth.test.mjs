@@ -45,6 +45,7 @@ function prismaBase(overrides = {}) {
 function authService(prisma, jwt = { sign: () => 'jwt' }, securityOverrides = {}) {
   const security = {
     assertLoginAllowed: async () => undefined,
+    assertRefreshAllowed: async () => undefined,
     recordLoginFailure: async () => undefined,
     recordLoginSuccess: async () => undefined,
     requireVerifiedEmail: () => false,
