@@ -51,8 +51,8 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(200)
-  refresh(@Body() dto: RefreshTokenDto) {
-    return this.authService.refresh(dto.refreshToken);
+  refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
+    return this.authService.refresh(dto.refreshToken, requestIp(req));
   }
 
   @Post('logout')
