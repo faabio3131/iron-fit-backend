@@ -33,7 +33,7 @@
     "class-validator": "^0.14.1",
     "helmet": "8.1.0",
     "oci-common": "2.142.0",
-    "oci-secrets": "2.142.0",
+    "oci-secrets": "2.148.0",
     "oci-vault": "2.142.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
