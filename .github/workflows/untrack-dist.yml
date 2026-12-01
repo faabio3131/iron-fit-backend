@@ -1,0 +1,41 @@
+name: Untrack dist (one-shot)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  untrack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Criar branch e remover dist do tracking
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b security/a-remove-dist
+          if ! git rm -r --cached dist; then
+            echo "NADA_A_REMOVER=1" >> "$GITHUB_ENV"
+          fi
+      - name: Commit e push
+        if: env.NADA_A_REMOVER != '1'
+        run: |
+          git commit -m "chore: remove dist versionado do tracking"
+          git push -u origin security/a-remove-dist
+      - name: Abrir PR
+        if: env.NADA_A_REMOVER != '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr create \
+            --base main \
+            --head security/a-remove-dist \
+            --title "chore: remove dist versionado do tracking" \
+            --body "Remove o diretório \`dist/\` do controle de versão (mantém os arquivos no disco de quem já tem clone). Commit gerado por workflow one-shot executado no próprio repositório. Nenhum arquivo de código alterado."
