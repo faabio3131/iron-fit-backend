@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, typecheck, build, smoke e audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gym_saas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Espelha o .env de desenvolvimento exigido pelos testes smoke.
+      NODE_ENV: test
+      IRON_RUNTIME_ENV: DEV
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gym_saas?schema=public
+      REDIS_URL: redis://localhost:6379
+      # Somente CI/teste — nunca reutilizar em produção.
+      JWT_SECRET: ci_only_test_secret_0123456789abcdef0123456789
+      JWT_REFRESH_SECRET: ci_only_refresh_secret_0123456789abcdef0123456789
+      MFA_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      AUTH_ACTION_TOKEN_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências (lockfile)
+        run: npm ci
+      - name: Gerar cliente Prisma
+        run: npx prisma generate
+      - name: Lint + typecheck
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: Testes smoke
+        run: npm run test:smoke
+      - name: Gate de auditoria de dependências
+        run: npm audit --audit-level=high
+
+  audit-semanal:
+    name: Auditoria semanal de dependências
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci
+      - name: Gerar relatório npm audit
+        run: npm audit --json > .audit/npm-audit.json || true
+      - name: Resumir vulnerabilidades HIGH/CRITICAL
+        run: node scripts/ci-audit-summary.mjs .audit/npm-audit.json .audit/resumo.md
+      - name: Abrir issue com o resumo
+        if: hashFiles('.audit/resumo.md') != ''
+        uses: peter-evans/create-issue-from-file@v5
+        with:
+          title: "[Segurança] Auditoria semanal encontrou vulnerabilidades HIGH/CRITICAL"
+          content-filepath: .audit/resumo.md
+          labels: |
+            security
