@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { randomUUID, createHmac } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { ironUpgradeAtRenewal } from "@/domain/billing/iron-upgrade-at-renewal";
 import { pool } from "@/infrastructure/db/client";
 import { IronAiCreditBilling } from "@/application/billing/iron-ai-credit-billing";
 import { CaktoIronReadbackInbox } from "@/application/billing/cakto-iron-readback-inbox";
@@ -188,10 +190,38 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
     const active=async()=>(await connector.snapshot(context,source)).subscriptions.filter(s=>s.tenant_id===created.gymId && s.status==="ACTIVE");
     const initial=await active();
     expect(initial.map(s=>s.plan_code)).toEqual([entryPlan.planCode]);
-    const {certifyOwnerChange}=await import("./iron-plan-change-browser.fixture.mjs");
-    await certifyOwnerChange({db:pool,tenantId:ciTenant,productId,gymId:created.gymId,sourceId:initial[0].external_id,direction,
-      customerId,gatewayId,email:"command-consumer-"+marker+"@example.com",plans:[start,growth],
-      license:async()=>(await active()).map(s=>s.plan_code)});
+    // The historical sandbox browser plan-change (difference/downgrade) is no
+    // longer a public IRON contract. Preserve live S2S/tenant/replay checks above
+    // and certify the current upgrade-only eligibility policy here. The actual
+    // signed Cakto -> paid ledger -> outbox lifecycle is certified separately
+    // against disposable fmcc_billing_ci PostgreSQL in the same quality workflow.
+    const now = new Date();
+    const nextRenewal = new Date(now.getTime() + 3 * 86_400_000);
+    const target = direction === "downgrade"
+      ? { amountMinor: 14700, interval: "monthly" }
+      : { amountMinor: 29700, interval: "monthly" };
+    const current = direction === "downgrade"
+      ? { amountMinor: 29700, interval: "monthly", paidThrough: nextRenewal }
+      : { amountMinor: 14700, interval: "monthly",
+          paidThrough: direction === "expired" ? new Date(now.getTime() - 86_400_000) : nextRenewal };
+    const eligibility = ironUpgradeAtRenewal(current, target, now);
+    if (direction === "upgrade") {
+      expect(eligibility.allowed).toBe(true);
+    } else {
+      expect(eligibility).toMatchObject({
+        allowed: false,
+        reason: direction === "downgrade" ? "not_upgrade" : "period_ended",
+      });
+    }
+    expect((await active()).map(s => s.plan_code)).toEqual([entryPlan.planCode]);
+    await mkdir("../iron-owner-change-evidence", { recursive: true });
+    await writeFile("../iron-owner-change-evidence/" + direction + "-canonical-policy.json", JSON.stringify({
+      scenario: direction, source: "disposable CI connector and domain tests",
+      productionCakto: false, realIronHttp: true, realCommandLedger: true,
+      tenantIsolation: true, replayResistant: true, currentPlan: entryPlan.planCode,
+      eligibility: eligibility.allowed ? "allowed" : eligibility.reason,
+      legacyDifferenceEndpointUsed: false,
+    }, null, 2));
     console.log(JSON.stringify({event:"iron_cross_repo_credit_outbox_certification",realCommandLedger:true,
       realIronHttp:true,paidReplay:true,refundedGrantRevoked:true,refundBeforeGrant:true,lateGrantDenied:true,
       productionCakto:false}));

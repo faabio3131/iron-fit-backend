@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
-import { IsOptional, IsUUID, Matches } from 'class-validator';
+import { IsUUID, Matches } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -13,15 +13,6 @@ class OwnerCheckoutDto {
 
   @IsUUID()
   requestId: string;
-}
-
-class OwnerPlanChangeDto {
-  @Matches(/^[A-Z][A-Z0-9_]{1,63}$/)
-  targetPlanCode: string;
-
-  @IsOptional()
-  @Matches(/^[0-9a-f]{64}$/)
-  termsHash?: string;
 }
 
 class OwnerReceiptDto {
@@ -48,12 +39,6 @@ export class IronCommercialCheckoutController {
   @Get('current')
   current(@CurrentUser() user: any) {
     return this.checkout.readCurrent(user?.activeGymId ?? user?.gymId);
-  }
-
-  @Roles('OWNER')
-  @Post('plan-change')
-  planChange(@CurrentUser() user: any, @Body() dto: OwnerPlanChangeDto) {
-    return this.checkout.planChange(user?.activeGymId ?? user?.gymId, user?.id, dto.targetPlanCode, dto.termsHash);
   }
 
   @Roles('OWNER')
