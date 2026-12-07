@@ -12,6 +12,7 @@ import {
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuditService } from '../../common/audit/audit.service';
+import { resolveBcryptCost } from '../../config/runtime-environment';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   decryptMfaSecret,
@@ -205,6 +206,42 @@ export class AuthSecurityService {
     await this.consumeBucket('AUTH_RECOVERY_EMAIL', email, 3, HOUR, HOUR);
   }
 
+  async assertRefreshAllowed(ipAddress?: string | null) {
+    // Refresh rotates tokens on every call, so legitimate clients hit this
+    // endpoint regularly (access-token TTL). The per-IP cap is deliberately
+    // generous to tolerate NAT'd academy networks while still bounding the
+    // database churn an invalid-token flood can cause. The block window is
+    // shorter than the other auth buckets to limit the blast radius of a
+    // NAT-wide lock.
+    await this.consumeBucket(
+      'AUTH_REFRESH_IP',
+      ipAddress || 'unknown',
+      900,
+      15 * MINUTE,
+      5 * MINUTE,
+    );
+  }
+
+  async assertStepUpAllowed(userId: string) {
+    // Every step-up attempt costs a bcrypt comparison. Capping per user (the
+    // only identity available after JWT validation) stops credential guessing
+    // through a stolen access token without depending on the client IP.
+    await this.consumeBucket(
+      'AUTH_STEPUP_USER',
+      userId || 'unknown',
+      30,
+      15 * MINUTE,
+      15 * MINUTE,
+    );
+  }
+
+  bcryptCost(): number {
+    // Single source of truth: same validation applied at boot, fed by config.
+    return resolveBcryptCost({
+      BCRYPT_COST: this.config.get<string>('BCRYPT_COST'),
+    });
+  }
+
   assertPasswordPolicy(password: string) {
     const violations = passwordPolicyViolations(password);
     if (violations.length > 0) {
@@ -293,6 +330,7 @@ export class AuthSecurityService {
     mfaCode?: string,
     recoveryCode?: string,
   ) {
+    await this.assertStepUpAllowed(userId);
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !user.active) throw new UnauthorizedException('Reautenticação inválida');
     const passwordOk = await bcrypt.compare(currentPassword, user.passwordHash);

@@ -290,7 +290,8 @@ export class AuthService {
     };
   }
 
-  async refresh(refreshToken: string) {
+  async refresh(refreshToken: string, ipAddress?: string | null) {
+    await this.security.assertRefreshAllowed(ipAddress);
     const { sessionId, secret } = this.parseRefreshToken(refreshToken);
     const session = await this.prisma.session.findUnique({ where: { id: sessionId } });
     const presentedHash = hashOpaqueToken(secret);
@@ -479,7 +480,7 @@ export class AuthService {
 
   async confirmPasswordReset(token: string, newPassword: string) {
     this.security.assertPasswordPolicy(newPassword);
-    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const passwordHash = await bcrypt.hash(newPassword, this.security.bcryptCost());
     const now = new Date();
 
     return this.prisma.$transaction(async (tx) => {
@@ -612,7 +613,7 @@ export class AuthService {
       recoveryCode,
     );
     this.security.assertPasswordPolicy(newPassword);
-    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const passwordHash = await bcrypt.hash(newPassword, this.security.bcryptCost());
     const now = new Date();
 
     await this.prisma.$transaction(async (tx) => {
