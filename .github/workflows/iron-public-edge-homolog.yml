@@ -51,7 +51,7 @@ jobs:
       IRON_EDGE_PREFLIGHT_TIMEOUT_MS: '15000'
     steps:
       - name: Checkout official backend read-only public edge preflight
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
