@@ -132,3 +132,22 @@ Somente então a UI “Assinatura IRON” poderá reativar ações comerciais at
 
 ### CURRENT — recibos oficiais de pagamento
 Cakto documenta POST /public_api/orders/{id}/resend_approved_email/ (https://docs.cakto.com.br/api-reference/orders/resend-approved-email), com escopo write orders, restrito a pedidos pagos, enviado exclusivamente ao endereço original do pedido, sem alterar acesso. Candidatas #218/#277/#132 implementam este fluxo. OWNER/JWT/step-up, tenant derivado da sessão, ID de fatura opaco, validação no ledger de produto, evento assinado e gateway ativo, cooldown de 2 min e máximo 5 tentativas/h por academia, replay bloqueado; resposta confirma aceitação e não entrega nem liquidação. Credenciais Cakto `FMCC_CAKTO_RECEIPT_CLIENT_ID/SECRET` permanecem no Command/Vault. Falha incerta não dispara novo envio automático. Recibo de pagamento distinto de documento fiscal. Fonte: https://ajuda.cakto.com.br/pt-br/articles/102-por-que-nao-recebi-o-e-mail-da-cakto. Certificação interna no HEAD novo requerida, entrega física externa.
+
+---
+
+## 2026-12-07 — Adendo à decisão comercial de 27/11/2026: upgrade na janela de renovação, ativação imediata (Alternativa A)
+
+**Autoridade:** decisão comercial explícita do proprietário, de 07/12/2026, que esclarece a política aprovada em 27/11/2026. Este adendo prevalece sobre interpretações anteriores de que os novos entitlements deveriam aguardar a data da renovação. O FM Command continua sendo a única autoridade de billing FM Tecnologia → academia; o IRON aplica os entitlements mediante evento governado. Não altera o Financeiro Academia → aluno.
+
+1. **Janela e elegibilidade:** oferecer somente upgrade para plano de preço superior do mesmo ciclo (`monthly` → `monthly` ou `yearly` → `yearly`), durante os **5 dias imediatamente anteriores** a `paidThrough`. Downgrade, migração de ciclo e troca por plano de igual ou menor valor não são permitidos por essa política.
+2. **Contratação e pagamento:** contratar o **preço integral do novo plano** pelo checkout Cakto vinculado à fatura canônica do FM Command. Não há prorrata nem cobrança da diferença entre preços.
+3. **Ativação de direitos:** **após confirmação e reconciliação financeira válida no FM Command**, liberar **imediatamente** no IRON as cotas e funcionalidades do novo plano por meio do outbox e da transição governada da licença. A simples abertura do checkout, pagamento pendente ou notificação não validada não concede direitos.
+4. **Recorrência substituída:** encerrar a recorrência do plano anterior, com cancelamento governado e idempotente junto à Cakto, para impedir renovação/cobrança duplicada; preservar a evidência e o tratamento de falhas/retries sem presumir sucesso externo.
+5. **Período financeiro:** o ciclo pago do plano superior começa **somente** ao final do período já pago da assinatura substituída (`superseded.paidThrough`), preservando os dias remanescentes. A ativação antecipada das cotas é benefício comercial intencional e **não** encurta nem reinicia o período pago anterior.
+6. **Convenção de duração:** a decisão comercial menciona “30 ou 365 dias” para as modalidades mensal/anual. O CURRENT do FM Command utiliza **1 ou 12 meses calendário** (`setUTCMonth`); não converter essa regra técnica para dias fixos sem decisão explícita e testes de borda de calendário.
+
+**Fonte de decisão canônica:** [FM Command — registro do adendo da decisão comercial](https://github.com/faabio3131/FM-CONTROL-CENTER/blob/docs/iron-upgrade-ativacao-imediata-20261207/docs/IRON_COMMERCIAL_DECISION_2026-11-27_IMMEDIATE_UPGRADE.md).
+
+**Rastreabilidade do CURRENT:** `src/domain/billing/iron-upgrade-at-renewal.ts` (elegibilidade); `src/application/billing/cakto-iron-product-billing.ts` (pagamento/ledger/outbox); `src/application/billing/iron-entitlement-outbox-worker.ts` (entrega); `src/application/billing/iron-superseded-cancel-worker.ts` (recorrência); `iron-fit-backend/src/modules/product-entitlements/tenant-product-subscription-lifecycle.service.ts` (entitlement); `FM-CONTROL-CENTER/tests/iron-upgrade-at-renewal.integration.test.ts` (asserções históricas).
+
+**Gate de certificação:** política registrada e compatível com o fluxo do código examinado, **não** equivalendo a compra real, confirmação Cakto em produção, CI atual PASS, deploy Contabo ou certificação comercial E2E. Macro P/P3 permanece OPEN até evidência externa e operacional.
