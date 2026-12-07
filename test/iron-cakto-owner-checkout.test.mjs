@@ -240,25 +240,55 @@ test('receipt resend uses authenticated gym, actor and original invoice, never a
   }finally{globalThis.fetch=oldFetch;restore();}
 });
 
-test('owner reviews and requests only the current gym quote, without local activation', async () => {
-  const restore = setEnv(), oldFetch = globalThis.fetch, actorId = randomUUID();
-  const service = new IronCommercialCheckoutService({tenantProductSubscription:{findFirst:async query => {
-    assert.deepEqual(query.where,{gymId});
-    return {id:subscriptionId,status:'ACTIVE'};
-  }}});
-  const termsHash='b'.repeat(64);
-  globalThis.fetch = async (url, init) => {
-    assert.equal(String(url),'https://app.fmcommand.com.br/api/internal/iron/commerce/plan-change');
-    const body=JSON.parse(init.body);
-    assert.deepEqual(body,{gymId,actorId,expectedSubscriptionId:subscriptionId,targetPlanCode:'GROWTH',termsHash});
-    return Response.json({gymId,targetPlanCode:'GROWTH',amountDueNowMinor:15000,renewalMinor:29700,
-      interval:'monthly',effectiveOn:'DIFFERENCE_PAYMENT_CONFIRMED',renewalAt:'2026-12-01T00:00:00Z',
-      termsHash,status:'awaiting_authorization',requestId});
-  };
+test('canonical checkout relays business conflicts as 409 without trusting upstream error bodies', async () => {
+  const restore = setEnv(), oldFetch = globalThis.fetch;
+  const service = new IronCommercialCheckoutService(active);
+  let requests = 0;
   try {
-    const result=await service.planChange(gymId,actorId,'GROWTH',termsHash);
-    assert.equal(result.requestId,requestId);
-    globalThis.fetch=async()=>new Response(null,{status:409});
-    await assert.rejects(service.planChange(gymId,actorId,'GROWTH',termsHash),e=>e.getStatus?.()===409);
-  } finally {globalThis.fetch=oldFetch;restore();}
+    globalThis.fetch = async (url, init) => {
+      requests++;
+      assert.equal(url, process.env[URL_KEY]);
+      assert.equal(init.method, 'POST');
+      assert.deepEqual(JSON.parse(init.body), {
+        gymId, expectedSubscriptionId: subscriptionId, planCode: 'IRON_GROWTH_M_2026', idempotencyKey: requestId,
+      });
+      return new Response(JSON.stringify({
+        error: 'billing.iron_upgrade_window_not_open',
+        gymId: 'foreign-tenant-should-not-leak',
+        internalProviderSecret: 'do-not-expose',
+      }), { status: 409 });
+    };
+    await assert.rejects(() => service.prepare(gymId, 'IRON_GROWTH_M_2026', requestId), (error) => {
+      assert.equal(error.getStatus?.(), 409);
+      assert.doesNotMatch(error.message, /foreign-tenant|internalProviderSecret/);
+      return true;
+    });
+    assert.equal(requests, 1);
+    globalThis.fetch = async () => { requests++; return new Response('{}', { status: 503 }); };
+    await assert.rejects(() => service.prepare(gymId, 'IRON_GROWTH_M_2026', requestId),
+      (error) => error.getStatus?.() === 503);
+    assert.equal(requests, 2);
+    await assert.rejects(() => service.prepare('foreign', 'IRON_GROWTH_M_2026', requestId),
+      (error) => error.getStatus?.() === 400);
+    assert.equal(requests, 2);
+  } finally { globalThis.fetch = oldFetch; restore(); }
+});
+
+test('obsolete plan-change route is absent while OWNER checkout retains JWT, role and step-up guards', () => {
+  const { IronCommercialCheckoutController } =
+    require('../dist/src/modules/commercial/iron-commercial-checkout.controller.js');
+  const { PATH_METADATA, GUARDS_METADATA } = require('@nestjs/common/constants');
+  const { JwtAuthGuard } = require('../dist/src/common/guards/jwt-auth.guard.js');
+  const { RolesGuard } = require('../dist/src/common/guards/roles.guard.js');
+  const { StepUpGuard } = require('../dist/src/modules/auth/guards/step-up.guard.js');
+  const proto = IronCommercialCheckoutController.prototype;
+  assert.equal(typeof proto.planChange, 'undefined');
+  assert.equal(typeof IronCommercialCheckoutService.prototype.planChange, 'undefined');
+  assert.equal(Reflect.getMetadata(PATH_METADATA, IronCommercialCheckoutController), 'commercial/billing');
+  assert.deepEqual(Reflect.getMetadata(GUARDS_METADATA, IronCommercialCheckoutController),
+    [JwtAuthGuard, RolesGuard, StepUpGuard]);
+  assert.equal(Reflect.getMetadata(PATH_METADATA, proto.prepare), 'checkout');
+  assert.deepEqual(Reflect.getMetadata('roles', proto.prepare), ['OWNER']);
+  assert.equal(Reflect.getMetadata(PATH_METADATA, proto.resendReceipt), 'receipt/resend');
+  assert.deepEqual(Reflect.getMetadata('roles', proto.resendReceipt), ['OWNER']);
 });
