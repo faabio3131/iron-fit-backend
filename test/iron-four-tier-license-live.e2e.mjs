@@ -51,22 +51,23 @@ test('actual NestJS+PostgreSQL IRON exposes four immutable canonical tiers witho
   const ownerSession=await login('quota-'+suffix+'@example.com',process.env.B6_OWNER_PASSWORD);
   const enroll=(label,expected)=>request('/students',{method:'POST',token:ownerSession.access_token,expected,body:{name:'QA '+label,email:label+'-'+suffix+'@example.com'}});
   const originalTrial=await prisma.tenantProductSubscription.findUniqueOrThrow({where:{id:owner.subscriptionId}});
-  const expiredAt=new Date(Date.now()-1000);
+  const expiredAt=new Date(Date.now()-60_000);
+  const expiredFrom=new Date(expiredAt.getTime()-86_400_000);
   // Isolated DB only: verify expiry before any status materializer runs.
-  await prisma.tenantProductSubscription.update({where:{id:owner.subscriptionId},data:{effectiveUntil:expiredAt}});
+  await prisma.tenantProductSubscription.update({where:{id:owner.subscriptionId},data:{effectiveFrom:expiredFrom,effectiveUntil:expiredAt}});
   try {
     const count=await prisma.student.count({where:{gymId:owner.gymId}});
     await enroll('expired-trial',403);
     assert.equal(await prisma.student.count({where:{gymId:owner.gymId}}),count);
     assert.equal(await prisma.user.count({where:{email:'expired-trial-'+suffix+'@example.com'}}),0);
   } finally {
-    await prisma.tenantProductSubscription.update({where:{id:owner.subscriptionId},data:{effectiveUntil:originalTrial.effectiveUntil}});
+    await prisma.tenantProductSubscription.update({where:{id:owner.subscriptionId},data:{effectiveFrom:originalTrial.effectiveFrom,effectiveUntil:originalTrial.effectiveUntil}});
   }
   // Provenance remains authoritative even if the stored grant window is inconsistent.
   const provision=await prisma.commercialTrialProvisioning.findFirstOrThrow({where:{gymId:owner.gymId}});
-  await prisma.commercialTrialProvisioning.update({where:{requestId:provision.requestId},data:{trialEndsAt:expiredAt}});
+  await prisma.commercialTrialProvisioning.update({where:{requestId:provision.requestId},data:{trialStartedAt:expiredFrom,trialEndsAt:expiredAt}});
   try { await enroll('expired-provenance',403); }
-  finally { await prisma.commercialTrialProvisioning.update({where:{requestId:provision.requestId},data:{trialEndsAt:provision.trialEndsAt}}); }
+  finally { await prisma.commercialTrialProvisioning.update({where:{requestId:provision.requestId},data:{trialStartedAt:provision.trialStartedAt,trialEndsAt:provision.trialEndsAt}}); }
   await enroll('valid-trial',201);
   const before=await call('/snapshot');
   assert.equal(before.status,200);
