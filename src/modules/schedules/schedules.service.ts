@@ -4,23 +4,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateScheduleSlotDto } from './dto/create-schedule-slot.dto';
 import { BookStudentDto } from './dto/book-student.dto';
 
-// A reservation belongs to a civil date, not to the time of an HTTP request.
-// The calendar clients use YYYY-MM-DD or a UTC ISO representation of that day.
-// Never reinterpret a non-UTC offset as a different calendar occurrence.
-export function bookingCivilDay(value: string): { start: Date; end: Date } {
-  if (typeof value !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|\+00:00))?$/.test(value)) {
-    throw new BadRequestException('Data de agendamento inválida; informe AAAA-MM-DD ou data ISO UTC');
-  }
-  const day = value.slice(0, 10);
-  const start = new Date(day + 'T00:00:00.000Z');
-  if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0, 10) !== day) {
-    throw new BadRequestException('Data de agendamento inválida');
-  }
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 1);
-  return { start, end };
-}
+import { bookingCivilDay } from '../../common/time/booking-civil-day';
+export { bookingCivilDay } from '../../common/time/booking-civil-day';
 
 @Injectable()
 export class SchedulesService {

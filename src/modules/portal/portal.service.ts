@@ -3,6 +3,7 @@ import { Injectable, NotFoundException, BadRequestException, ConflictException }
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
+import { gymBookingCivilDay } from '../../common/time/booking-civil-day';
 import { UpdateMyCommunicationPreferencesDto } from './dto/update-my-communication-preferences.dto';
 
 @Injectable()
@@ -365,19 +366,25 @@ export class PortalService {
       throw new BadRequestException('Matrícula inativa não permite check-in');
     }
 
-    const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // Resolve the tenant's current timezone within the same serializable
+        // snapshot as the booking and audit. Never use the server's civil day.
+        const gym = await tx.gym.findUnique({
+          where: { id: s.gymId },
+          select: { timezone: true },
+        });
+        if (!gym) throw new NotFoundException('Academia não encontrada');
+        const now = new Date();
+        const { start: startOfDay, end: nextDay } = gymBookingCivilDay(now, gym.timezone);
+        const day = { gte: startOfDay, lt: nextDay };
         const booking = await tx.studentSchedule.findFirst({
           where: {
             studentId: s.id,
             student: { gymId: s.gymId, userId, status: 'ACTIVE' },
             slot: { gymId: s.gymId },
             status: 'SCHEDULED',
-            date: { gte: startOfDay, lte: endOfDay },
+            date: day,
           },
           include: { slot: true },
         });
@@ -395,8 +402,9 @@ export class PortalService {
             status: 'SCHEDULED',
             student: { gymId: s.gymId, userId, status: 'ACTIVE' },
             slot: { gymId: s.gymId },
+            date: day,
           },
-          data: { status: 'CHECKED_IN', checkedInAt: new Date() },
+          data: { status: 'CHECKED_IN', checkedInAt: now },
           include: { slot: true },
         });
 
@@ -407,7 +415,7 @@ export class PortalService {
           entity: 'StudentSchedule',
           entityId: updated.id,
           previous: { status: 'SCHEDULED' },
-          next: { status: updated.status, checkedInAt: updated.checkedInAt },
+          next: { status: updated.status, checkedInAt: now.toISOString(), civilDay: startOfDay.toISOString().slice(0, 10), timezone: gym.timezone },
         }, tx);
 
         return updated;
