@@ -1,5 +1,5 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { DashboardService } from './dashboard.service';
+import { DashboardService, parseDashboardDays } from './dashboard.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -33,25 +33,25 @@ export class DashboardController {
   @UseGuards(StepUpGuard)
   @Roles('SUPER_ADMIN', 'OWNER')
   getRevenue(@CurrentUser() user: any, @Query('days') days: string = '30') {
-    return this.dashboardService.getRevenueByDay(user.gymId, parseInt(days, 10) || 30);
+    return this.dashboardService.getRevenueByDay(user.activeGymId ?? user.gymId, parseDashboardDays(days));
   }
 
   @Get('attendance')
   @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')
   getAttendance(@CurrentUser() user: any, @Query('days') days: string = '7') {
-    return this.dashboardService.getAttendance(user.gymId, parseInt(days, 10) || 7);
+    return this.dashboardService.getAttendance(user.activeGymId ?? user.gymId, parseDashboardDays(days));
   }
 
   @Get('overdue')
   @UseGuards(StepUpGuard)
   @Roles('SUPER_ADMIN', 'OWNER')
   getOverdue(@CurrentUser() user: any) {
-    return this.dashboardService.getOverdueCharges(user.gymId);
+    return this.dashboardService.getOverdueCharges(user.activeGymId ?? user.gymId);
   }
 
   @Get('birthdays')
   @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')
   getBirthdays(@CurrentUser() user: any, @Query('days') days: string = '30') {
-    return this.dashboardService.getUpcomingBirthdays(user.gymId, parseInt(days, 10) || 30);
+    return this.dashboardService.getUpcomingBirthdays(user.activeGymId ?? user.gymId, parseDashboardDays(days));
   }
 }

@@ -1,7 +1,24 @@
 import { publicUserSelect } from '../../common/security/public-user-select';
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { tenantChargeReadSelect } from '../financial/charge-read-model';
+
+// At most one civil year per dashboard query; reject invalid windows before any DB read.
+const MAX_DASHBOARD_DAYS = 366;
+
+export function validateDashboardDays(days: number): number {
+  if (!Number.isSafeInteger(days) || days < 1 || days > MAX_DASHBOARD_DAYS) {
+    throw new BadRequestException('Período do painel inválido; informe de 1 a 366 dias');
+  }
+  return days;
+}
+
+export function parseDashboardDays(value: string): number {
+  if (typeof value !== 'string' || !/^[0-9]{1,3}$/.test(value)) {
+    throw new BadRequestException('Período do painel inválido; informe de 1 a 366 dias');
+  }
+  return validateDashboardDays(Number(value));
+}
 
 @Injectable()
 export class DashboardService {
@@ -109,6 +126,7 @@ export class DashboardService {
   }
 
   async getRevenueByDay(userGymId?: string, days: number = 30) {
+    validateDashboardDays(days);
     const since = new Date();
     since.setDate(since.getDate() - days - 1);
 
@@ -139,6 +157,8 @@ export class DashboardService {
   }
 
   async getAttendance(userGymId?: string, days: number = 7) {
+    const gym = this.gymFilter(userGymId);
+    validateDashboardDays(days);
     const since = new Date();
     since.setDate(since.getDate() - days - 1);
 
@@ -146,8 +166,9 @@ export class DashboardService {
       where: {
         status: 'CHECKED_IN',
         checkedInAt: { gte: since },
-        ...(userGymId ? { student: { gymId: userGymId } } : {}),
-      } as any,
+        student: gym,
+        slot: gym,
+      },
       select: { checkedInAt: true },
     });
 
@@ -182,6 +203,7 @@ export class DashboardService {
   }
 
   async getUpcomingBirthdays(userGymId?: string, days: number = 30) {
+    validateDashboardDays(days);
     const now = new Date();
     const students = await this.prisma.student.findMany({
       where: {
