@@ -332,12 +332,30 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     nonce,
     timestamp: Date.now(),
   };
-  const allowed = (await request('/access/scan', {
-    method: 'POST',
-    expected: 201,
-    body: scan,
+  const assertScanAudit = async (decision) => {
+    assert.ok(decision.eventId);
+    const event = await prisma.accessEvent.findUniqueOrThrow({ where: { id: decision.eventId } });
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { gymId: a.trial.gymId, entity: 'AccessEvent', entityId: event.id, action: 'ACCESS_DECISION_RECORDED' },
+    });
+    assert.equal(event.gymId, a.trial.gymId);
+    assert.equal(event.allowed, decision.allowed);
+    assert.equal(event.denialReason, decision.denialReason);
+    assert.equal(audit.next.allowed, decision.allowed);
+    assert.equal(audit.next.denialReason, decision.denialReason);
+  };
+  const freshScan = async (changes = {}) => (await request('/access/scan', {
+    method: 'POST', expected: 201,
+    body: { ...scan, nonce: `b6-${randomUUID()}`, timestamp: Date.now(), ...changes },
   })).payload;
-  assert.equal(allowed.allowed, true);
+  // A profile alone is not a paid/eligible membership. Preserve the old
+  // scenario as a negative HTTP assertion, instead of bypassing policy.
+  const noPlan = (await request('/access/scan', {
+    method: 'POST', expected: 201, body: scan,
+  })).payload;
+  assert.equal(noPlan.allowed, false);
+  assert.equal(noPlan.denialReason, 'Plano do aluno não elegível');
+  await assertScanAudit(noPlan);
   const replay = (await request('/access/scan', {
     method: 'POST',
     expected: 201,
@@ -345,6 +363,7 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
   })).payload;
   assert.equal(replay.allowed, false);
   assert.equal(replay.denialReason, 'Replay detectado');
+  await assertScanAudit(replay);
 
   await request('/financial/accounts', {
     method: 'POST',
@@ -423,6 +442,75 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     expected: 200,
     body: { accountId: account.id, paymentMethod: 'PIX' },
   });
+
+  // The same real QR now authorizes only after the canonical membership and
+  // settlement exist. Both outcomes must have matching durable audit rows.
+  const allowed = await freshScan();
+  assert.equal(allowed.allowed, true);
+  assert.equal(allowed.student.id, created.id);
+  await assertScanAudit(allowed);
+
+  const concurrentNonce = `b6-${randomUUID()}`;
+  const concurrent = await Promise.all([
+    freshScan({ nonce: concurrentNonce }), freshScan({ nonce: concurrentNonce }),
+  ]);
+  assert.equal(concurrent.filter(x => x.allowed).length, 1);
+  assert.equal(concurrent.find(x => !x.allowed).denialReason, 'Replay detectado');
+  for (const result of concurrent) await assertScanAudit(result);
+  assert.equal(await prisma.accessScanNonce.count({ where: { deviceId: device.id, nonce: concurrentNonce } }), 1);
+
+  // Disposable PostgreSQL fault injection with restoration, not a real
+  // suspension/payment. The canonical QR decision must be denied.
+  await prisma.gym.update({ where: { id: a.trial.gymId }, data: { active: false } });
+  try {
+    const inactiveGym = await freshScan();
+    assert.equal(inactiveGym.allowed, false);
+    assert.equal(inactiveGym.denialReason, 'Academia inativa');
+    await assertScanAudit(inactiveGym);
+  } finally {
+    await prisma.gym.update({ where: { id: a.trial.gymId }, data: { active: true } });
+  }
+  const previousBilling = await prisma.subscription.findUniqueOrThrow({ where: { id: plan.id } });
+  await prisma.subscription.update({ where: { id: plan.id }, data: { nextBillingAt: new Date(Date.now() - DAY) } });
+  try {
+    const expired = await freshScan();
+    assert.equal(expired.allowed, false);
+    assert.equal(expired.denialReason, 'Plano do aluno não elegível');
+    await assertScanAudit(expired);
+  } finally {
+    await prisma.subscription.update({ where: { id: plan.id }, data: { nextBillingAt: previousBilling.nextBillingAt } });
+  }
+  const overdue = await prisma.charge.create({ data: {
+    gymId: a.trial.gymId, studentId: created.id, subscriptionId: plan.id,
+    amount: 14990, dueDate: new Date(Date.now() - DAY), status: 'PENDING',
+  } });
+  try {
+    const denied = await freshScan();
+    assert.equal(denied.allowed, false);
+    assert.equal(denied.denialReason, 'Mensalidade vencida: procure a recepção');
+    await assertScanAudit(denied);
+  } finally {
+    await prisma.charge.delete({ where: { id: overdue.id } });
+  }
+
+  const otherDevice = await prisma.accessDevice.create({
+    data: { gymId: b.trial.gymId, name: 'B6 Gate B', type: 'QR_CODE', active: true },
+  });
+  const otherToken = (await request(`/access/devices/${otherDevice.id}/token`, {
+    method: 'POST', token: b.owner.access_token, expected: 201,
+  })).payload;
+  const foreign = await freshScan({ deviceId: otherDevice.id, deviceToken: otherToken.deviceToken });
+  assert.equal(foreign.allowed, false);
+  assert.equal(foreign.denialReason, 'Credencial inválida');
+  assert.equal(foreign.student, null);
+  const foreignEvent = await prisma.accessEvent.findUniqueOrThrow({ where: { id: foreign.eventId } });
+  assert.equal(foreignEvent.gymId, b.trial.gymId);
+  assert.equal(foreignEvent.studentId, null);
+  const foreignAudit = await prisma.auditLog.findFirstOrThrow({
+    where: { gymId: b.trial.gymId, entity: 'AccessEvent', entityId: foreign.eventId, action: 'ACCESS_DECISION_RECORDED' },
+  });
+  assert.equal(foreignAudit.next.studentId, null);
+  assert.equal(foreignAudit.next.allowed, false);
 
   // Tenant B can access its own ledger, but never see tenant A's settled charge.
   await request('/auth/step-up', {
