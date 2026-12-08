@@ -288,6 +288,45 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     },
   });
 
+  // A deterministic opposite-to-UTC local date, on a disposable academy.
+  // Choose a timezone with a safe margin from midnight at the current hour.
+  const selfNow = new Date();
+  const selfZone = selfNow.getUTCHours() < 11 ? 'Etc/GMT+12' : 'Pacific/Kiritimati';
+  const utcKey = selfNow.toISOString().slice(0, 10);
+  const localKey = new Intl.DateTimeFormat('en-CA', { timeZone: selfZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(selfNow);
+  assert.notEqual(localKey, utcKey);
+  const originalGym = await prisma.gym.findUniqueOrThrow({ where: { id: a.trial.gymId } });
+  const makeSelfBooking = async (key) => {
+    const day = new Date(key + 'T00:00:00.000Z');
+    const selfSlot = (await request('/schedule-slots', {
+      method: 'POST', token: a.owner.access_token, expected: 201,
+      body: { weekday: day.getUTCDay(), startTime: '06:00', endTime: '07:00', capacity: 2, active: true },
+    })).payload;
+    return (await request('/schedules', { method: 'POST', token: reception.access_token, expected: 201,
+      body: { studentId: created.id, slotId: selfSlot.id, date: key } })).payload;
+  };
+  await prisma.gym.update({ where: { id: a.trial.gymId }, data: { timezone: selfZone } });
+  try {
+    const localBooking = await makeSelfBooking(localKey);
+    const utcBooking = await makeSelfBooking(utcKey);
+    const selfResult = (await request('/me/check-in', { method: 'POST', token: student.access_token, expected: 201 })).payload;
+    assert.equal(selfResult.id, localBooking.id);
+    assert.equal(selfResult.status, 'CHECKED_IN');
+    const persisted = await prisma.studentSchedule.findUniqueOrThrow({ where: { id: localBooking.id } });
+    assert.equal(persisted.checkedInAt.toISOString(), selfResult.checkedInAt);
+    assert.equal((await prisma.studentSchedule.findUniqueOrThrow({ where: { id: utcBooking.id } })).status, 'SCHEDULED');
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: {
+      gymId: a.trial.gymId, entity: 'StudentSchedule', entityId: localBooking.id, action: 'STUDENT_SELF_CHECK_IN',
+    } });
+    assert.equal(audit.next.checkedInAt, selfResult.checkedInAt);
+    assert.equal(audit.next.civilDay, localKey);
+    assert.equal(audit.next.timezone, selfZone);
+    await request('/me/check-in', { method: 'POST', token: student.access_token, expected: 400 });
+    assert.equal(await prisma.auditLog.count({ where: { entityId: localBooking.id, action: 'STUDENT_SELF_CHECK_IN' } }), 1);
+  } finally {
+    await prisma.gym.update({ where: { id: a.trial.gymId }, data: { timezone: originalGym.timezone } });
+  }
+
   const slot = (await request('/schedule-slots', {
     method: 'POST',
     token: a.owner.access_token,

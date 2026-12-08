@@ -38,3 +38,9 @@ A data de `POST /schedules` identifica o dia civil do horário recorrente, não 
 - Não altera dados históricos, não cria migration, nem presume reconciliação de reservas antigas já duplicadas ou timestamps de origem ambígua. Eventual análise e saneamento de dados reais são operações separadas, sem exclusão automática.
 - O fuso para determinar o dia atual do check-in e a regra de sobreposição entre slots distintos são assuntos separados; não introduz restrições comerciais/operacionais novas nesta correção.
 - Regressões de calendário, concorrência real HTTP/PostgreSQL e isolamento adicionadas. CI da candidata pendente.
+
+## 08/12/2026 — Dia civil do auto check-in (A03-06 / IF-P1-01)
+
+O auto check-in `POST /me/check-in` deriva o dia atual do fuso IANA configurado em `Gym.timezone`, lido no mesmo snapshot Serializable da reserva. Não usa o fuso do servidor ou do dispositivo do aluno. A reserva usa o dia civil codificado em UTC (não o instante de meia-noite local): intervalo [00:00Z, 00:00Z do dia seguinte), incluindo o último milissegundo e registros legados. O mesmo predicado é aplicado à consulta e à mutação condicional. Fuso inválido é rejeitado sem fallback silencioso. `checkedInAt` continua sendo o instante real UTC, e o evento `STUDENT_SELF_CHECK_IN` registra ISO 8601, dia civil e fuso, na mesma transação. Preservados matrícula ativa, isolamento tenant/user, proteção de concorrência e rollback da auditoria. O registro manual por ID da recepção e a política de elegibilidade de acesso físico não são redefinidos nesta etapa. Não altera reservas históricas nem exige migration.
+
+Testes incluem virada UTC/local, UTC+14, horário de verão, ano bissexto, fuso inválido, limite exclusivo e E2E HTTP/PostgreSQL de duas datas diferentes. CI da candidata pendente.
