@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { fixtureCnpj } from './fixture-cnpj.mjs';
-import { BASE, request } from '../scripts/b6-e2e-lib.mjs';
+import { BASE, request, login } from '../scripts/b6-e2e-lib.mjs';
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
 
 const url=BASE+'/control-plane/fmcc';
 const tiers={
@@ -46,6 +48,26 @@ test('actual NestJS+PostgreSQL IRON exposes four immutable canonical tiers witho
     gymName:'QA Plan Gym '+suffix,cnpj:fixtureCnpj(),timezone:'America/Sao_Paulo',
   }})).payload;
   assert.ok(owner.gymId&&owner.subscriptionId);
+  const ownerSession=await login('quota-'+suffix+'@example.com',process.env.B6_OWNER_PASSWORD);
+  const enroll=(label,expected)=>request('/students',{method:'POST',token:ownerSession.access_token,expected,body:{name:'QA '+label,email:label+'-'+suffix+'@example.com'}});
+  const originalTrial=await prisma.tenantProductSubscription.findUniqueOrThrow({where:{id:owner.subscriptionId}});
+  const expiredAt=new Date(Date.now()-1000);
+  // Isolated DB only: verify expiry before any status materializer runs.
+  await prisma.tenantProductSubscription.update({where:{id:owner.subscriptionId},data:{effectiveUntil:expiredAt}});
+  try {
+    const count=await prisma.student.count({where:{gymId:owner.gymId}});
+    await enroll('expired-trial',403);
+    assert.equal(await prisma.student.count({where:{gymId:owner.gymId}}),count);
+    assert.equal(await prisma.user.count({where:{email:'expired-trial-'+suffix+'@example.com'}}),0);
+  } finally {
+    await prisma.tenantProductSubscription.update({where:{id:owner.subscriptionId},data:{effectiveUntil:originalTrial.effectiveUntil}});
+  }
+  // Provenance remains authoritative even if the stored grant window is inconsistent.
+  const provision=await prisma.commercialTrialProvisioning.findFirstOrThrow({where:{gymId:owner.gymId}});
+  await prisma.commercialTrialProvisioning.update({where:{requestId:provision.requestId},data:{trialEndsAt:expiredAt}});
+  try { await enroll('expired-provenance',403); }
+  finally { await prisma.commercialTrialProvisioning.update({where:{requestId:provision.requestId},data:{trialEndsAt:provision.trialEndsAt}}); }
+  await enroll('valid-trial',201);
   const before=await call('/snapshot');
   assert.equal(before.status,200);
   const historical=before.body.subscriptions.find(x=>x.external_id===owner.subscriptionId);
@@ -83,6 +105,13 @@ test('actual NestJS+PostgreSQL IRON exposes four immutable canonical tiers witho
   assert.equal(legacy.plan_version,historical.plan_version);
   assert.equal(paid.status,'ACTIVE');
   assert.equal(paid.plan_code,'IRON_START');
+  // The paid replacement must use its own limit, not the historical trial.
+  const currentCount=await prisma.student.count({where:{gymId:owner.gymId,status:{not:'CANCELED'}}});
+  assert.ok(currentCount<100);
+  await prisma.student.createMany({data:Array.from({length:99-currentCount},()=>({gymId:owner.gymId,status:'ACTIVE'}))});
+  await enroll('hundredth-paid',201);
+  await enroll('over-paid-cap',409);
+  assert.equal(await prisma.student.count({where:{gymId:owner.gymId,status:{not:'CANCELED'}}}),100);
   const entitlements=snapshot.body.entitlements.filter(e=>e.subscription_id===licensedId);
   for(const [key,amount] of Object.entries({
     'commercial.students_max':100,
@@ -99,11 +128,13 @@ test('actual NestJS+PostgreSQL IRON exposes four immutable canonical tiers witho
   const held=await call('/subscription/commands',{method:'POST',body:statusPayload,key:'hold-'+randomUUID()});
   assert.equal(held.status,201);
   assert.equal(held.body.result.entitlementStatus,'SUSPENDED');
+  await enroll('suspended-paid',403);
   const restored=await call('/subscription/commands',{method:'POST',body:{
     ...statusPayload,commercialStatus:'active',entitlementStatus:'ACTIVE',
   },key:'resume-'+randomUUID()});
   assert.equal(restored.status,201);
   assert.equal(restored.body.result.entitlementStatus,'ACTIVE');
+  await enroll('restored-paid-at-cap',409);
   // Exercise actual S2S delivery for ALL four published tiers. A successful
   // catalog GET alone does not prove the license can be provisioned correctly.
   let previousSubscriptionId=licensedId;
@@ -143,6 +174,7 @@ test('actual NestJS+PostgreSQL IRON exposes four immutable canonical tiers witho
     previousCode=code;
     previousSubscriptionId=id;
   }
+  await enroll('growth-restored-capacity',201);
   const lastSnapshot=await call('/snapshot');
   const unmodifiedLegacy=lastSnapshot.body.subscriptions.find(x=>x.external_id===owner.subscriptionId);
   assert.equal(unmodifiedLegacy.plan_code,historical.plan_code);
@@ -154,3 +186,5 @@ test('actual NestJS+PostgreSQL IRON exposes four immutable canonical tiers witho
     verifiedS2S:true,duplicatesBlocked:true,tenantSpoofingBlocked:true,
     externalCaktoUsed:false}));
 },{timeout:120000});
+
+test.after(async()=>{ await prisma.$disconnect(); });

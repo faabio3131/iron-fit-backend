@@ -3,6 +3,7 @@ import { publicUserSelect } from '../../common/security/public-user-select';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -35,9 +36,12 @@ export class StudentsService {
     private entitlements: TenantProductEntitlementsService,
   ) {}
 
-  private async activeStudentLimit(gymId: string): Promise<{max:number;isTrial:boolean}|null> {
+  private async activeStudentLimit(
+    gymId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<{max:number;isTrial:boolean}|null> {
     const now = new Date();
-    const active = await this.prisma.tenantProductSubscription.findFirst({
+    const active = await db.tenantProductSubscription.findFirst({
       where: {
         gymId, status: 'ACTIVE', effectiveFrom: { lte: now },
         OR: [{ effectiveUntil: null }, { effectiveUntil: { gt: now } }],
@@ -45,54 +49,55 @@ export class StudentsService {
       include: { planVersion: { include: { productPlan: true } } },
       orderBy: { effectiveFrom: 'desc' },
     });
-    // Only new metered commercial tiers require this new cap.
-    // Historical IRON_V1 / IRON_V1_TRIAL subscriptions retain their exact rights.
-    if (METERED_PAID_PLANS.has(active?.planVersion?.productPlan?.code ?? '')) {
-      const paid = await this.entitlements.resolveFeature(gymId, PAID_STUDENT_LIMIT_FEATURE);
-      if (paid.kind !== 'LIMIT' || paid.source !== 'PLAN_ENTITLEMENT' ||
-          typeof paid.value !== 'number' || !Number.isSafeInteger(paid.value) ||
-          paid.value < 1) {
-        throw new ServiceUnavailableException('Limite de alunos do plano não configurado');
-      }
-      return {max:paid.value,isTrial:false};
-    }
-    const provisioning = await this.prisma.commercialTrialProvisioning.findFirst({
-      where: {
-        gymId,
-        trialEndsAt: { gt: now },
-      },
+    // Trial provenance survives expiration and status materialization. Do not
+    // confuse a missing effective commercial grant with an unlimited legacy plan.
+    const provisioning = await db.commercialTrialProvisioning.findFirst({
+      where: { gymId },
       orderBy: { createdAt: 'desc' },
-      select: { subscriptionId: true },
+      select: { subscriptionId: true, trialEndsAt: true },
     });
-    if (!provisioning) return null;
+    if (!active) {
+      const meteredHistory = provisioning ? null : await db.tenantProductSubscription.findFirst({
+        where: { gymId, planVersion: { productPlan: { code: { in: [...METERED_PAID_PLANS] } } } },
+        select: { id: true },
+      });
+      if (provisioning || meteredHistory) {
+        throw new ForbiddenException('Trial encerrado ou licença não vigente; regularize a assinatura para cadastrar alunos');
+      }
+      // Retain compatibility for pre-commercial academies without trial or
+      // metered-plan history; this is not a new unlimited commercial grant.
+      return null;
+    }
 
-    const subscription = await this.prisma.tenantProductSubscription.findFirst({
-      where: {
-        id: provisioning.subscriptionId,
-        gymId,
-        status: 'ACTIVE',
-        effectiveFrom: { lte: now },
-        effectiveUntil: { gt: now },
-      },
-      select: { id: true },
-    });
-    if (!subscription) return null;
+    const isTrial = provisioning?.subscriptionId === active.id;
+    if (isTrial && (
+      !provisioning || provisioning.trialEndsAt <= now ||
+      !active.effectiveUntil || active.effectiveUntil <= now
+    )) {
+      throw new ForbiddenException('Trial encerrado ou licença não vigente; regularize a assinatura para cadastrar alunos');
+    }
+
+    // Historical effective non-metered plans retain their existing rights.
+    if (!isTrial && !METERED_PAID_PLANS.has(active.planVersion?.productPlan?.code ?? '')) {
+      return null;
+    }
 
     const resolution = await this.entitlements.resolveFeature(
-      gymId,
-      TRIAL_STUDENT_LIMIT_FEATURE,
+      gymId, isTrial ? TRIAL_STUDENT_LIMIT_FEATURE : PAID_STUDENT_LIMIT_FEATURE, db,
     );
+    const validSource = resolution.source === 'PLAN_ENTITLEMENT' ||
+      (isTrial && resolution.source === 'TENANT_CONFIGURATION');
     if (
-      resolution.kind !== 'LIMIT' ||
-      typeof resolution.value !== 'number' ||
-      !Number.isInteger(resolution.value) ||
+      resolution.subscriptionId !== active.id ||
+      resolution.kind !== 'LIMIT' || !validSource ||
+      typeof resolution.value !== 'number' || !Number.isSafeInteger(resolution.value) ||
       resolution.value < 1
     ) {
-      throw new ServiceUnavailableException(
-        'Limite de alunos do trial não configurado',
-      );
+      throw new ServiceUnavailableException(isTrial
+        ? 'Limite de alunos do trial não configurado'
+        : 'Limite de alunos do plano não configurado');
     }
-    return {max:resolution.value,isTrial:true};
+    return {max:resolution.value,isTrial};
   }
 
   private retryable(error: unknown): boolean {
@@ -144,14 +149,15 @@ export class StudentsService {
       throw new NotFoundException('Role de aluno não encontrada');
     }
 
-    const studentLimit = await this.activeStudentLimit(userGymId);
-
     for (let attempt = 1; attempt <= SERIALIZABLE_ATTEMPTS; attempt += 1) {
       let onboardingToken: string | null = null;
       let onboardingExpiresAt: Date | null = null;
 
       try {
         const student = await this.prisma.$transaction(async (tx) => {
+          // Resolve rights and capacity on every Serializable attempt; never
+          // reuse an earlier grant after a suspension or plan transition.
+          const studentLimit = await this.activeStudentLimit(userGymId, tx);
           if (studentLimit !== null) {
             const currentStudents = await tx.student.count({
               where: {

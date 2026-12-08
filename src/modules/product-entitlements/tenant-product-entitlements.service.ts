@@ -1038,10 +1038,14 @@ export class TenantProductEntitlementsService {
     });
   }
 
-  async resolveFeature(gymId: string | undefined, featureKey: string) {
+  async resolveFeature(
+    gymId: string | undefined,
+    featureKey: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     const scopedGymId = this.requireGymId(gymId);
-    const definition = await this.capabilities.requireForResolution(featureKey);
-    return this.resolveTenantFeatureWithDb(this.prisma, scopedGymId, definition);
+    const definition = await this.capabilities.requireForResolution(featureKey, db);
+    return this.resolveTenantFeatureWithDb(db, scopedGymId, definition);
   }
 
   async resolveAll(gymId?: string) {
