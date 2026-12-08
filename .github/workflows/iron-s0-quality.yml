@@ -319,7 +319,7 @@ jobs:
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: 81c694d5f746f7e3cdb6028b4958253a0192d320
+          ref: b0dc7b17f80879c53eab2d99bedfbb0c2bff5bd7
           path: iron-fit-app
 
       - name: Install certified IRON app dependencies
@@ -339,7 +339,7 @@ jobs:
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: 81c694d5f746f7e3cdb6028b4958253a0192d320
+          ref: b0dc7b17f80879c53eab2d99bedfbb0c2bff5bd7
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
