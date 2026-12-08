@@ -20,14 +20,14 @@ test('O7 exercise library pushes search and filters into the canonical query', a
     muscleGroup: 'Pernas',
     movement: 'Agachamento',
     level: 'Intermediário',
-  });
+  }, { id: 'owner-a', roles: ['OWNER'], scope: 'tenant', activeGymId: 'gym-a', isSuperAdmin: false });
 
   assert.equal(observed.where.muscleGroup.equals, 'Pernas');
   assert.equal(observed.where.movement.equals, 'Agachamento');
   assert.equal(observed.where.level.equals, 'Intermediário');
   assert.equal(observed.where.OR[0].name.contains, 'agach');
   assert.deepEqual(observed.include, {
-    _count: { select: { workoutExercises: true } },
+    _count: { select: { workoutExercises: { where: { session: { workout: { student: { gymId: 'gym-a' } } } } } } },
   });
 });
 
@@ -91,4 +91,15 @@ test('O7 assessment detail counts workout associations without widening tenant s
   assert.equal(result.workoutCount, 3);
   assert.deepEqual(counted, { assessmentId: 'assessment-1' });
   await assert.rejects(() => service.findOne('assessment-1', 'gym-2'), /Avaliação não encontrada/);
+});
+
+test('catalog read rejects missing tenant and does not expose platform-wide prescription counts', async () => {
+  const queries = [];
+  const service = new ExercisesService({ exercise: { findMany: async query => { queries.push(query); return []; } } });
+  await assert.rejects(() => service.findAll({}), e => e.getStatus() === 403);
+  await assert.rejects(() => service.findAll({}, { id: 'x', scope: 'tenant', activeGymId: null, roles: ['OWNER'], isSuperAdmin: false }), e => e.getStatus() === 403);
+  assert.equal(queries.length, 0);
+  await service.findAll({}, { id: 'admin-a', scope: 'global', activeGymId: null, roles: ['SUPER_ADMIN'], isSuperAdmin: true });
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0].include, undefined);
 });
