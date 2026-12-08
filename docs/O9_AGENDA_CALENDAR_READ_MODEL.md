@@ -26,3 +26,15 @@ RBAC preservado:
 - leitura: SUPER_ADMIN, OWNER, MANAGER, RECEPTION, TRAINER;
 - criar agendamento/check-in: SUPER_ADMIN, OWNER, MANAGER, RECEPTION;
 - criar horário: SUPER_ADMIN, OWNER, MANAGER.
+
+## 08/12/2026 — Invariantes de escrita por ocorrência civil (A03-03 / IF-P1-01)
+
+A data de `POST /schedules` identifica o dia civil do horário recorrente, não o instante do pedido. Aceita `AAAA-MM-DD` ou timestamp ISO UTC explícito (Z ou +00:00), com dia real e hora válida; rejeita offsets não UTC e valores ambíguos. Persiste novas reservas em 00:00:00.000Z como representação do dia, independentemente do horário da requisição. O horário real da aula permanece em `ScheduleSlot.startTime/endTime`.
+
+- Valida dia da semana usando a mesma data canônica que será persistida.
+- Duplicidade por aluno/slot/dia e capacidade do slot usam o intervalo UTC fechado-aberto [dia, dia seguinte), abrangendo registros legados com horários não zerados.
+- As duas relações são limitadas à academia autenticada. Preserva a política existente de capacidade: SCHEDULED e CHECKED_IN ocupam vaga; CANCELED e NO_SHOW não bloqueiam nova reserva.
+- Leitura de aluno/slot, verificação de duplicidade, contagem e INSERT permanecem na transação Serializable, com até três tentativas de conflito P2034. Esgotamento retorna HTTP 409, sem afirmar criação.
+- Não altera dados históricos, não cria migration, nem presume reconciliação de reservas antigas já duplicadas ou timestamps de origem ambígua. Eventual análise e saneamento de dados reais são operações separadas, sem exclusão automática.
+- O fuso para determinar o dia atual do check-in e a regra de sobreposição entre slots distintos são assuntos separados; não introduz restrições comerciais/operacionais novas nesta correção.
+- Regressões de calendário, concorrência real HTTP/PostgreSQL e isolamento adicionadas. CI da candidata pendente.

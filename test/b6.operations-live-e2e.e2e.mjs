@@ -320,6 +320,55 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     expected: 200,
   });
 
+  // A civil date is a single occurrence, regardless of timestamp supplied.
+  // Real PostgreSQL concurrency, not mocked counters.
+  const civilDay = bookingDate.toISOString().slice(0, 10);
+  assert.equal(booking.date, civilDay + 'T00:00:00.000Z');
+  const bookAt = (studentId, slotId, date, expected = [201, 400, 409], token = reception.access_token) =>
+    request('/schedules', { method: 'POST', token, expected, body: { studentId, slotId, date } });
+  await bookAt(created.id, slot.id, civilDay + 'T23:59:59.999Z', 400);
+  await bookAt(created.id, slot.id, civilDay + 'T23:00:00-03:00', 400);
+  await bookAt(created.id, slot.id, civilDay, 404, b.owner.access_token);
+  const capacityStudent = await prisma.student.create({ data: { gymId: a.trial.gymId, status: 'ACTIVE' } });
+  const raceSlot = (await request('/schedule-slots', {
+    method: 'POST', token: a.owner.access_token, expected: 201,
+    body: { weekday: slot.weekday, startTime: '10:00', endTime: '11:00', capacity: 1, active: true },
+  })).payload;
+  const sameOccurrence = [
+    { studentId: created.id, date: civilDay + 'T01:00:00Z' },
+    { studentId: capacityStudent.id, date: civilDay + 'T20:00:00Z' },
+  ];
+  const competing = await Promise.all(sameOccurrence.map(x => bookAt(x.studentId, raceSlot.id, x.date)));
+  assert.equal(competing.filter(x => x.status === 201).length, 1);
+  assert.equal(competing.filter(x => x.status !== 201).length, 1);
+  const occupied = await prisma.studentSchedule.findMany({ where: { slotId: raceSlot.id } });
+  assert.equal(occupied.length, 1);
+  assert.equal(occupied[0].date.toISOString(), civilDay + 'T00:00:00.000Z');
+
+  const duplicateSlot = (await request('/schedule-slots', {
+    method: 'POST', token: a.owner.access_token, expected: 201,
+    body: { weekday: slot.weekday, startTime: '11:00', endTime: '12:00', capacity: 3, active: true },
+  })).payload;
+  const duplicates = await Promise.all([
+    bookAt(created.id, duplicateSlot.id, civilDay),
+    bookAt(created.id, duplicateSlot.id, civilDay + 'T17:00:00Z'),
+  ]);
+  assert.equal(duplicates.filter(x => x.status === 201).length, 1);
+  assert.equal(await prisma.studentSchedule.count({ where: { slotId: duplicateSlot.id } }), 1);
+
+  // Existing non-midnight rows are included, without rewriting history.
+  const legacySlot = (await request('/schedule-slots', {
+    method: 'POST', token: a.owner.access_token, expected: 201,
+    body: { weekday: slot.weekday, startTime: '12:00', endTime: '13:00', capacity: 1, active: true },
+  })).payload;
+  const legacy = await prisma.studentSchedule.create({ data: {
+    studentId: created.id, slotId: legacySlot.id, date: new Date(civilDay + 'T15:00:00Z'),
+  } });
+  await bookAt(created.id, legacySlot.id, civilDay, 400);
+  await bookAt(capacityStudent.id, legacySlot.id, civilDay + 'T21:00:00Z', 400);
+  assert.equal(await prisma.studentSchedule.count({ where: { slotId: legacySlot.id } }), 1);
+  assert.equal((await prisma.studentSchedule.findUniqueOrThrow({ where: { id: legacy.id } })).date.toISOString(), civilDay + 'T15:00:00.000Z');
+
   const device = await prisma.accessDevice.create({
     data: {
       gymId: a.trial.gymId,
