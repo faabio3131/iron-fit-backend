@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const {
-  SchedulesService,
+  SchedulesService, bookingCivilDay,
 } = require('../dist/src/modules/schedules/schedules.service.js');
 
 function serviceWith(prisma) {
@@ -121,4 +121,53 @@ test('O9 accepts booking on the slot weekday and keeps serializable capacity flo
   assert.equal(isolationLevel, 'Serializable');
   assert.equal(created.data.studentId, 'student-a');
   assert.equal(created.data.slotId, 'slot-a');
+  assert.equal(created.data.date.toISOString(), '2026-09-28T00:00:00.000Z');
+});
+
+
+test('booking day is canonical for legacy UTC timestamp forms and strictly validates calendar input', () => {
+  for (const date of ['2026-09-28', '2026-09-28T00:00:00.000Z', '2026-09-28T23:59:59.999Z', '2026-09-28T17:30:00+00:00']) {
+    const { start, end } = bookingCivilDay(date);
+    assert.equal(start.toISOString(), '2026-09-28T00:00:00.000Z');
+    assert.equal(end.toISOString(), '2026-09-29T00:00:00.000Z');
+  }
+  assert.equal(bookingCivilDay('2028-02-29').end.toISOString(), '2028-03-01T00:00:00.000Z');
+  for (const invalid of ['2026-02-29', '2026-04-31', '2026-13-01', '2026-09-28T24:00:00Z', '2026-09-28T23:00:00-03:00', '2026-09-28T12:00:00', '', undefined]) {
+    assert.throws(() => bookingCivilDay(invalid), error => error?.getStatus?.() === 400);
+  }
+});
+
+test('booking matches all legacy timestamps of the same slot/day with both tenant relations', async () => {
+  const queries = [];
+  const tx = {
+    student: { findFirst: async () => ({ id: 'student-a' }) },
+    scheduleSlot: { findFirst: async () => ({ id: 'slot-a', gymId: 'gym-a', weekday: 1, capacity: 1 }) },
+    studentSchedule: {
+      findFirst: async ({ where }) => { queries.push(where); return null; },
+      count: async ({ where }) => { queries.push(where); return 1; },
+      create: async () => assert.fail('must not book a full occurrence'),
+    },
+  };
+  const service = serviceWith({ $transaction: async (operation, options) => {
+    assert.equal(options.isolationLevel, 'Serializable'); return operation(tx);
+  } });
+  await assert.rejects(() => service.book({ studentId: 'student-a', slotId: 'slot-a', date: '2026-09-28T21:00:00Z' }, 'gym-a'), /Slot lotado/);
+  const occurrence = { slotId: 'slot-a', slot: { gymId: 'gym-a' }, student: { gymId: 'gym-a' },
+    date: { gte: new Date('2026-09-28T00:00:00Z'), lt: new Date('2026-09-29T00:00:00Z') },
+    status: { in: ['SCHEDULED', 'CHECKED_IN'] } };
+  assert.deepEqual(queries, [{ ...occurrence, studentId: 'student-a' }, occurrence]);
+});
+
+test('booking refuses missing tenant or malformed date before database access and maps repeated serialization conflicts', async () => {
+  let attempts = 0;
+  const service = serviceWith({ $transaction: async () => {
+    attempts++;
+    const err = new Error('serialization'); err.code = 'P2034'; throw err;
+  } });
+  const dto = { studentId: 'student-a', slotId: 'slot-a', date: '2026-09-28' };
+  await assert.rejects(() => service.book(dto, undefined), e => e.getStatus() === 403);
+  await assert.rejects(() => service.book({ ...dto, date: '2026-09-31' }, 'gym-a'), e => e.getStatus() === 400);
+  assert.equal(attempts, 0);
+  await assert.rejects(() => service.book(dto, 'gym-a'), e => e.getStatus() === 409);
+  assert.equal(attempts, 3);
 });

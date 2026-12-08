@@ -1,8 +1,26 @@
 import { publicUserSelect } from '../../common/security/public-user-select';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateScheduleSlotDto } from './dto/create-schedule-slot.dto';
 import { BookStudentDto } from './dto/book-student.dto';
+
+// A reservation belongs to a civil date, not to the time of an HTTP request.
+// The calendar clients use YYYY-MM-DD or a UTC ISO representation of that day.
+// Never reinterpret a non-UTC offset as a different calendar occurrence.
+export function bookingCivilDay(value: string): { start: Date; end: Date } {
+  if (typeof value !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|\+00:00))?$/.test(value)) {
+    throw new BadRequestException('Data de agendamento inválida; informe AAAA-MM-DD ou data ISO UTC');
+  }
+  const day = value.slice(0, 10);
+  const start = new Date(day + 'T00:00:00.000Z');
+  if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0, 10) !== day) {
+    throw new BadRequestException('Data de agendamento inválida');
+  }
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 1);
+  return { start, end };
+}
 
 @Injectable()
 export class SchedulesService {
@@ -131,7 +149,8 @@ export class SchedulesService {
   }
 
   async book(dto: BookStudentDto, gymId: string) {
-    const bookingDate = new Date(dto.date);
+    if (!gymId) throw new ForbiddenException('Academia autenticada obrigatória');
+    const { start: bookingDate, end: nextDate } = bookingCivilDay(dto.date);
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
@@ -153,20 +172,24 @@ export class SchedulesService {
               throw new NotFoundException('Horário não encontrado');
             }
 
-            const calendarDate = new Date(`${dto.date.slice(0, 10)}T00:00:00.000Z`);
-            if (calendarDate.getUTCDay() !== slot.weekday) {
+            if (bookingDate.getUTCDay() !== slot.weekday) {
               throw new BadRequestException(
                 'Data escolhida não corresponde ao dia da semana do horário',
               );
             }
 
+            // Include legacy non-midnight records in the same occurrence.
+            // Both predicates run in this Serializable transaction, so a
+            // conflicting insertion cannot silently exceed the capacity.
+            const occurrence = {
+              slotId: slot.id,
+              slot: { gymId },
+              student: { gymId },
+              date: { gte: bookingDate, lt: nextDate },
+              status: { in: ['SCHEDULED', 'CHECKED_IN'] as ('SCHEDULED' | 'CHECKED_IN')[] },
+            };
             const existing = await tx.studentSchedule.findFirst({
-              where: {
-                studentId: dto.studentId,
-                slotId: dto.slotId,
-                date: bookingDate,
-                status: { in: ['SCHEDULED', 'CHECKED_IN'] },
-              } as any,
+              where: { ...occurrence, studentId: student.id },
             });
 
             if (existing) {
@@ -174,11 +197,7 @@ export class SchedulesService {
             }
 
             const booked = await tx.studentSchedule.count({
-              where: {
-                slotId: dto.slotId,
-                date: bookingDate,
-                status: { in: ['SCHEDULED', 'CHECKED_IN'] },
-              } as any,
+              where: occurrence,
             });
 
             if (booked >= slot.capacity) {
@@ -200,8 +219,9 @@ export class SchedulesService {
           { isolationLevel: 'Serializable' as any },
         );
       } catch (error: any) {
-        if (error?.code === 'P2034' && attempt < 2) {
-          continue;
+        if (error?.code === 'P2034') {
+          if (attempt < 2) continue;
+          throw new ConflictException('Agendamento concorrente; atualize a agenda e tente novamente');
         }
         throw error;
       }
