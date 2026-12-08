@@ -23,6 +23,7 @@ function entitlementsMock(limit = 15) {
       kind: 'LIMIT',
       value: limit,
       source: 'PLAN_ENTITLEMENT',
+      subscriptionId: 'subscription-trial',
     }),
   };
 }
@@ -83,7 +84,7 @@ test('existing active user is reused instead of creating a duplicate User', asyn
     // Canonical subscription read used to distinguish paid four-tier limits from historical trials.
     tenantProductSubscription: { findFirst: async () => null },
     commercialTrialProvisioning: { findFirst: async () => null },
-    $transaction: async (callback) => callback(tx),
+    $transaction: async (callback) => callback({ ...prisma, ...tx }),
   };
 
   const service = new StudentsService(prisma, auditMock(), entitlementsMock());
@@ -150,7 +151,7 @@ test('new student receives a random one-time onboarding token and starts inactiv
     // Canonical subscription read used to distinguish paid four-tier limits from historical trials.
     tenantProductSubscription: { findFirst: async () => null },
     commercialTrialProvisioning: { findFirst: async () => null },
-    $transaction: async (callback) => callback(tx),
+    $transaction: async (callback) => callback({ ...prisma, ...tx }),
   };
 
   const service = new StudentsService(prisma, auditMock(), entitlementsMock());
@@ -199,16 +200,17 @@ test('trial student cap blocks the 16th non-canceled student', async () => {
     role: { findUnique: async () => studentRole() },
     commercialTrialProvisioning: {
       findFirst: async () => ({
-        subscriptionId: 'subscription-trial',
+        subscriptionId: 'subscription-trial', trialEndsAt: new Date('2099-01-01T00:00:00Z'),
       }),
     },
     tenantProductSubscription: {
-      findFirst: async () => ({ id: 'subscription-trial' }),
+      findFirst: async () => ({ id: 'subscription-trial', effectiveUntil: new Date('2099-01-01T00:00:00Z') }),
     },
     $transaction: async (callback, options) => {
       transactionCalls += 1;
       assert.equal(options.isolationLevel, 'Serializable');
       return callback({
+        ...prisma,
         student: {
           count: async () => 15,
         },
@@ -270,7 +272,7 @@ test('paid/non-trial tenant does not receive the trial-only student cap', async 
     commercialTrialProvisioning: { findFirst: async () => null },
     $transaction: async (callback, options) => {
       assert.equal(options.isolationLevel, 'Serializable');
-      return callback(tx);
+      return callback({ ...prisma, ...tx });
     },
   };
 

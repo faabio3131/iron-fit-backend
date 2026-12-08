@@ -85,3 +85,9 @@ Este documento não autoriza declarar o IRON comercialmente disponível.
 - pós-merge CI: run `36204698725` — SUCCESS.
 
 Esta certificação fecha o M5 como implementação interna. Não representa homologação externa, produção real nem disponibilidade comercial final do IRON.
+
+## 08/12/2026 — Limite de matrícula após expiração (A03-04)
+
+A matrícula de novos alunos verifica a assinatura efetiva e o histórico de provisionamento dentro da mesma transação Serializable de contagem/criação. A identidade do trial é `CommercialTrialProvisioning.subscriptionId`, inclusive após expiração. Trial expirado, suspenso ou sem licença comercial efetiva não é interpretado como ausência de limite: retorna HTTP 403, antes de criar usuário, vínculo, aluno ou convite. A transição legítima para um dos quatro planos pagos usa `commercial.students_max` da assinatura efetiva, sem aplicar o limite anterior de trial. O JWT e as rotas de regularização comercial permanecem disponíveis conforme suas regras existentes. Não remove dados ou cancela alunos automaticamente.
+
+Compatibilidade: planos legados efetivos não recebem novo cap; academias pré-comerciais sem histórico de trial/planos tarifados mantêm a política anterior. A ausência de assinatura efetiva em academia com histórico dos quatro tiers também é bloqueada. CI da candidata pendente.
