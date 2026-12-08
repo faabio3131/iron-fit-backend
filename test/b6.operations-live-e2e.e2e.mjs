@@ -143,16 +143,25 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     expected: 404,
   });
 
+  const platformAdmin = await login('b6-admin@example.com', process.env.B6_ADMIN_PASSWORD);
+  const exerciseDraft = { name: `B6 Exercise ${a.suffix}`, muscleGroup: 'Peito', level: 'INTERMEDIARIO' };
+  for (const operator of [a.owner, b.owner, manager, trainer, reception, student, platformAdmin]) {
+    await request('/exercises', { method: 'POST', token: operator.access_token, expected: 403, body: exerciseDraft });
+  }
+  await request('/auth/step-up', { method: 'POST', token: platformAdmin.access_token, expected: 200,
+    body: { currentPassword: process.env.B6_ADMIN_PASSWORD } });
   const exercise = (await request('/exercises', {
-    method: 'POST',
-    token: a.owner.access_token,
-    expected: 201,
-    body: {
-      name: `B6 Exercise ${a.suffix}`,
-      muscleGroup: 'Peito',
-      level: 'INTERMEDIARIO',
-    },
+    method: 'POST', token: platformAdmin.access_token, expected: 201, body: exerciseDraft,
   })).payload;
+  const catalogAudit = await prisma.auditLog.findFirstOrThrow({ where: {
+    gymId: null, action: 'EXERCISE_CATALOG_CREATED', entityId: exercise.id,
+  } });
+  assert.ok(catalogAudit.userId);
+  // A tenant's reauthentication cannot grant platform-wide publication.
+  await request('/auth/step-up', { method: 'POST', token: b.owner.access_token, expected: 200,
+    body: { currentPassword: b.password } });
+  await request('/exercises', { method: 'POST', token: b.owner.access_token, expected: 403,
+    body: { name: `Forbidden ${b.suffix}` } });
   const catalog = (await request('/equipments/catalog?search=IRON%20B6%20Bench', {
     token: a.owner.access_token,
     expected: 200,
@@ -193,7 +202,6 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
   await request('/manager-alerts', { token: reception.access_token, expected: 403 });
   await request('/manager-alerts', { token: student.access_token, expected: 403 });
   await request('/manager-alerts', { expected: 401 });
-  const platformAdmin = await login('b6-admin@example.com', process.env.B6_ADMIN_PASSWORD);
   await request('/manager-alerts', { token: platformAdmin.access_token, expected: 403 });
   await request(`/equipments/${equipment.id}/operational-status`, { method: 'POST', token: platformAdmin.access_token, expected: 403, body: { status: 'OUT_OF_SERVICE' } });
   await request(`/manager-alerts/${produced.alert.id}/read`, { method: 'PATCH', token: b.owner.access_token, expected: 404 });
@@ -238,6 +246,13 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     },
   })).payload;
   assert.equal(workout.status, 'DRAFT');
+  for (const [session, count] of [[a.owner, 1], [b.owner, 0]]) {
+    const rows = (await request(`/exercises?search=${encodeURIComponent(exerciseDraft.name)}`, { token: session.access_token, expected: 200 })).payload;
+    const entry = rows.find(x => x.id === exercise.id);
+    assert.equal(entry?._count?.workoutExercises, count);
+  }
+  const globalRows = (await request(`/exercises?search=${encodeURIComponent(exerciseDraft.name)}`, { token: platformAdmin.access_token, expected: 200 })).payload;
+  assert.equal(globalRows.find(x => x.id === exercise.id)?._count, undefined);
 
   // O8: a professional cannot bypass human review by activating a DRAFT directly.
   await request(`/workouts/${workout.id}/status`, {
