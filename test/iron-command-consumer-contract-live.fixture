@@ -265,8 +265,10 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
       expect(new URL(checkout.checkoutUrl).origin).toBe("https://pay.cakto.com.br");
       expect(new URL(checkout.checkoutUrl).searchParams.get("sck")).toBe(checkout.invoiceId);
       expect((await prepareUpgrade()).invoiceId).toBe(checkout.invoiceId);
-      expect((await pool.query("SELECT amount_minor,status FROM fmcc_billing_invoice WHERE tenant_id=$1 AND id=$2",[ciTenant,checkout.invoiceId])).rows[0])
-        .toMatchObject({amount_minor:29700,status:"pending"});
+      // node-postgres returns SQL BIGINT as decimal text. Compare exact cents,
+      // explicitly as text, without changing the canonical monetary storage.
+      expect((await pool.query("SELECT amount_minor::text AS amount_minor,status FROM fmcc_billing_invoice WHERE tenant_id=$1 AND id=$2",[ciTenant,checkout.invoiceId])).rows[0])
+        .toMatchObject({amount_minor:"29700",status:"pending"});
       expect(await license.processOne()).toBe("idle");
       expect((await active()).map(s=>s.plan_code)).toEqual(["IRON_START"]);
 
@@ -282,11 +284,15 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
       expect(await recurringInbox.accept("recurring",signedHeaders(),raw)).toBe("queued");
       expect(await recurringInbox.processOne()).toBe("applied");
       expect(await recurringInbox.accept("recurring",signedHeaders(),raw)).toBe("duplicate");
-      const expectedEnd = new Date(nextRenewal);
-      expectedEnd.setUTCMonth(expectedEnd.getUTCMonth()+1);
-      const paid = (await pool.query("SELECT status,period_end,amount_minor FROM fmcc_billing_invoice WHERE tenant_id=$1 AND id=$2",[ciTenant,checkout.invoiceId])).rows[0];
+      // Independent calendar oracle: clamp the day to the last day of the
+      // next UTC month instead of JS setUTCMonth's implicit day overflow.
+      const nextMonthDays = new Date(Date.UTC(nextRenewal.getUTCFullYear(),nextRenewal.getUTCMonth()+2,0)).getUTCDate();
+      const expectedEnd = new Date(Date.UTC(nextRenewal.getUTCFullYear(),nextRenewal.getUTCMonth()+1,
+        Math.min(nextRenewal.getUTCDate(),nextMonthDays),nextRenewal.getUTCHours(),nextRenewal.getUTCMinutes(),
+        nextRenewal.getUTCSeconds(),nextRenewal.getUTCMilliseconds()));
+      const paid = (await pool.query("SELECT status,period_end,amount_minor::text AS amount_minor FROM fmcc_billing_invoice WHERE tenant_id=$1 AND id=$2",[ciTenant,checkout.invoiceId])).rows[0];
       expect(paid.status).toBe("paid");
-      expect(paid.amount_minor).toBe(29700);
+      expect(paid.amount_minor).toBe("29700");
       expect(paid.period_end.toISOString()).toBe(expectedEnd.toISOString());
       const replaced = (await pool.query("SELECT status,provider_cancel_status,paid_through FROM fmcc_billing_subscription WHERE tenant_id=$1 AND id=$2",[ciTenant,oldId])).rows[0];
       expect(replaced.status).toBe("cancelled");
