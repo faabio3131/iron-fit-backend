@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { PrismaClient } from '@prisma/client';
 import { DAY, login, plus, request } from '../scripts/b6-e2e-lib.mjs';
+import { auditLegacyUniqueness, readLegacyUniqueness } from '../scripts/audit-legacy-uniqueness.mjs';
 
 const prisma = new PrismaClient();
 const require = createRequire(import.meta.url);
@@ -15,6 +16,7 @@ const { AssessmentsService } = require('../dist/src/modules/assessments/assessme
 const { WorkoutsService } = require('../dist/src/modules/workouts/workouts.service.js');
 const { AccessService } = require('../dist/src/modules/access/access.service.js');
 const { DashboardService } = require('../dist/src/modules/dashboard/dashboard.service.js');
+const { FinancialService } = require('../dist/src/modules/financial/financial.service.js');
 const { AuthSecurityService } = require('../dist/src/modules/auth/auth-security.service.js');
 const { ConfigService } = require('@nestjs/config');
 const { ManagerAlertsService } = require('../dist/src/modules/manager-alerts/manager-alerts.service.js');
@@ -814,6 +816,45 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     body: { accountId: account.id, paymentMethod: 'PIX' },
   });
 
+  // The real API must reject values the existing financial workspace rejects.
+  for (const amount of [0, -1, 2147483648]) {
+    await request('/financial/subscriptions', { method: 'POST', token: a.owner.access_token, expected: 400,
+      body: { studentId: created.id, planName: 'Invalid amount', amount } });
+    await request('/financial/charges', { method: 'POST', token: a.owner.access_token, expected: 400,
+      body: { studentId: created.id, amount, dueDate: new Date().toISOString() } });
+  }
+  // Prove rollback of the business row on audit failure using PostgreSQL,
+  // not just a mock that accepts a transaction callback.
+  const failure = new Error('Disposable financial audit failure');
+  const cases = [
+    ['createAccount', { name: 'Rollback account ' + a.suffix, type: 'CASH', initialBalance: -100 }, 'financialAccount'],
+    ['createSubscription', { studentId: created.id, planName: 'Rollback plan ' + a.suffix, amount: 100 }, 'subscription'],
+    ['createCharge', { studentId: created.id, subscriptionId: plan.id, amount: 100, dueDate: new Date().toISOString() }, 'charge'],
+  ];
+  for (const [method, dto, model] of cases) {
+    let attemptedId;
+    const adapter = {
+      $transaction: (operation, options) => prisma.$transaction(tx => operation({
+        gym: tx.gym, student: tx.student, subscription: tx.subscription,
+        financialAccount: tx.financialAccount, charge: tx.charge,
+        auditLog: { create: async ({ data }) => { attemptedId = data.entityId; throw failure; } },
+      }), options),
+    };
+    await assert.rejects(() => new FinancialService(adapter)[method](dto, a.trial.gymId, a.trial.userId),
+      error => error === failure);
+    assert.ok(attemptedId);
+    assert.equal(await prisma[model].count({ where: { id: attemptedId } }), 0);
+    assert.equal(await prisma.auditLog.count({ where: { entityId: attemptedId } }), 0);
+  }
+  const terminal = await prisma.charge.create({ data: { gymId: a.trial.gymId, studentId: created.id,
+    amount: 100, status: 'CANCELED' } });
+  await request(`/financial/charges/${terminal.id}/pay`, { method: 'PATCH',
+    token: a.owner.access_token, expected: 409, body: { accountId: account.id } });
+  assert.equal((await prisma.charge.findUniqueOrThrow({ where: { id: terminal.id } })).status, 'CANCELED');
+  assert.equal(await prisma.financialTransaction.count({ where: { gymId: a.trial.gymId,
+    source: 'charge', sourceId: terminal.id } }), 0);
+  assert.equal(await prisma.fiscalHandoff.count({ where: { chargeId: terminal.id } }), 0);
+
   // A03-05: the monthly total is a local calendar-month financial fact.
   // Fixtures are isolated, do not affect balances, and are removed afterwards.
   const dashboard = new DashboardService(prisma);
@@ -1003,6 +1044,36 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
   assert.deepEqual(secondGymEnrollment.onboarding,{required:false});
   assert.equal((await prisma.student.findUniqueOrThrow({where:{id:secondGymEnrollment.id}})).userId,studentIdentity.userId);
   assert.equal(await prisma.user.count({where:{email:{equals:studentEmail,mode:'insensitive'}}}),1);
+
+  // Exercise the historical inventory against real PostgreSQL in the existing
+  // B6 gate. The fixture transaction is always rolled back; the deployed
+  // inventory entry point itself executes in a read-only transaction.
+  const report = await auditLegacyUniqueness(prisma);
+  assert.equal(report.readOnly, true);
+  assert.equal(report.counts.length, 5);
+  const asMap = rows => Object.fromEntries(rows.map(row => [row.kind, row]));
+  const rollback = new Error('Rollback disposable legacy collision fixtures');
+  await assert.rejects(() => prisma.$transaction(async tx => {
+    const before = asMap(await readLegacyUniqueness(tx));
+    const upperIdentity = await tx.user.create({ data: { email: studentEmail.toUpperCase(),
+      name: 'Disposable case-collision fixture', passwordHash: 'fixture-not-a-login', active: false } });
+    assert.notEqual(upperIdentity.id, studentIdentity.userId);
+    await tx.student.create({ data: { gymId: a.trial.gymId, userId: studentIdentity.userId } });
+    await tx.userRole.create({ data: { userId: multi.id, gymId: a.trial.gymId,
+      roleId: localRoles.RECEPTION, active: false } });
+    await tx.studentSchedule.create({ data: { studentId: created.id, slotId: legacySlot.id,
+      date: new Date(civilDay + 'T20:00:00Z'), status: 'CHECKED_IN' } });
+    for (const status of ['CANCELED', 'NO_SHOW']) {
+      await tx.studentSchedule.create({ data: { studentId: created.id, slotId: legacySlot.id,
+        date: new Date(civilDay + 'T20:00:00Z'), status } });
+    }
+    const after = asMap(await readLegacyUniqueness(tx));
+    for (const kind of ['identity_email','student_identity','role_assignment','team_ambiguity','active_booking']) {
+      assert.equal(BigInt(after[kind].groups) - BigInt(before[kind].groups), 1n, kind);
+      assert.equal(BigInt(after[kind].extraRows) - BigInt(before[kind].extraRows), 1n, kind);
+    }
+    throw rollback;
+  }, { isolationLevel: 'RepeatableRead' }), error => error === rollback);
 }, { timeout: 60000 });
 
 test.after(async () => {

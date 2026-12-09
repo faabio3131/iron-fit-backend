@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsInt, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsInt, IsDateString, Min, Max } from 'class-validator';
 
 export class CreateSubscriptionDto {
   @IsUUID()
@@ -8,6 +8,8 @@ export class CreateSubscriptionDto {
   planName: string;
 
   @IsInt()
+  @Min(1)
+  @Max(2147483647)
   amount: number;
 
   @IsDateString()

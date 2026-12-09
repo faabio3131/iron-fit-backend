@@ -11,6 +11,8 @@ import { materializeIronFiscalHandoff } from './fiscal-handoff.persistence';
 import { tenantChargeReadSelect } from './charge-read-model';
 
 const MAX_SERIALIZABLE_RETRIES = 3;
+const MAX_PG_INT = 2147483647;
+const MIN_PG_INT = -2147483648;
 
 @Injectable()
 export class FinancialService {
@@ -28,12 +30,26 @@ export class FinancialService {
         const retryable =
           error instanceof Prisma.PrismaClientKnownRequestError &&
           (error.code === 'P2034' || error.code === 'P2002');
-        if (!retryable || attempt === MAX_SERIALIZABLE_RETRIES) {
-          throw error;
+        if (!retryable) throw error;
+        if (attempt === MAX_SERIALIZABLE_RETRIES) {
+          throw new ConflictException('Conflito financeiro; recarregue os dados e tente novamente');
         }
       }
     }
     throw new BadRequestException('Falha de concorrência financeira');
+  }
+
+  private requireGym(gymId: string) {
+    if (typeof gymId !== 'string' || !gymId.trim()) {
+      throw new BadRequestException('Academia ativa obrigatória');
+    }
+  }
+
+  private validateMinorAmount(value: number, allowSigned = false) {
+    if (!Number.isSafeInteger(value) || value > MAX_PG_INT ||
+        value < (allowSigned ? MIN_PG_INT : 1)) {
+      throw new BadRequestException('Valor financeiro em centavos inválido');
+    }
   }
 
   private parseBooleanFilter(value: string | undefined, label: string) {
@@ -69,35 +85,39 @@ export class FinancialService {
     gymId: string,
     actorUserId?: string,
   ) {
-    const gym = await this.prisma.gym.findFirst({ where: { id: gymId, active: true } });
-    if (!gym) {
-      throw new NotFoundException('Academia não encontrada');
-    }
+    this.requireGym(gymId);
+    this.validateMinorAmount(dto.initialBalance ?? 0, true);
+    return this.withSerializableRetry(() => this.prisma.$transaction(async (tx) => {
+      const gym = await tx.gym.findFirst({ where: { id: gymId, active: true } });
+      if (!gym) {
+        throw new NotFoundException('Academia não encontrada');
+      }
 
-    const account = await this.prisma.financialAccount.create({
-      data: {
+      const account = await tx.financialAccount.create({
+        data: {
+          gymId,
+          name: dto.name,
+          type: dto.type,
+          initialBalance: dto.initialBalance ?? 0,
+        } as any,
+      });
+
+      await this.audit.record({
         gymId,
-        name: dto.name,
-        type: dto.type,
-        initialBalance: dto.initialBalance ?? 0,
-      } as any,
-    });
+        userId: actorUserId ?? null,
+        action: 'FINANCIAL_ACCOUNT_CREATED',
+        entity: 'FinancialAccount',
+        entityId: account.id,
+        next: {
+          name: account.name,
+          type: account.type,
+          initialBalance: account.initialBalance,
+          active: account.active,
+        },
+      }, tx);
 
-    await this.audit.record({
-      gymId,
-      userId: actorUserId ?? null,
-      action: 'FINANCIAL_ACCOUNT_CREATED',
-      entity: 'FinancialAccount',
-      entityId: account.id,
-      next: {
-        name: account.name,
-        type: account.type,
-        initialBalance: account.initialBalance,
-        active: account.active,
-      },
-    });
-
-    return account;
+      return account;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   }
 
   async findAllAccounts(gymId: string) {
@@ -111,41 +131,45 @@ export class FinancialService {
     gymId: string,
     actorUserId?: string,
   ) {
-    const student = await this.prisma.student.findFirst({
-      where: { id: dto.studentId, gymId },
-    });
+    this.requireGym(gymId);
+    this.validateMinorAmount(dto.amount);
+    return this.withSerializableRetry(() => this.prisma.$transaction(async (tx) => {
+      const student = await tx.student.findFirst({
+        where: { id: dto.studentId, gymId },
+      });
 
-    if (!student) {
-      throw new NotFoundException('Aluno não encontrado');
-    }
+      if (!student) {
+        throw new NotFoundException('Aluno não encontrado');
+      }
 
-    const subscription = await this.prisma.subscription.create({
-      data: {
+      const subscription = await tx.subscription.create({
+        data: {
+          gymId,
+          studentId: dto.studentId,
+          planName: dto.planName,
+          amount: dto.amount,
+          nextBillingAt: dto.nextBillingAt ? new Date(dto.nextBillingAt) : null,
+        } as any,
+        include: { student: { include: { user: { select: publicUserSelect } } } },
+      });
+
+      await this.audit.record({
         gymId,
-        studentId: dto.studentId,
-        planName: dto.planName,
-        amount: dto.amount,
-        nextBillingAt: dto.nextBillingAt ? new Date(dto.nextBillingAt) : null,
-      } as any,
-      include: { student: { include: { user: { select: publicUserSelect } } } },
-    });
+        userId: actorUserId ?? null,
+        action: 'FINANCIAL_SUBSCRIPTION_CREATED',
+        entity: 'Subscription',
+        entityId: subscription.id,
+        next: {
+          studentId: subscription.studentId,
+          planName: subscription.planName,
+          amount: subscription.amount,
+          status: subscription.status,
+          nextBillingAt: subscription.nextBillingAt,
+        },
+      }, tx);
 
-    await this.audit.record({
-      gymId,
-      userId: actorUserId ?? null,
-      action: 'FINANCIAL_SUBSCRIPTION_CREATED',
-      entity: 'Subscription',
-      entityId: subscription.id,
-      next: {
-        studentId: subscription.studentId,
-        planName: subscription.planName,
-        amount: subscription.amount,
-        status: subscription.status,
-        nextBillingAt: subscription.nextBillingAt,
-      },
-    });
-
-    return subscription;
+      return subscription;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   }
 
   async findSubscriptions(
@@ -177,55 +201,59 @@ export class FinancialService {
     gymId: string,
     actorUserId?: string,
   ) {
-    const student = await this.prisma.student.findFirst({
-      where: { id: dto.studentId, gymId },
-    });
+    this.requireGym(gymId);
+    this.validateMinorAmount(dto.amount);
+    return this.withSerializableRetry(() => this.prisma.$transaction(async (tx) => {
+      const student = await tx.student.findFirst({
+        where: { id: dto.studentId, gymId },
+      });
 
-    if (!student) {
-      throw new NotFoundException('Aluno não encontrado');
-    }
+      if (!student) {
+        throw new NotFoundException('Aluno não encontrado');
+      }
 
-    if (dto.subscriptionId) {
-      const subscription = await this.prisma.subscription.findFirst({
-        where: {
-          id: dto.subscriptionId,
+      if (dto.subscriptionId) {
+        const subscription = await tx.subscription.findFirst({
+          where: {
+            id: dto.subscriptionId,
+            gymId,
+            studentId: dto.studentId,
+          },
+        });
+        if (!subscription) {
+          throw new NotFoundException('Assinatura não encontrada');
+        }
+      }
+
+      const charge = await tx.charge.create({
+        data: {
           gymId,
           studentId: dto.studentId,
-        },
+          subscriptionId: dto.subscriptionId,
+          amount: dto.amount,
+          dueDate: new Date(dto.dueDate),
+          paymentMethod: dto.paymentMethod,
+        } as any,
       });
-      if (!subscription) {
-        throw new NotFoundException('Assinatura não encontrada');
-      }
-    }
 
-    const charge = await this.prisma.charge.create({
-      data: {
+      await this.audit.record({
         gymId,
-        studentId: dto.studentId,
-        subscriptionId: dto.subscriptionId,
-        amount: dto.amount,
-        dueDate: new Date(dto.dueDate),
-        paymentMethod: dto.paymentMethod,
-      } as any,
-    });
+        userId: actorUserId ?? null,
+        action: 'FINANCIAL_CHARGE_CREATED',
+        entity: 'Charge',
+        entityId: charge.id,
+        next: {
+          studentId: charge.studentId,
+          subscriptionId: charge.subscriptionId,
+          amount: charge.amount,
+          dueDate: charge.dueDate,
+          status: charge.status,
+          paymentMethod: charge.paymentMethod,
+        },
+      }, tx);
 
-    await this.audit.record({
-      gymId,
-      userId: actorUserId ?? null,
-      action: 'FINANCIAL_CHARGE_CREATED',
-      entity: 'Charge',
-      entityId: charge.id,
-      next: {
-        studentId: charge.studentId,
-        subscriptionId: charge.subscriptionId,
-        amount: charge.amount,
-        dueDate: charge.dueDate,
-        status: charge.status,
-        paymentMethod: charge.paymentMethod,
-      },
-    });
-
-    return charge;
+      return charge;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   }
 
   async payCharge(
@@ -236,6 +264,7 @@ export class FinancialService {
     verifiedProviderEvidence?: { connectionId: string; paymentRef: string },
     transaction?: Prisma.TransactionClient,
   ) {
+    this.requireGym(gymId);
     const settle = async (tx: Prisma.TransactionClient) => {
           const charge = await tx.charge.findFirst({
             where: { id: chargeId, gymId },
@@ -292,6 +321,10 @@ export class FinancialService {
             };
           }
 
+          if (charge.status === ChargeStatus.CANCELED || charge.status === ChargeStatus.REFUNDED) {
+            throw new ConflictException('Cobrança cancelada ou estornada não pode receber nova baixa');
+          }
+          this.validateMinorAmount(charge.amount);
           if (existingTransaction) {
             throw new BadRequestException('Transação financeira duplicada para cobrança não paga');
           }
@@ -309,8 +342,9 @@ export class FinancialService {
           }
 
           const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
+          if (Number.isNaN(paidAt.getTime())) throw new BadRequestException('Data de pagamento inválida');
           const updated = await tx.charge.updateMany({
-            where: { id: charge.id, gymId, status: { not: 'PAID' } },
+            where: { id: charge.id, gymId, status: charge.status },
             data: {
               status: 'PAID',
               paidAt,
@@ -443,6 +477,7 @@ export class FinancialService {
       refundedAmount: number;
     },
   ) {
+    this.requireGym(gymId);
     return this.withSerializableRetry(() =>
       this.prisma.$transaction(async (tx) => {
         const charge = await tx.charge.findFirst({

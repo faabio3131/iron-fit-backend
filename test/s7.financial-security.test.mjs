@@ -270,3 +270,37 @@ test('payment implementation has serializable transaction, DB uniqueness and ret
   assert.equal(source.includes('sourceId: charge.id'), true);
   assert.equal(schema.includes('@@unique([gymId, source, sourceId])'), true);
 });
+
+test('financial writes reject invalid amounts, missing tenant and terminal charges before writes', async () => {
+  for (const amount of [0, -1, 1.5, 2147483648, NaN]) {
+    const service = new FinancialService({
+      $transaction: async () => assert.fail('invalid amount reached a transaction'),
+    });
+    await assert.rejects(() => service.createCharge({ amount }, 'gym-a'),
+      error => error?.getStatus?.() === 400);
+    await assert.rejects(() => service.createSubscription({ amount }, 'gym-a'),
+      error => error?.getStatus?.() === 400);
+  }
+  const noTenant = new FinancialService({
+    $transaction: async () => assert.fail('missing tenant reached a transaction'),
+  });
+  await assert.rejects(() => noTenant.createAccount({ initialBalance: 0 }, undefined),
+    error => error?.getStatus?.() === 400);
+  for (const status of ['CANCELED', 'REFUNDED']) {
+    const service = new FinancialService(basePrisma({
+      charge: {
+        findFirst: async () => ({ id: 'charge-a', gymId: 'gym-a', studentId: 'student-a',
+          student: { gymId: 'gym-a' }, subscription: null, amount: 100, status }),
+        updateMany: async () => assert.fail('terminal charge was reopened'),
+      },
+      financialAccount: { findFirst: async () => ({ id: 'account-a', gymId: 'gym-a', active: true }) },
+      financialTransaction: {
+        findFirst: async () => null,
+        create: async () => assert.fail('terminal charge created ledger entry'),
+      },
+      fiscalHandoff: { create: async () => assert.fail('terminal charge created fiscal handoff') },
+    }));
+    await assert.rejects(() => service.payCharge('charge-a', { accountId: 'account-a' }, 'gym-a'),
+      error => error?.getStatus?.() === 409);
+  }
+});
