@@ -54,7 +54,7 @@ test('booking retries serialization conflicts and runs capacity decision at Seri
   const isolationLevels = [];
   const tx = {
     student: {
-      findFirst: async ({ where }) => ({ id: where.id, gymId: where.gymId }),
+      findFirst: async ({ where }) => ({ id: where.id, gymId: where.gymId, status: 'ACTIVE' }),
     },
     scheduleSlot: {
       findFirst: async ({ where }) => ({ id: where.id, gymId: where.gymId, weekday: 5, capacity: 1, active: true }),
@@ -96,7 +96,7 @@ test('booking validates both student and slot inside the same tenant transaction
     student: {
       findFirst: async (args) => {
         calls.student = args;
-        return { id: 'student-a', gymId: 'gym-a' };
+        return { id: 'student-a', gymId: 'gym-a', status: 'ACTIVE' };
       },
     },
     scheduleSlot: {

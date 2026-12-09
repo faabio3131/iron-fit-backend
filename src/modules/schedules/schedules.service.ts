@@ -148,6 +148,9 @@ export class SchedulesService {
             if (!student) {
               throw new NotFoundException('Aluno não encontrado');
             }
+            if (student.status !== 'ACTIVE') {
+              throw new BadRequestException('Agendamento exige matrícula ativa');
+            }
 
             const slot = await tx.scheduleSlot.findFirst({
               where: { id: dto.slotId, gymId, active: true },

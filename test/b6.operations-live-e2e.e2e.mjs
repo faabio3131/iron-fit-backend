@@ -526,6 +526,27 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
   await bookAt(created.id, slot.id, civilDay + 'T23:00:00-03:00', 400);
   await bookAt(created.id, slot.id, civilDay, 404, b.owner.access_token);
   const capacityStudent = await prisma.student.create({ data: { gymId: a.trial.gymId, status: 'ACTIVE' } });
+  // A03-03: reject inactive enrollments even when a valid slot is empty.
+  const eligibilitySlot = (await request('/schedule-slots', {
+    method: 'POST', token: a.owner.access_token, expected: 201,
+    body: { weekday: slot.weekday, startTime: '13:00', endTime: '14:00', capacity: 1, active: true },
+  })).payload;
+  try {
+    for (const status of ['INACTIVE', 'SUSPENDED', 'CANCELED']) {
+      await prisma.student.update({ where: { id: capacityStudent.id }, data: { status } });
+      const denied = await bookAt(capacityStudent.id, eligibilitySlot.id, civilDay, 400);
+      assert.match(String(denied.payload?.message), /matrícula ativa/);
+      assert.equal(await prisma.studentSchedule.count({ where: { slotId: eligibilitySlot.id } }), 0);
+    }
+  } finally {
+    await prisma.student.update({ where: { id: capacityStudent.id }, data: { status: 'ACTIVE' } });
+  }
+  await bookAt(capacityStudent.id, eligibilitySlot.id, civilDay, 201);
+  assert.equal(await prisma.studentSchedule.count({ where: { slotId: eligibilitySlot.id } }), 1);
+  // Real migration verification, independent of the application query plan.
+  const indexes = await prisma.$queryRawUnsafe("SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'StudentSchedule' AND indexname = 'StudentSchedule_slotId_date_idx'");
+  assert.equal(indexes.length, 1);
+  assert.match(indexes[0].indexdef, /\("slotId", date\)/);
   const raceSlot = (await request('/schedule-slots', {
     method: 'POST', token: a.owner.access_token, expected: 201,
     body: { weekday: slot.weekday, startTime: '10:00', endTime: '11:00', capacity: 1, active: true },

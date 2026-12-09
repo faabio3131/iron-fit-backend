@@ -993,6 +993,7 @@ model StudentSchedule {
   student     Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
   slot        ScheduleSlot   @relation(fields: [slotId], references: [id], onDelete: Cascade)
   @@index([studentId])
+  @@index([slotId, date])
 }
 
 model AccessDevice {
