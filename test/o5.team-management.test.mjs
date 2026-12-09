@@ -18,6 +18,14 @@ function ownerActor() {
   };
 }
 
+function teamActorLookup(role = 'OWNER') {
+  return async ({ where }) => {
+    assert.deepEqual(where, { id: 'owner-1' });
+    return { active: true, userRoles: [{ gymId: 'gym-1', gym: { id: 'gym-1', name: 'Gym 1', active: true },
+      role: { name: role, rolePermissions: [] } }] };
+  };
+}
+
 function creationHarness({ failure = null, actorRole = 'OWNER', existing = false, blocked = false } = {}) {
   const committed = [], attempts = [], rateCalls = [];
   const config = { get: key => key === 'AUTH_ACTION_TOKEN_ENCRYPTION_KEY' ? fixtureKey : undefined };
@@ -184,15 +192,16 @@ test('O5 tenant membership disable revokes only the active tenant session', asyn
   const updates = [];
   const revoked = [];
   const prisma = {
+    user: { findUnique: teamActorLookup() },
     userRole: {
-      findFirst: async () => ({
+      findMany: async () => [{
         id: 'membership-1',
         userId: 'manager-1',
         roleId: 'role-manager',
         active: true,
         role: { id: 'role-manager', name: 'MANAGER' },
         user: { id: 'manager-1' },
-      }),
+      }],
       update: async ({ data }) => {
         updates.push(data);
         return { id: 'membership-1', ...data };
@@ -226,7 +235,12 @@ test('O5 tenant membership disable revokes only the active tenant session', asyn
 test('O5 team read model exposes role, membership status and effective role permissions', async () => {
   let query = null;
   const prisma = {
+    $transaction: async (operation, options) => {
+      assert.equal(options.isolationLevel, 'Serializable');
+      return operation(prisma);
+    },
     user: {
+      findUnique: teamActorLookup(),
       findMany: async (args) => {
         query = args;
         return [{
@@ -237,6 +251,7 @@ test('O5 team read model exposes role, membership status and effective role perm
           active: true,
           createdAt: new Date('2026-09-30T00:00:00Z'),
           userRoles: [{
+            gymId: 'gym-1',
             active: true,
             role: {
               name: 'TRAINER',
@@ -263,15 +278,17 @@ test('O5 team read model exposes role, membership status and effective role perm
 
 test('O5 OWNER cannot change or disable another OWNER membership', async () => {
   const prisma = {
+    $transaction: async (operation) => operation(prisma),
+    user: { findUnique: teamActorLookup() },
     userRole: {
-      findFirst: async () => ({
+      findMany: async () => [{
         id: 'membership-owner-2',
         userId: 'owner-2',
         roleId: 'role-owner',
         active: true,
         role: { id: 'role-owner', name: 'OWNER' },
         user: { id: 'owner-2' },
-      }),
+      }],
     },
   };
   const service = new UsersService(prisma, { requestPasswordReset: async () => ({ accepted: true }) });
@@ -280,4 +297,79 @@ test('O5 OWNER cannot change or disable another OWNER membership', async () => {
     () => service.updateMembershipStatus('owner-2', false, ownerActor()),
     /Membro fora da sua autoridade de gestao/,
   );
+});
+
+test('A03-07 roster preserves local student plus staff, blocks ambiguous staff and never inherits other tenant permissions', async () => {
+  const entry = (id, gymId, name, active, permissions) => ({
+    id, gymId, active, role: { name, rolePermissions: permissions.map(name => ({ permission: { name } })) },
+  });
+  const trainer = entry('trainer', 'gym-1', 'TRAINER', true, ['workouts.read']);
+  const student = entry('student', 'gym-1', 'STUDENT', true, ['student.read']);
+  const otherGym = entry('other', 'gym-2', 'OWNER', true, ['financial.write']);
+  const manager = entry('manager', 'gym-1', 'MANAGER', false, ['staff.write']);
+  const person = (id, assignments, active = true) => ({
+    id, name: id, email: id + '@example.com', phone: null, active, createdAt: new Date(), userRoles: assignments,
+  });
+  let actorRole = 'OWNER';
+  const prisma = {
+    $transaction: async (operation, options) => {
+      assert.equal(options.isolationLevel, 'Serializable');
+      return operation(prisma);
+    },
+    user: {
+      findUnique: (args) => teamActorLookup(actorRole)(args),
+      findMany: async ({ select }) => {
+        assert.deepEqual(select.userRoles.where, { gymId: 'gym-1' });
+        return [
+          person('legitimate', [student, trainer, otherGym]),
+          person('ambiguous', [trainer, manager, otherGym]),
+          person('inactive', [trainer], false),
+          person('protected', [trainer, entry('owner', 'gym-1', 'OWNER', false, ['owner.write'])]),
+        ];
+      },
+    },
+  };
+  const service = new UsersService(prisma, {});
+  const roster = await service.findAll(ownerActor());
+  const legitimate = roster.find(row => row.id === 'legitimate');
+  assert.equal(legitimate.roleName, 'TRAINER');
+  assert.equal(legitimate.canManage, true);
+  assert.deepEqual(new Set(legitimate.permissions), new Set(['student.read', 'workouts.read']));
+  const ambiguous = roster.find(row => row.id === 'ambiguous');
+  assert.equal(ambiguous.roleName, null);
+  assert.equal(ambiguous.canManage, false);
+  assert.deepEqual(ambiguous.permissions, ['workouts.read']);
+  assert.deepEqual(roster.find(row => row.id === 'inactive').permissions, []);
+  assert.equal(roster.find(row => row.id === 'protected').canManage, false);
+  actorRole = 'MANAGER';
+  const managerRoster = await service.findAll({ ...ownerActor(), roles: ['MANAGER'] });
+  assert.deepEqual(managerRoster.map(row => row.id), ['legitimate', 'inactive']);
+});
+
+test('A03-07 global roster has no tenant authority or merged permissions across academies', async () => {
+  const globalActor = { id: 'admin-1', scope: 'global', roles: ['SUPER_ADMIN'], isSuperAdmin: true,
+    activeGymId: null, gymId: null };
+  const prisma = {
+    $transaction: async (operation) => operation(prisma),
+    user: {
+      findUnique: async () => ({ active: true, userRoles: [{
+        gymId: null, gym: null, role: { name: 'SUPER_ADMIN', rolePermissions: [] },
+      }] }),
+      findMany: async ({ where, select }) => {
+        assert.equal(where, undefined);
+        assert.equal(select.userRoles.where, undefined);
+        return [{
+          id: 'multi', email: 'multi@example.com', name: 'Multi', phone: null, active: true, createdAt: new Date(),
+          userRoles: ['gym-1', 'gym-2'].map((gymId, i) => ({
+            gymId, active: true, role: { name: i ? 'OWNER' : 'TRAINER',
+              rolePermissions: [{ permission: { name: gymId + '.read' } }] },
+          })),
+        }];
+      },
+    },
+  };
+  const [row] = await new UsersService(prisma, {}).findAll(globalActor);
+  assert.equal(row.roleName, null);
+  assert.equal(row.canManage, false);
+  assert.deepEqual(row.permissions, []);
 });

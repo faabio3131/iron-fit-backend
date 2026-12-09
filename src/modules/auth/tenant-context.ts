@@ -30,11 +30,18 @@ function unique(values: string[]): string[] {
   return [...new Set(values)];
 }
 
+// SUPER_ADMIN is a global assignment only. A malformed legacy tenant row
+// cannot create a tenant choice or grant global authority through a role name.
+function isActiveTenantAssignment(assignment: TenantRoleAssignment): boolean {
+  return Boolean(assignment.gymId && assignment.role.name !== 'SUPER_ADMIN' &&
+    assignment.gym?.id === assignment.gymId && assignment.gym?.active === true);
+}
+
 function listAvailableTenants(assignments: TenantRoleAssignment[]): AvailableTenant[] {
   const tenants = new Map<string, AvailableTenant>();
 
   for (const assignment of assignments) {
-    if (!assignment.gymId || assignment.gym?.id !== assignment.gymId || assignment.gym.active !== true) continue;
+    if (!assignment.gymId || !isActiveTenantAssignment(assignment)) continue;
 
     tenants.set(assignment.gymId, {
       id: assignment.gymId,
@@ -70,7 +77,7 @@ export function resolveActiveTenantContext(
   if (requestedGymId) {
     const tenantAssignments = assignments.filter(
       (assignment) =>
-        assignment.gymId === requestedGymId && assignment.gym?.id === requestedGymId && assignment.gym.active === true,
+        assignment.gymId === requestedGymId && isActiveTenantAssignment(assignment),
     );
 
     if (tenantAssignments.length === 0) {
@@ -126,7 +133,7 @@ export function resolveActiveTenantContext(
   const activeGymId = availableTenants[0].id;
   const tenantAssignments = assignments.filter(
     (assignment) =>
-      assignment.gymId === activeGymId && assignment.gym?.id === activeGymId && assignment.gym.active === true,
+      assignment.gymId === activeGymId && isActiveTenantAssignment(assignment),
   );
   const authorization = collectAuthorization(tenantAssignments);
 

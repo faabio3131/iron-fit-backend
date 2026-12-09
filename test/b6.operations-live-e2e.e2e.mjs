@@ -193,6 +193,73 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     assert.equal(await prisma.authActionToken.count({ where: { userId: recovered.payload.id } }), kind === 'invite' ? 1 : 0);
   }
 
+  // A03-07: a person can legitimately work for two academies and also be a
+  // student. Preserve distinct roles while refusing ambiguous team mutations.
+  const multiEmail = `multi-team-${a.suffix}@example.com`;
+  const multi = (await request('/users', { method: 'POST', token: a.owner.access_token, expected: 201,
+    body: { email: multiEmail, name: 'Multi-tenant team fixture', password: staffPassword, roleName: 'TRAINER' },
+  })).payload;
+  const localRoles = Object.fromEntries((await prisma.role.findMany({
+    where: { name: { in: ['TRAINER', 'MANAGER', 'RECEPTION', 'STUDENT', 'OWNER'] } },
+  })).map(role => [role.name, role.id]));
+  const roleA = await prisma.userRole.findFirstOrThrow({ where: { userId: multi.id, gymId: a.trial.gymId } });
+  const roleB = await prisma.userRole.create({ data: { userId: multi.id, gymId: b.trial.gymId, roleId: localRoles.MANAGER } });
+  const studentRole = await prisma.userRole.create({ data: { userId: multi.id, gymId: a.trial.gymId, roleId: localRoles.STUDENT } });
+  const unselected = await login(multiEmail, staffPassword);
+  assert.equal(unselected.requires_tenant_selection, true);
+  assert.equal(unselected.access_token, undefined);
+  assert.deepEqual(new Set(unselected.tenants.map(tenant => tenant.id)), new Set([a.trial.gymId, b.trial.gymId]));
+  const multiA = await login(multiEmail, staffPassword, { gymId: a.trial.gymId });
+  const multiB = await login(multiEmail, staffPassword, { gymId: b.trial.gymId });
+  assert.deepEqual(new Set(multiA.user.roles), new Set(['TRAINER', 'STUDENT']));
+  assert.deepEqual(multiB.user.roles, ['MANAGER']);
+  const readRoster = async (token) => (await request('/users', { token, expected: 200 })).payload;
+  const memberA = (await readRoster(a.owner.access_token)).find(row => row.id === multi.id);
+  const memberB = (await readRoster(b.owner.access_token)).find(row => row.id === multi.id);
+  assert.equal(memberA.roleName, 'TRAINER');
+  assert.equal(memberA.canManage, true);
+  assert.deepEqual(new Set(memberA.permissions), new Set(multiA.user.permissions));
+  assert.equal(memberB.roleName, 'MANAGER');
+  assert.deepEqual(new Set(memberB.permissions), new Set(multiB.user.permissions));
+  const mutateTeam = (userId, field, body, token, expected) =>
+    request(`/users/${userId}/membership/${field}`, { method: 'PATCH', body, token, expected });
+  await mutateTeam(invitation.id, 'status', { active: false }, b.owner.access_token, 404);
+  await mutateTeam(multi.id, 'role', { roleName: 'RECEPTION' }, a.owner.access_token, 200);
+  assert.equal((await prisma.userRole.findUniqueOrThrow({ where: { id: roleA.id } })).roleId, localRoles.RECEPTION);
+  assert.equal((await prisma.userRole.findUniqueOrThrow({ where: { id: roleB.id } })).roleId, localRoles.MANAGER);
+  assert.equal((await prisma.userRole.findUniqueOrThrow({ where: { id: studentRole.id } })).roleId, localRoles.STUDENT);
+  for (const fixture of [
+    { roleId: localRoles.RECEPTION, active: false, ownerStatus: 409, managerStatus: 409 },
+    { roleId: localRoles.MANAGER, active: true, ownerStatus: 409, managerStatus: 403 },
+    { roleId: localRoles.OWNER, active: false, ownerStatus: 403, managerStatus: 403 },
+  ]) {
+    const extra = await prisma.userRole.create({ data: { userId: multi.id, gymId: a.trial.gymId,
+      roleId: fixture.roleId, active: fixture.active } });
+    try {
+      const ambiguous = (await readRoster(a.owner.access_token)).find(row => row.id === multi.id);
+      assert.equal(ambiguous.roleName, null);
+      assert.equal(ambiguous.canManage, false);
+      const visibleToManager = (await readRoster(manager.access_token)).some(row => row.id === multi.id);
+      assert.equal(visibleToManager, fixture.managerStatus === 409);
+      const before = await prisma.userRole.findMany({ where: { userId: multi.id }, orderBy: { id: 'asc' } });
+      const auditsBefore = await prisma.auditLog.count({ where: { entityId: { in: [roleA.id, extra.id] } } });
+      await mutateTeam(multi.id, 'status', { active: false }, a.owner.access_token, fixture.ownerStatus);
+      await mutateTeam(multi.id, 'role', { roleName: 'TRAINER' }, manager.access_token, fixture.managerStatus);
+      assert.deepEqual(await prisma.userRole.findMany({ where: { userId: multi.id }, orderBy: { id: 'asc' } }), before);
+      assert.equal(await prisma.auditLog.count({ where: { entityId: { in: [roleA.id, extra.id] } } }), auditsBefore);
+    } finally {
+      // Only remove the explicitly inserted disposable ambiguity fixture.
+      await prisma.userRole.delete({ where: { id: extra.id } });
+    }
+  }
+  await mutateTeam(multi.id, 'status', { active: false }, a.owner.access_token, 200);
+  await request('/auth/me', { token: multiA.access_token, expected: 401 });
+  await request('/auth/me', { token: multiB.access_token, expected: 200 });
+  assert.equal((await prisma.userRole.findUniqueOrThrow({ where: { id: studentRole.id } })).active, true);
+  assert.equal((await prisma.userRole.findUniqueOrThrow({ where: { id: roleB.id } })).active, true);
+  await mutateTeam(multi.id, 'status', { active: true }, a.owner.access_token, 200);
+  assert.equal((await prisma.userRole.findUniqueOrThrow({ where: { id: roleA.id } })).active, true);
+
   // No employee role may read the owner's financial ledger, even by direct API call.
   for (const [roleName, token] of [
     ['MANAGER', manager.access_token],
