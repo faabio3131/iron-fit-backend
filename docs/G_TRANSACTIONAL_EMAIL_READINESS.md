@@ -1,6 +1,6 @@
 # IRON — Macro G — Transactional E-mail Commercial Readiness
 
-Status: **CANDIDATE — internal delivery core implemented. Physical provider/domain homologation remains BLOCKED_EXTERNAL.**
+Status: **IMPLEMENTED — internal team-invite persistence delta #326 CI-certified. Physical provider/domain homologation remains BLOCKED_EXTERNAL.**
 
 ## Scope
 
@@ -92,4 +92,4 @@ Do not claim provider/domain homologation from CI/build alone. Gate G requires r
 
 ## 08/12/2026 — Consistência da origem do convite de equipe (A03-07)
 
-A fila canônica não é duplicada: convite administrativo grava o AuthActionToken PASSWORD_RESET cifrado/PENDING na mesma transação da identidade, vínculo e auditoria. O worker existente somente observa a ação após commit; não há envio externo dentro da transação. Falha de emissão ou auditoria não resulta em resposta aceita nem usuário órfão. O contrato HTTP permanece `invitation.accepted` + `PASSWORD_SETUP_EMAIL`, indicando enfileiramento, não entrega. Rate limit de recuperação e fluxo público anti-enumeração permanecem preservados. Sem novo provider, credencial, template ou ativação de dispatch; homologação física continua BLOCKED_EXTERNAL. CI da candidata pendente.
+A fila canônica não é duplicada: convite administrativo grava o AuthActionToken PASSWORD_RESET cifrado/PENDING na mesma transação da identidade, vínculo e auditoria. O worker existente somente observa a ação após commit; não há envio externo dentro da transação. Falha de emissão ou auditoria não resulta em resposta aceita nem usuário órfão. O contrato HTTP permanece `invitation.accepted` + `PASSWORD_SETUP_EMAIL`, indicando enfileiramento, não entrega. Rate limit de recuperação e fluxo público anti-enumeração permanecem preservados. Sem novo provider, credencial, template ou ativação de dispatch; homologação física continua BLOCKED_EXTERNAL. **Evidência interna:** [PR #326](https://github.com/faabio3131/iron-fit-backend/pull/326) integrada na main `0009705fd2f5ae81011a7437b47d9aae7e04c34b`; [S0 pós-merge #48212130369](https://github.com/faabio3131/iron-fit-backend/actions/runs/48212130369) SUCCESS e CI/CodeQL/Gitleaks SUCCESS (4/4). Sem promoção a production.

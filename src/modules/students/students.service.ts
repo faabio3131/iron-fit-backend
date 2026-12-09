@@ -10,6 +10,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { isEmail } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { CreateStudentDto } from './dto/create-student.dto';
@@ -117,37 +118,9 @@ export class StudentsService {
     }
 
     const cpf = normalizeCpf(dto.cpf);
-    const gym = await this.prisma.gym.findFirst({
-      where: { id: userGymId, active: true },
-    });
-
-    if (!gym) {
-      throw new NotFoundException('Academia não encontrada');
-    }
-
-    const existingStudent = await this.prisma.student.findFirst({
-      where: {
-        gymId: userGymId,
-        user: { email: dto.email },
-      },
-      include: { user: { select: publicUserSelect } },
-    });
-
-    if (existingStudent) {
-      throw new ConflictException('Aluno já cadastrado nesta academia');
-    }
-
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-
-    const studentRole = await this.prisma.role.findUnique({
-      where: { name: 'STUDENT' },
-    });
-
-    if (!studentRole) {
-      throw new NotFoundException('Role de aluno não encontrada');
-    }
+    const email = typeof dto.email === 'string' ? dto.email.trim().toLowerCase() : '';
+    const name = typeof dto.name === 'string' ? dto.name.trim() : '';
+    if (!isEmail(email) || !name) throw new BadRequestException('Nome e email válidos obrigatórios');
 
     for (let attempt = 1; attempt <= SERIALIZABLE_ATTEMPTS; attempt += 1) {
       let onboardingToken: string | null = null;
@@ -155,6 +128,11 @@ export class StudentsService {
 
       try {
         const student = await this.prisma.$transaction(async (tx) => {
+          const gym = await tx.gym.findFirst({
+            where: { id: userGymId, active: true },
+            select: { id: true },
+          });
+          if (!gym) throw new NotFoundException('Academia não encontrada');
           // Resolve rights and capacity on every Serializable attempt; never
           // reuse an earlier grant after a suspension or plan transition.
           const studentLimit = await this.activeStudentLimit(userGymId, tx);
@@ -174,97 +152,129 @@ export class StudentsService {
             }
           }
 
-          let user = existingUser;
+          // Historical emails may differ in case. Never select an arbitrary
+          // account when the canonical identity has more than one match.
+          // Prisma's case-insensitive PostgreSQL comparison uses ILIKE.
+          // Escape pattern metacharacters in a literal email and independently
+          // verify the canonical identity before reusing a returned account.
+          const literalEmail = email.replace(/[\\%_]/g, character => '\\' + character);
+          const candidates = await tx.user.findMany({
+            where: { email: { equals: literalEmail, mode: 'insensitive' } },
+            take: 2,
+          });
+          if (candidates.length > 1 || candidates.some(candidate => candidate.email.toLowerCase() !== email)) {
+            throw new ConflictException('Cadastro de identidade ambíguo; regularização necessária');
+          }
+          let user = candidates[0];
+          if (user) {
+            const existingStudent = await tx.student.findFirst({
+              where: { gymId: userGymId, userId: user.id },
+              select: { id: true },
+            });
+            if (existingStudent) throw new ConflictException('Aluno já cadastrado nesta academia');
+            // First-access credentials belong to the original onboarding.
+            // Enrollment elsewhere must not reactivate or reset an existing
+            // inactive global identity (including a disabled employee).
+            if (!user.active) {
+              throw new ConflictException('Cadastro existente requer regularização do acesso antes da nova matrícula');
+            }
+          }
+          const studentRole = await tx.role.findUnique({ where: { name: 'STUDENT' } });
+          if (!studentRole) throw new NotFoundException('Role de aluno não encontrada');
 
-      if (!user) {
-        const provisionalSecret = randomBytes(48).toString('base64url');
-        const passwordHash = await bcrypt.hash(provisionalSecret, 12);
+          if (!user) {
+            const provisionalSecret = randomBytes(48).toString('base64url');
+            const passwordHash = await bcrypt.hash(provisionalSecret, 12);
 
-        user = await tx.user.create({
-          data: {
-            email: dto.email,
-            name: dto.name,
-            phone: dto.phone,
-            passwordHash,
-            active: false,
-          },
-        });
-      }
+            user = await tx.user.create({
+              data: {
+                email,
+                name,
+                phone: dto.phone,
+                passwordHash,
+                active: false,
+              },
+            });
+          }
 
-      const existingRole = await tx.userRole.findFirst({
-        where: {
-          userId: user.id,
-          roleId: studentRole.id,
-          gymId: userGymId,
-        },
-      });
+          const existingRoles = await tx.userRole.findMany({
+            where: {
+              userId: user.id,
+              roleId: studentRole.id,
+              gymId: userGymId,
+            },
+            take: 2,
+          });
+          if (existingRoles.length > 1 || (existingRoles.length === 1 && !existingRoles[0].active)) {
+            throw new ConflictException('Vínculo de aluno requer regularização antes da matrícula');
+          }
 
-      if (!existingRole) {
-        await tx.userRole.create({
-          data: {
-            userId: user.id,
-            roleId: studentRole.id,
+          if (existingRoles.length === 0) {
+            await tx.userRole.create({
+              data: {
+                userId: user.id,
+                roleId: studentRole.id,
+                gymId: userGymId,
+              },
+            });
+          }
+
+          const createdStudent = await tx.student.create({
+            data: {
+              gymId: userGymId,
+              userId: user.id,
+              cpf,
+              photoUrl: dto.photoUrl ?? null,
+              birthDate: dto.birthDate ? new Date(dto.birthDate) : null,
+              gender: dto.gender,
+              goal: dto.goal,
+              level: dto.level,
+              consentHealth: dto.consentHealth ?? false,
+              consentComm: dto.consentComm ?? false,
+              consentBiometry: dto.consentBiometry ?? false,
+            },
+            include: { user: { select: publicUserSelect } },
+          });
+
+          await this.audit.record({
             gymId: userGymId,
-          },
-        });
-      }
+            userId: actorUserId ?? null,
+            action: 'STUDENT_CREATED',
+            entity: 'Student',
+            entityId: createdStudent.id,
+            next: {
+              status: createdStudent.status,
+              consentHealth: createdStudent.consentHealth,
+              consentComm: createdStudent.consentComm,
+              consentBiometry: createdStudent.consentBiometry,
+            },
+          }, tx);
 
-      const createdStudent = await tx.student.create({
-        data: {
-          gymId: userGymId,
-          userId: user.id,
-          cpf,
-          photoUrl: dto.photoUrl ?? null,
-          birthDate: dto.birthDate ? new Date(dto.birthDate) : null,
-          gender: dto.gender,
-          goal: dto.goal,
-          level: dto.level,
-          consentHealth: dto.consentHealth ?? false,
-          consentComm: dto.consentComm ?? false,
-          consentBiometry: dto.consentBiometry ?? false,
-        },
-        include: { user: { select: publicUserSelect } },
-      });
+          if (!user.active) {
+            onboardingToken = randomBytes(32).toString('base64url');
+            const tokenHash = createHash('sha256')
+              .update(onboardingToken)
+              .digest('hex');
+            onboardingExpiresAt = new Date(Date.now() + INVITE_TTL_MS);
 
-      await this.audit.record({
-        gymId: userGymId,
-        userId: actorUserId ?? null,
-        action: 'STUDENT_CREATED',
-        entity: 'Student',
-        entityId: createdStudent.id,
-        next: {
-          status: createdStudent.status,
-          consentHealth: createdStudent.consentHealth,
-          consentComm: createdStudent.consentComm,
-          consentBiometry: createdStudent.consentBiometry,
-        },
-      }, tx);
+            await tx.session.updateMany({
+              where: {
+                userId: user.id,
+                deviceName: STUDENT_ONBOARDING_SESSION,
+                revokedAt: null,
+              },
+              data: { revokedAt: new Date() },
+            });
 
-      if (!user.active) {
-        onboardingToken = randomBytes(32).toString('base64url');
-        const tokenHash = createHash('sha256')
-          .update(onboardingToken)
-          .digest('hex');
-        onboardingExpiresAt = new Date(Date.now() + INVITE_TTL_MS);
-
-        await tx.session.updateMany({
-          where: {
-            userId: user.id,
-            deviceName: STUDENT_ONBOARDING_SESSION,
-            revokedAt: null,
-          },
-          data: { revokedAt: new Date() },
-        });
-
-        await tx.session.create({
-          data: {
-            userId: user.id,
-            refreshTokenHash: tokenHash,
-            deviceName: STUDENT_ONBOARDING_SESSION,
-            expiresAt: onboardingExpiresAt,
-          },
-        });
-      }
+            await tx.session.create({
+              data: {
+                userId: user.id,
+                refreshTokenHash: tokenHash,
+                deviceName: STUDENT_ONBOARDING_SESSION,
+                expiresAt: onboardingExpiresAt,
+              },
+            });
+          }
 
           return createdStudent;
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -287,7 +297,10 @@ export class StudentsService {
               },
         };
       } catch (error) {
-        if (this.retryable(error) && attempt < SERIALIZABLE_ATTEMPTS) continue;
+        if (this.retryable(error)) {
+          if (attempt < SERIALIZABLE_ATTEMPTS) continue;
+          throw new ConflictException('Falha de concorrência ao cadastrar aluno');
+        }
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
           throw new ConflictException('Cadastro já existente para estes dados');
         }

@@ -47,19 +47,21 @@ test('existing active user is reused instead of creating a duplicate User', asyn
 
   const tx = {
     user: {
+      findMany: async ({ where }) => { assert.deepEqual(where.email, { equals: 'aluno@example.com', mode: 'insensitive' }); return [existingUser]; },
       create: async () => {
         userCreateCalls += 1;
         throw new Error('duplicate user must not be created');
       },
     },
     userRole: {
-      findFirst: async () => null,
+      findMany: async () => [],
       create: async () => {
         roleCreateCalls += 1;
         return { id: 'ur-1' };
       },
     },
     student: {
+      findFirst: async ({ where }) => { assert.deepEqual(where, { gymId: 'gym-a', userId: existingUser.id }); return null; },
       create: async ({ data }) => ({
         id: 'student-1',
         ...data,
@@ -79,7 +81,7 @@ test('existing active user is reused instead of creating a duplicate User', asyn
   const prisma = {
     gym: { findFirst: async () => ({ id: 'gym-a', active: true }) },
     student: { findFirst: async () => null },
-    user: { findUnique: async () => existingUser },
+    user: { findMany: async () => [existingUser] },
     role: { findUnique: async () => studentRole() },
     // Canonical subscription read used to distinguish paid four-tier limits from historical trials.
     tenantProductSubscription: { findFirst: async () => null },
@@ -89,7 +91,7 @@ test('existing active user is reused instead of creating a duplicate User', asyn
 
   const service = new StudentsService(prisma, auditMock(), entitlementsMock());
   const result = await service.create(
-    { name: 'Outro Nome', email: existingUser.email },
+    { name: 'Outro Nome', email: '  ALUNO@EXAMPLE.COM  ' },
     'gym-a',
   );
 
@@ -105,6 +107,7 @@ test('new student receives a random one-time onboarding token and starts inactiv
 
   const tx = {
     user: {
+      findMany: async () => [],
       create: async ({ data }) => {
         createdUserData = data;
         return {
@@ -117,7 +120,7 @@ test('new student receives a random one-time onboarding token and starts inactiv
       },
     },
     userRole: {
-      findFirst: async () => null,
+      findMany: async () => [],
       create: async () => ({ id: 'ur-new' }),
     },
     student: {
@@ -146,7 +149,7 @@ test('new student receives a random one-time onboarding token and starts inactiv
   const prisma = {
     gym: { findFirst: async () => ({ id: 'gym-a', active: true }) },
     student: { findFirst: async () => null },
-    user: { findUnique: async () => null },
+    user: { findMany: async () => [] },
     role: { findUnique: async () => studentRole() },
     // Canonical subscription read used to distinguish paid four-tier limits from historical trials.
     tenantProductSubscription: { findFirst: async () => null },
@@ -156,11 +159,12 @@ test('new student receives a random one-time onboarding token and starts inactiv
 
   const service = new StudentsService(prisma, auditMock(), entitlementsMock());
   const result = await service.create(
-    { name: 'Novo Aluno', email: 'novo@example.com' },
+    { name: 'Novo Aluno', email: '  NOVO@EXAMPLE.COM  ' },
     'gym-a',
   );
 
   assert.equal(createdUserData.active, false);
+  assert.equal(createdUserData.email, 'novo@example.com');
   assert.equal(typeof createdUserData.passwordHash, 'string');
   assert.equal(result.onboarding.required, true);
   assert.ok(result.onboarding.token.length >= 32);
@@ -196,7 +200,7 @@ test('trial student cap blocks the 16th non-canceled student', async () => {
   const prisma = {
     gym: { findFirst: async () => ({ id: 'gym-a', active: true }) },
     student: { findFirst: async () => null },
-    user: { findUnique: async () => null },
+    user: { findMany: async () => [] },
     role: { findUnique: async () => studentRole() },
     commercialTrialProvisioning: {
       findFirst: async () => ({
@@ -241,12 +245,13 @@ test('paid/non-trial tenant does not receive the trial-only student cap', async 
   };
   const tx = {
     userRole: {
-      findFirst: async () => ({ id: 'existing-role' }),
+      findMany: async () => [{ id: 'existing-role', active: true }],
       create: async () => {
         throw new Error('MUST_NOT_CREATE_ROLE');
       },
     },
     student: {
+      findFirst: async () => null,
       create: async ({ data }) => ({
         id: 'student-paid',
         ...data,
@@ -265,7 +270,7 @@ test('paid/non-trial tenant does not receive the trial-only student cap', async 
   const prisma = {
     gym: { findFirst: async () => ({ id: 'gym-a', active: true }) },
     student: { findFirst: async () => null },
-    user: { findUnique: async () => existingUser },
+    user: { findMany: async () => [existingUser] },
     role: { findUnique: async () => studentRole() },
     // Canonical subscription read used to distinguish paid four-tier limits from historical trials.
     tenantProductSubscription: { findFirst: async () => null },
@@ -309,4 +314,80 @@ test('student invite is atomically claimed before activation; replay cannot over
   await assert.rejects(() => service.acceptInvite(body), /Convite inválido ou expirado/);
   assert.equal(claimCount, 2);
   assert.equal(passwordUpdates, 1);
+});
+
+const { Prisma } = require('@prisma/client');
+const { plainToInstance } = require('class-transformer');
+const { validateSync } = require('class-validator');
+const { CreateStudentDto } = require('../dist/src/modules/students/dto/create-student.dto.js');
+
+test('A03-04 DTO normalizes email before validation without accepting non-string input', () => {
+  const dto = plainToInstance(CreateStudentDto, { name: 'Aluno', email: '  Aluno@Example.COM ' });
+  assert.equal(dto.email, 'aluno@example.com');
+  assert.deepEqual(validateSync(dto), []);
+  assert.ok(validateSync(plainToInstance(CreateStudentDto, {name:'Aluno',email:42})).length);
+});
+
+function identityFixture({ candidates = [], enrolled = false, roles = [], gymActive = true } = {}) {
+  const writes = [], reads = [];
+  const tx = {
+    gym: {findFirst: async ({where})=>{reads.push('gym');assert.deepEqual(where,{id:'gym-a',active:true});return gymActive?{id:'gym-a'}:null;}},
+    tenantProductSubscription: {findFirst:async()=>null},
+    commercialTrialProvisioning: {findFirst:async()=>null},
+    user: {findMany:async q=>{reads.push('identity');assert.deepEqual(q,{where:{email:{equals:'aluno@example.com',mode:'insensitive'}},take:2});return candidates;},
+      create:async()=>{writes.push('user');assert.fail('must not create identity');}},
+    student: {findFirst:async({where})=>{reads.push('enrollment');assert.deepEqual(where,{gymId:'gym-a',userId:'existing'});return enrolled?{id:'already-enrolled'}:null;},
+      create:async()=>{writes.push('student');assert.fail('must not enroll');}},
+    role: {findUnique:async()=>studentRole()},
+    userRole: {findMany:async({where,take})=>{reads.push('membership');assert.deepEqual(where,{userId:'existing',roleId:'role-student',gymId:'gym-a'});assert.equal(take,2);return roles;},
+      create:async()=>{writes.push('membership');assert.fail('must not create membership');}},
+    session: {create:async()=>{writes.push('invite');assert.fail('must not issue invite');}},
+  };
+  const db={$transaction:async(op,options)=>{assert.equal(options.isolationLevel,'Serializable');return op(tx);}};
+  return {service:new StudentsService(db,{record:async()=>assert.fail('must not write audit')},{}),tx,db,writes,reads};
+}
+
+test('A03-04 ambiguous canonical identity, existing enrollment and disabled account fail closed inside the transaction',async()=>{
+  const active={id:'existing',email:'Aluno@Example.com',active:true};
+  for(const setup of [
+    {candidates:[active,{...active,id:'collision'}]},
+    {candidates:[{...active,email:'different@example.com'}]},
+    {candidates:[active],enrolled:true},
+    {candidates:[{...active,active:false}]},
+    {candidates:[active],roles:[{id:'revoked',active:false}]},
+    {candidates:[active],roles:[{id:'one',active:true},{id:'two',active:true}]},
+  ]){
+    const h=identityFixture(setup);
+    await assert.rejects(()=>h.service.create({name:'Aluno',email:'ALUNO@EXAMPLE.COM'},'gym-a'),e=>e.getStatus()===409);
+    assert.deepEqual(h.writes,[]);
+  }
+  const h=identityFixture({gymActive:false});
+  await assert.rejects(()=>h.service.create({name:'Aluno',email:'aluno@example.com'},'gym-a'),e=>e.getStatus()===404);
+  assert.deepEqual(h.reads,['gym']);
+});
+
+test('A03-04 a serialization retry rereads identity and enrollment rather than reusing stale information',async()=>{
+  const h=identityFixture({candidates:[{id:'existing',email:'Aluno@Example.com',active:true}]});
+  let attempts=0;
+  h.db.$transaction=async(op,options)=>{
+    attempts++;
+    assert.equal(options.isolationLevel,'Serializable');
+    if(attempts===1){
+      h.tx.student.findFirst=async()=>{throw new Prisma.PrismaClientKnownRequestError('serialization',{code:'P2034',clientVersion:'6.19.3'});};
+    }else{
+      h.tx.student.findFirst=async()=>({id:'concurrent-enrollment'});
+    }
+    return op(h.tx);
+  };
+  await assert.rejects(()=>h.service.create({name:'Aluno',email:'ALUNO@EXAMPLE.COM'},'gym-a'),e=>e.getStatus()===409&&/já cadastrado/.test(e.message));
+  assert.equal(attempts,2);
+  assert.equal(h.reads.filter(x=>x==='identity').length,2);
+  assert.deepEqual(h.writes,[]);
+});
+
+test('A03-04 exhausted serialization retries return conflict and never claim successful enrollment',async()=>{
+  let attempts=0;
+  const svc=new StudentsService({$transaction:async()=>{attempts++;throw new Prisma.PrismaClientKnownRequestError('serialization',{code:'P2034',clientVersion:'6.19.3'});}}, {}, {});
+  await assert.rejects(()=>svc.create({name:'Aluno',email:'aluno@example.com'},'gym-a'),e=>e.getStatus()===409);
+  assert.equal(attempts,3);
 });
