@@ -21,6 +21,17 @@ import {
   resolveAssignmentGymId,
 } from '../../common/security/rbac-policy';
 
+const TEAM_ROLE_NAMES = ['OWNER', 'MANAGER', 'RECEPTION', 'TRAINER'];
+const EDITABLE_TEAM_ROLE_NAMES = ['MANAGER', 'RECEPTION', 'TRAINER'];
+
+function isTeamRole(name: string): boolean {
+  return TEAM_ROLE_NAMES.includes(name);
+}
+
+function isValidTenantRole(name: string): boolean {
+  return isTeamRole(name) || name === 'STUDENT';
+}
+
 @Injectable()
 export class UsersService {
   private readonly audit: AuditService;
@@ -230,44 +241,80 @@ export class UsersService {
     };
   }
 
-  private async findManagedMembership(userId: string, actor: any) {
-    const gymId = actor.activeGymId ?? actor.gymId;
-    if (!gymId) {
-      throw new BadRequestException('Selecione uma academia para administrar a equipe');
+  /**
+   * The team API identifies a user in the selected academy, not an arbitrary
+   * UserRole row. Never infer a tenant from an unscoped or conflicting context.
+   */
+  private teamScope(actor: any, requireTenant = false): string | null {
+    if (!actor?.id || !Array.isArray(actor.roles) ||
+        !actor.roles.some((role: string) => ['SUPER_ADMIN', 'OWNER', 'MANAGER'].includes(role))) {
+      throw new ForbiddenException('Autoridade de gestão da equipe necessária');
     }
+    if (actor.activeGymId != null && actor.gymId != null && actor.activeGymId !== actor.gymId) {
+      throw new ForbiddenException('Contexto de academia inconsistente');
+    }
+    const gymId = actor.activeGymId ?? actor.gymId ?? null;
+    if (gymId !== null && (typeof gymId !== 'string' || !gymId.trim() || actor.scope !== 'tenant')) {
+      throw new ForbiddenException('Contexto de academia inválido');
+    }
+    if (gymId === null) {
+      if (requireTenant) throw new BadRequestException('Selecione uma academia para administrar a equipe');
+      if (actor.scope !== 'global' || actor.isSuperAdmin !== true || !actor.roles.includes('SUPER_ADMIN')) {
+        throw new ForbiddenException('Academia ativa obrigatória');
+      }
+    }
+    return gymId;
+  }
 
-    const membership = await this.prisma.userRole.findFirst({
+  private async findManagedMembership(tx: Prisma.TransactionClient, userId: string, actor: any) {
+    const gymId = this.teamScope(actor, true);
+    if (!gymId) throw new BadRequestException('Selecione uma academia para administrar a equipe');
+
+    // Re-read the actor and all assignments of the target within the same
+    // Serializable snapshot as the mutation, even for a no-op request.
+    const currentActor = await this.currentCreationActor(tx, actor);
+    if (this.teamScope(currentActor, true) !== gymId) {
+      throw new ForbiddenException('Contexto de academia inconsistente');
+    }
+    const memberships = await tx.userRole.findMany({
       where: { userId, gymId },
-      include: { role: true, user: true },
+      include: { role: true },
     });
-
-    if (!membership) {
+    const teamMemberships = memberships.filter((membership) => isTeamRole(membership.role.name));
+    if (teamMemberships.length === 0) {
       throw new NotFoundException('Membro da equipe não encontrado');
     }
 
-    if (
-      !canAssignRole(
-        actor.roles ?? [],
-        membership.role.name,
-        actor.isSuperAdmin === true,
-      )
-    ) {
+    // Include inactive and otherwise hidden local assignments in the policy
+    // check. A lower-role row must never conceal a protected assignment.
+    if (memberships.some((membership) => !canAssignRole(
+      currentActor.roles, membership.role.name, currentActor.isSuperAdmin,
+    ))) {
       throw new ForbiddenException('Membro fora da sua autoridade de gestao');
     }
+    if (teamMemberships.length !== 1 ||
+        memberships.some((membership) => !isValidTenantRole(membership.role.name))) {
+      throw new ConflictException('Vínculo de equipe ambíguo; regularização administrativa necessária');
+    }
+    // A distinct STUDENT assignment is legitimate and remains untouched.
+    return { gymId, membership: teamMemberships[0], currentActor };
+  }
 
-    return { gymId, membership };
+  private rethrowMembershipConflict(error: unknown): never {
+    if (error instanceof Prisma.PrismaClientKnownRequestError &&
+        ['P2025', 'P2034', 'P2002'].includes(error.code)) {
+      throw new ConflictException('Vínculo foi alterado; atualize a equipe e tente novamente');
+    }
+    throw error;
   }
 
   async updateMembershipStatus(userId: string, active: boolean, actor: any) {
-    const { gymId, membership } = await this.findManagedMembership(userId, actor);
-    if (membership.active === active) {
-      return { userId, active, roleName: membership.role.name };
-    }
-
     try {
-      await this.prisma.$transaction(async (tx) => {
-        // An authorized actor must not mutate a role that changed after the
-        // policy check (for example, a manager just promoted to OWNER).
+      return await this.prisma.$transaction(async (tx) => {
+        const { gymId, membership } = await this.findManagedMembership(tx, userId, actor);
+        if (membership.active === active) {
+          return { userId, active, roleName: membership.role.name };
+        }
         await tx.userRole.update({
           where: {
             id: membership.id,
@@ -291,42 +338,34 @@ export class UsersService {
 
         await this.audit.record({
           gymId,
-          userId: actor.id ?? null,
+          userId: actor.id,
           action: active ? 'USER_MEMBERSHIP_ENABLED' : 'USER_MEMBERSHIP_DISABLED',
           entity: 'UserRole',
           entityId: membership.id,
           previous: { active: membership.active, role: membership.role.name },
           next: { active, role: membership.role.name, targetUserId: userId },
         }, tx);
+        return { userId, active, roleName: membership.role.name };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        (error.code === 'P2025' || error.code === 'P2034')
-      ) {
-        throw new ConflictException('Vínculo foi alterado; atualize a equipe e tente novamente');
-      }
-      throw error;
+      this.rethrowMembershipConflict(error);
     }
-
-    return { userId, active, roleName: membership.role.name };
   }
 
   async updateMembershipRole(userId: string, roleName: string, actor: any) {
-    const { gymId, membership } = await this.findManagedMembership(userId, actor);
-
-    if (!canAssignRole(actor.roles ?? [], roleName, actor.isSuperAdmin === true)) {
-      throw new ForbiddenException('Role não permitida para o usuário autenticado');
+    if (!EDITABLE_TEAM_ROLE_NAMES.includes(roleName)) {
+      throw new BadRequestException('Role inválida para gestão de equipe');
     }
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const { gymId, membership, currentActor } = await this.findManagedMembership(tx, userId, actor);
+        if (!canAssignRole(currentActor.roles, roleName, currentActor.isSuperAdmin)) {
+          throw new ForbiddenException('Role não permitida para o usuário autenticado');
+        }
+        const role = await tx.role.findUnique({ where: { name: roleName as any } });
+        if (!role) throw new NotFoundException('Role não encontrado');
 
-    const role = await this.prisma.role.findUnique({ where: { name: roleName as any } });
-    if (!role) {
-      throw new NotFoundException('Role não encontrado');
-    }
-
-    if (membership.roleId !== role.id) {
-      try {
-        await this.prisma.$transaction(async (tx) => {
+        if (membership.roleId !== role.id) {
           await tx.userRole.update({
             where: {
               id: membership.id,
@@ -336,109 +375,95 @@ export class UsersService {
             },
             data: { roleId: role.id, assignedBy: actor.id },
           });
-
           await this.audit.record({
             gymId,
-            userId: actor.id ?? null,
+            userId: actor.id,
             action: 'USER_ROLE_CHANGED',
             entity: 'UserRole',
             entityId: membership.id,
             previous: { role: membership.role.name },
             next: { role: role.name, targetUserId: userId },
           }, tx);
-        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-      } catch (error) {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          (error.code === 'P2025' || error.code === 'P2034')
-        ) {
-          throw new ConflictException('Vínculo foi alterado; atualize a equipe e tente novamente');
         }
-        throw error;
-      }
+        return { userId, roleName: role.name, active: membership.active };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      this.rethrowMembershipConflict(error);
     }
-
-    return {
-      userId,
-      roleName: role.name,
-      active: membership.active,
-    };
   }
 
   async findAll(actor: any) {
-    const isGlobalSuperAdmin =
-      actor.isSuperAdmin === true && actor.scope === 'global';
-    const activeGymId = actor.activeGymId ?? actor.gymId;
-    const isManagerOnly =
-      !isGlobalSuperAdmin &&
-      Array.isArray(actor.roles) &&
-      actor.roles.includes('MANAGER') &&
-      !actor.roles.includes('OWNER');
+    const gymId = this.teamScope(actor);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const currentActor = await this.currentCreationActor(tx, actor);
+        if (this.teamScope(currentActor) !== gymId) {
+          throw new ForbiddenException('Contexto de academia inconsistente');
+        }
+        const isGlobal = gymId === null;
+        const isManagerOnly = !isGlobal && !currentActor.isSuperAdmin &&
+          currentActor.roles.includes('MANAGER') && !currentActor.roles.includes('OWNER');
+        const roleNames = isManagerOnly ? ['RECEPTION', 'TRAINER'] : TEAM_ROLE_NAMES;
 
-    const roleNames = isManagerOnly
-      ? ['RECEPTION', 'TRAINER']
-      : ['OWNER', 'MANAGER', 'RECEPTION', 'TRAINER'];
-
-    const users = await this.prisma.user.findMany({
-      where: isGlobalSuperAdmin
-        ? undefined
-        : {
+        const users = await tx.user.findMany({
+          where: isGlobal ? undefined : {
             userRoles: {
-              some: {
-                gymId: activeGymId,
-                role: { name: { in: roleNames as any } },
-              },
+              some: { gymId, role: { name: { in: roleNames as any } } },
             },
           },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        phone: true,
-        active: true,
-        createdAt: true,
-        userRoles: {
-          where: isGlobalSuperAdmin
-            ? { role: { name: { in: roleNames as any } } }
-            : { gymId: activeGymId, role: { name: { in: roleNames as any } } },
-          include: {
-            role: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            phone: true,
+            active: true,
+            createdAt: true,
+            userRoles: {
+              // Do not filter roles here: the authority check needs the complete
+              // local set, including protected and inactive assignments.
+              where: isGlobal ? undefined : { gymId },
+              orderBy: { id: 'asc' },
               include: {
-                rolePermissions: {
-                  include: { permission: true },
+                role: {
+                  include: { rolePermissions: { include: { permission: true } } },
                 },
               },
             },
           },
-        },
-      },
-      orderBy: [{ name: 'asc' }, { email: 'asc' }],
-    });
+          orderBy: [{ name: 'asc' }, { email: 'asc' }],
+        });
 
-    return users.map((user) => {
-      const membership = user.userRoles[0];
-      const roleName = membership?.role.name ?? null;
-      const permissions = membership
-        ? membership.role.rolePermissions.map((item) => item.permission.name)
-        : [];
-      return {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        phone: user.phone,
-        accountActive: user.active,
-        createdAt: user.createdAt,
-        roleName,
-        membershipActive: membership?.active ?? false,
-        permissions,
-        canManage: roleName
-          ? canAssignRole(
-              actor.roles ?? [],
-              roleName,
-              actor.isSuperAdmin === true,
-            )
-          : false,
-      };
-    });
+        return users.flatMap((user) => {
+          const scoped = isGlobal ? user.userRoles :
+            user.userRoles.filter((membership) => membership.gymId === gymId);
+          const staff = scoped.filter((membership) => membership.gymId !== null && isTeamRole(membership.role.name));
+          const canAssignAll = scoped.every((membership) => canAssignRole(
+            currentActor.roles, membership.role.name, currentActor.isSuperAdmin,
+          ));
+          if (!isGlobal && (staff.length === 0 || (isManagerOnly && !canAssignAll))) return [];
+          const membership = staff.length === 1 ? staff[0] : null;
+          const permissions = !isGlobal && user.active
+            ? [...new Set(scoped.filter((item) => item.active && isValidTenantRole(item.role.name))
+              .flatMap((item) => item.role.rolePermissions.map((entry) => entry.permission.name)))]
+            : [];
+
+          return [{
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            phone: user.phone,
+            accountActive: user.active,
+            createdAt: user.createdAt,
+            roleName: membership?.role.name ?? null,
+            membershipActive: staff.some((item) => item.active),
+            permissions,
+            canManage: !isGlobal && membership !== null && canAssignAll &&
+              scoped.every((item) => isValidTenantRole(item.role.name)),
+          }];
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      this.rethrowMembershipConflict(error);
+    }
   }
 }

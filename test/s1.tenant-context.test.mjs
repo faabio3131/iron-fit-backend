@@ -107,3 +107,21 @@ test('stale membership with missing or mismatched gym never grants tenant access
     assert.throws(() => resolveActiveTenantContext([membership], 'gym-a'), /TENANT_NOT_ALLOWED/);
   }
 });
+
+test('A03-07 tenant-scoped SUPER_ADMIN never grants global authority or creates a tenant choice', () => {
+  const malformed = assignment('gym-a', 'SUPER_ADMIN', ['global:write']);
+  assert.throws(() => resolveActiveTenantContext([malformed]), /TENANT_REQUIRED/);
+  assert.throws(() => resolveActiveTenantContext([malformed], 'gym-a'), /TENANT_NOT_ALLOWED/);
+  const legitimate = assignment('gym-a', 'TRAINER', ['workouts:write']);
+  for (const requestedGymId of [undefined, 'gym-a']) {
+    const context = resolveActiveTenantContext([malformed, legitimate], requestedGymId);
+    assert.equal(context.isSuperAdmin, false);
+    assert.deepEqual(context.roles, ['TRAINER']);
+    assert.deepEqual(context.permissions, ['workouts:write']);
+  }
+  const global = assignment(null, 'SUPER_ADMIN', ['audit:read']);
+  const context = resolveActiveTenantContext([global, malformed, legitimate], 'gym-a');
+  assert.equal(context.isSuperAdmin, true);
+  assert.deepEqual(new Set(context.roles), new Set(['SUPER_ADMIN', 'TRAINER']));
+  assert.deepEqual(new Set(context.permissions), new Set(['audit:read', 'workouts:write']));
+});
