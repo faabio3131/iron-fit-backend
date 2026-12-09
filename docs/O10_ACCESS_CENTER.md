@@ -1,6 +1,6 @@
 # O10 — Access Center
 
-Status: **CANDIDATE**
+Status: **IMPLEMENTED — delta de emissão de credenciais #327 integrado e validado internamente na CI.** Homologação física permanece separada.
 
 O domínio de acesso já possuía:
 - emissão one-time de credencial;
@@ -32,4 +32,4 @@ Nenhum token, hash de credencial, hash biométrico ou hash de dispositivo é exp
 
 ## 08/12/2026 — A03-08: emissão de credenciais auditada
 
-A emissão administrativa em POST /access/credentials valida tipo pelo enum canônico AccessType (QR_CODE, BIOMETRIC, FACIAL, TAG, MANUAL), também na fronteira do serviço. O default QR_CODE é preservado. Credencial, leitura de aluno no tenant e AuditLog usam a mesma transação Serializable. Quando chamado pelo terminal self-service, o serviço reutiliza a transação do chamador. Falha de auditoria reverte a criação; conflitos de serialização retornam 409 no caminho autônomo. Expiração auditada em ISO, token bruto somente na resposta existente e hash no banco. Não altera o protocolo de acesso, capacidade de hardware ou homologação física. CI da candidata pendente.
+A emissão administrativa em POST /access/credentials valida tipo pelo enum canônico AccessType (QR_CODE, BIOMETRIC, FACIAL, TAG, MANUAL), também na fronteira do serviço. O default QR_CODE é preservado. Credencial, leitura de aluno no tenant e AuditLog usam a mesma transação Serializable. Quando chamado pelo terminal self-service, o serviço reutiliza a transação do chamador. Falha de auditoria reverte a criação; conflitos de serialização retornam 409 no caminho autônomo. Expiração auditada em ISO, token bruto somente na resposta existente e hash no banco. Não altera o protocolo de acesso, capacidade de hardware ou homologação física. **Evidência interna:** [PR #327](https://github.com/faabio3131/iron-fit-backend/pull/327) integrada na main `2980102e618e489ed2bef6f2f56897af14c18315`; [S0 pós-merge #48215318020](https://github.com/faabio3131/iron-fit-backend/actions/runs/48215318020) SUCCESS e CI/CodeQL/Gitleaks SUCCESS (4/4). Sem promoção a production.

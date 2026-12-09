@@ -209,7 +209,7 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     expected: 201,
     body: {
       name: 'B6 Student',
-      email: studentEmail,
+      email: `  ${studentEmail.toUpperCase()}  `,
       goal: 'HIPERTROFIA',
       level: 'INTERMEDIARIO',
       consentHealth: true,
@@ -226,8 +226,29 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     expected: 201,
     body: { token: created.onboarding.token, password: studentPassword },
   });
+  assert.equal(created.email, studentEmail);
   const student = await login(studentEmail, studentPassword);
   await request('/students', { token: student.access_token, expected: 403 });
+  // A03-04: canonical identity and enrollment stay consistent under contention.
+  const studentIdentity = await prisma.student.findUniqueOrThrow({where:{id:created.id}});
+  await request('/students',{method:'POST',token:a.owner.access_token,expected:409,
+    body:{name:'Duplicate',email:studentEmail.toUpperCase()}});
+  const raceEmail = `student-race-${a.suffix}@example.com`;
+  const raceEnrollments = await Promise.all([raceEmail,raceEmail.toUpperCase()].map(email=>
+    request('/students',{method:'POST',token:b.owner.access_token,expected:[201,409],body:{name:'Concurrent student',email}})));
+  assert.equal(raceEnrollments.filter(x=>x.status===201).length,1);
+  assert.equal(raceEnrollments.filter(x=>x.status===409).length,1);
+  const winner=raceEnrollments.find(x=>x.status===201).payload;
+  const raceUser=await prisma.user.findUniqueOrThrow({where:{email:raceEmail}});
+  assert.equal(await prisma.user.count({where:{email:{equals:raceEmail,mode:'insensitive'}}}),1);
+  assert.equal(await prisma.student.count({where:{gymId:b.trial.gymId,userId:raceUser.id}}),1);
+  assert.equal(await prisma.userRole.count({where:{gymId:b.trial.gymId,userId:raceUser.id}}),1);
+  assert.equal(await prisma.session.count({where:{userId:raceUser.id,deviceName:'STUDENT_ONBOARDING',revokedAt:null}}),1);
+  assert.equal(await prisma.auditLog.count({where:{action:'STUDENT_CREATED',entityId:winner.id}}),1);
+  await request('/students',{method:'POST',token:a.owner.access_token,expected:409,
+    body:{name:'Do not reset existing identity',email:raceEmail.toUpperCase()}});
+  assert.equal(await prisma.student.count({where:{userId:raceUser.id}}),1);
+  assert.equal(await prisma.session.count({where:{userId:raceUser.id,deviceName:'STUDENT_ONBOARDING',revokedAt:null}}),1);
 
   await request(`/equipments?gymId=${b.trial.gymId}`, {
     token: a.owner.access_token,
@@ -829,6 +850,24 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     token: student.access_token,
     expected: 200,
   })).payload.some((item) => item.id === charge.id));
+  // Email underscores and percent signs are literal identity characters,
+  // not PostgreSQL ILIKE wildcards. No neighboring account may be reused.
+  const similarEmail = `student-literalx-${a.suffix}@example.com`;
+  const literalEmail = `student-literal_-${a.suffix}@example.com`;
+  const similar = (await request('/students',{method:'POST',token:b.owner.access_token,expected:201,
+    body:{name:'Similar identity',email:similarEmail}})).payload;
+  const literal = (await request('/students',{method:'POST',token:b.owner.access_token,expected:201,
+    body:{name:'Literal identity',email:literalEmail}})).payload;
+  assert.notEqual((await prisma.student.findUniqueOrThrow({where:{id:similar.id}})).userId,
+    (await prisma.student.findUniqueOrThrow({where:{id:literal.id}})).userId);
+  assert.equal(literal.email,literalEmail);
+  await request('/students',{method:'POST',token:b.owner.access_token,expected:409,
+    body:{name:'Literal duplicate',email:literalEmail.toUpperCase()}});
+  const secondGymEnrollment = (await request('/students',{method:'POST',token:b.owner.access_token,expected:201,
+    body:{name:'Existing identity',email:studentEmail.toUpperCase()}})).payload;
+  assert.deepEqual(secondGymEnrollment.onboarding,{required:false});
+  assert.equal((await prisma.student.findUniqueOrThrow({where:{id:secondGymEnrollment.id}})).userId,studentIdentity.userId);
+  assert.equal(await prisma.user.count({where:{email:{equals:studentEmail,mode:'insensitive'}}}),1);
 }, { timeout: 60000 });
 
 test.after(async () => {

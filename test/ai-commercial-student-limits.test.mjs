@@ -58,6 +58,7 @@ test('enrollment checks commercial active tenant, not a user-supplied plan name'
 function commercialHarness({active = null, provisioning = null, history = null, entitlement = {}, count = 0} = {}) {
   const reads = [], writes = [];
   const tx = {
+    gym: {findFirst:async()=>({id:'gym-one'})},
     tenantProductSubscription: { findFirst: async query => {
       reads.push(query);
       assert.equal(query.where.gymId, 'gym-one');
