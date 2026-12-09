@@ -755,7 +755,7 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
   const addRevenue = (gymId, paidAt, amount, type='INCOME', status='PAID') =>
     prisma.financialTransaction.create({data:{gymId,paidAt:paidAt===null?null:new Date(paidAt),
       amount,type,status,description:'Disposable monthly revenue boundary',source:fixtureSource,sourceId:randomUUID()}});
-  async function verifyMonth(zone, reference, start, end) {
+  async function verifyMonth(zone, reference, start, end, repeatedMidnight = false) {
     await prisma.gym.update({where:{id:a.trial.gymId},data:{timezone:zone}});
     const now = new Date(reference);
     const baseline = await dashboard.monthlyRevenue(a.trial.gymId,now);
@@ -764,27 +764,32 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
       await addRevenue(a.trial.gymId,from-1,1000);
       await addRevenue(a.trial.gymId,from,101);
       await addRevenue(a.trial.gymId,until-1,203);
+      // Historical Havana fold: both distinct UTC instants labeled local 00:00 belong to the month.
+      if (repeatedMidnight) await addRevenue(a.trial.gymId,from+3600000,509);
       await addRevenue(a.trial.gymId,until,2000);
       await addRevenue(a.trial.gymId,from+1,3000,'EXPENSE');
       await addRevenue(a.trial.gymId,from+1,4000,'INCOME','PENDING');
       await addRevenue(a.trial.gymId,null,5000);
       await addRevenue(b.trial.gymId,from+1,6000);
-      assert.equal(await dashboard.monthlyRevenue(a.trial.gymId,now),baseline+304);
+      const expectedDelta = repeatedMidnight ? 813 : 304;
+      assert.equal(await dashboard.monthlyRevenue(a.trial.gymId,now),baseline+expectedDelta);
       // Independent reference: calendar month labels from Intl over the
       // database facts, not the SQL predicate used by the implementation.
       const fmt = new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit'});
       const facts=await prisma.financialTransaction.findMany({where:{gymId:a.trial.gymId,type:'INCOME',status:'PAID'},select:{paidAt:true,amount:true}});
       const expected=facts.filter(t=>t.paidAt&&fmt.format(t.paidAt)===fmt.format(now)).reduce((sum,t)=>sum+t.amount,0);
-      assert.equal(expected,baseline+304);
+      assert.equal(expected,baseline+expectedDelta);
     } finally { await prisma.financialTransaction.deleteMany({where:{source:fixtureSource}}); }
   }
   try {
     await verifyMonth('America/Sao_Paulo','2026-12-01T02:59:59.999Z','2026-11-01T03:00:00Z','2026-12-01T03:00:00Z');
     await verifyMonth('Pacific/Kiritimati','2026-11-30T10:00:00Z','2026-11-30T10:00:00Z','2026-12-31T10:00:00Z');
     await verifyMonth('America/New_York','2026-03-15T12:00:00Z','2026-03-01T05:00:00Z','2026-04-01T04:00:00Z');
-    // The repeated local midnight at the end of DST belongs to November
-    // for both folds; an offset picked from the end of the month is wrong.
-    await verifyMonth('America/Havana','2026-11-15T12:00:00Z','2026-11-01T04:00:00Z','2026-12-01T05:00:00Z');
+    // Use the observed 2020-11-01 fall-back, not a forecast of a future rule.
+    // IANA tzdata 2026f (2026-10-27) canceled Cuba's 2026-11-01 fall-back:
+    // https://www.iana.org/time-zones/releases/2026f
+    // Both occurrences of local midnight are in November 2020; the month ends at UTC-5.
+    await verifyMonth('America/Havana','2020-11-15T12:00:00Z','2020-11-01T04:00:00Z','2020-12-01T05:00:00Z',true);
     await prisma.gym.update({where:{id:a.trial.gymId},data:{timezone:'Invalid/Zone'}});
     await assert.rejects(()=>dashboard.monthlyRevenue(a.trial.gymId,new Date()),e=>e.getStatus()===503);
     await prisma.gym.update({where:{id:a.trial.gymId},data:{timezone:'America/Sao_Paulo'}});
