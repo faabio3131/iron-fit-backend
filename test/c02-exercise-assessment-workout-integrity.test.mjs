@@ -9,6 +9,7 @@ const { ExercisesService } = require('../dist/src/modules/exercises/exercises.se
 const { AssessmentsService } = require('../dist/src/modules/assessments/assessments.service.js');
 const { CreateAssessmentDto } = require('../dist/src/modules/assessments/dto/create-assessment.dto.js');
 const { WorkoutsService } = require('../dist/src/modules/workouts/workouts.service.js');
+const { GymsService } = require('../dist/src/modules/gyms/gyms.service.js');
 const admin = { id: 'admin-a', roles: ['SUPER_ADMIN'], scope: 'global', activeGymId: null, isSuperAdmin: true };
 
 test('C02 concurrent exercise catalog insert collision returns conflict, not HTTP 500', async () => {
@@ -52,8 +53,11 @@ test('C02 assessment DTO rejects zero/negative measurements and invalid body fat
 test('C02 invalid clinical assessment data is rejected at service boundary too', async () => {
   let created = 0;
   const service = new AssessmentsService({
-    student: { findFirst: async () => ({ id: 'student-a', user: { name: 'Ana' } }) },
-    assessment: { create: async () => { created++; } },
+    student: { findFirst: async () => ({ id: 'student-a', status: 'ACTIVE', user: { name: 'Ana' } }) },
+    $transaction: async (op) => op({
+      student: { findFirst: async () => ({ id: 'student-a', status: 'ACTIVE' }) },
+      assessment: { create: async () => { created++; } },
+    }),
   });
   await assert.rejects(
     () => service.create({ studentId: 'student-a', weight: 70, height: 0 }, 'trainer-a', 'gym-a'),
@@ -65,7 +69,7 @@ test('C02 invalid clinical assessment data is rejected at service boundary too',
 test('C02 BMI computation is finite and respects an explicit valid BMI', async () => {
   const inputs = [];
   const prisma = {
-    student: { findFirst: async () => ({ id: 'student-a', user: { name: 'Ana' } }) },
+    student: { findFirst: async () => ({ id: 'student-a', status: 'ACTIVE', user: { name: 'Ana' } }) },
     assessment: {
       create: async ({ data }) => {
         inputs.push(data);
@@ -74,6 +78,7 @@ test('C02 BMI computation is finite and respects an explicit valid BMI', async (
     },
     workout: { count: async () => 0 },
     auditLog: { create: async ({ data }) => ({ id: 'audit-a', ...data }) },
+    $transaction: async (op, options) => { assert.equal(options.isolationLevel, 'Serializable'); return op(prisma); },
   };
   const service = new AssessmentsService(prisma);
   await service.create({ studentId: 'student-a', weight: 81, height: 180 }, 'trainer-a', 'gym-a');
@@ -165,4 +170,98 @@ test('global publication and audit commit atomically, including rollback on audi
       assert.equal(committed.length, 2);
     }
   }
+});
+
+function auditedCreationHarness({ status = 'ACTIVE', auditFails = false, collision = false, foreign = false } = {}) {
+  const committed = [], attempted = [], reads = [];
+  let transactions = 0;
+  const prisma = {
+    $transaction: async (op, options) => {
+      transactions++;
+      assert.equal(options.isolationLevel, 'Serializable');
+      const pending = [];
+      const insert = (kind, data) => {
+        attempted.push(kind);
+        const value = { id: kind+'-a', ...data, createdAt: new Date() };
+        pending.push({ kind, value });
+        return value;
+      };
+      const tx = {
+        gym: {
+          findUnique: async ({where}) => { assert.deepEqual(where,{slug:'gym-new'}); return null; },
+          create: async ({data}) => {
+            if (collision) throw new Prisma.PrismaClientKnownRequestError('duplicate slug',{code:'P2002',clientVersion:'6.19.3'});
+            return insert('gym',{...data,active:true});
+          },
+        },
+        student: { findFirst: async ({where}) => {
+          reads.push(where); assert.deepEqual(where,{id:'student-a',gymId:'gym-a'});
+          return foreign ? null : {id:'student-a',gymId:'gym-a',status,user:{name:'Ana',email:'ana@example.test'}};
+        } },
+        assessment: { create: async ({data}) => insert('assessment',data) },
+        workout: {
+          count: async () => 0,
+          create: async ({data}) => insert('workout',{...data,sessions:[]}),
+        },
+        auditLog: { create: async ({data}) => {
+          if (auditFails) throw new Error('audit unavailable');
+          return insert('audit',data);
+        } },
+      };
+      const value = await op(tx);
+      committed.push(...pending);
+      return value;
+    },
+  };
+  return {prisma,committed,attempted,reads,transactions:()=>transactions};
+}
+
+const assessmentInput={studentId:'student-a',weight:80,height:180};
+const workoutInput={studentId:'student-a',sessions:[]};
+const gymInput={name:'Academia',slug:'gym-new'};
+
+test('A03-08 academy, assessment and workout creation atomically commit entity and audit or neither',async()=>{
+  for(const auditFails of [false,true]){
+    for(const [entity,action,operation] of [
+      ['gym','GYM_CREATED',p=>new GymsService(p).create(gymInput,'admin-a')],
+      ['assessment','ASSESSMENT_CREATED',p=>new AssessmentsService(p).create(assessmentInput,'trainer-a','gym-a')],
+      ['workout','WORKOUT_CREATED',p=>new WorkoutsService(p).create(workoutInput,'gym-a','trainer-a')],
+      ['workout','AI_WORKOUT_CANDIDATE_CREATED',p=>new WorkoutsService(p).createAiCandidate(workoutInput,'gym-a','trainer-a','request-a')],
+    ]){
+      const h=auditedCreationHarness({auditFails});
+      if(auditFails){
+        await assert.rejects(()=>operation(h.prisma),/audit unavailable/);
+        assert.deepEqual(h.committed,[]);
+        assert.deepEqual(h.attempted,[entity]);
+      }else{
+        const result=await operation(h.prisma);
+        assert.deepEqual(h.committed.map(x=>x.kind),[entity,'audit']);
+        assert.equal(h.committed[1].value.action,action);
+        assert.equal(h.committed[1].value.entityId,result.id);
+        if(entity==='workout') assert.equal(result.status,action.startsWith('AI_')?'PENDING_REVIEW':'DRAFT');
+      }
+      assert.equal(h.transactions(),1);
+    }
+  }
+});
+
+test('A03-08 inactive, suspended, canceled or foreign student cannot receive new assessment or workout',async()=>{
+  for(const status of ['INACTIVE','SUSPENDED','CANCELED']){
+    const h=auditedCreationHarness({status});
+    await assert.rejects(()=>new AssessmentsService(h.prisma).create(assessmentInput,'trainer-a','gym-a'),e=>e.getStatus()===400);
+    await assert.rejects(()=>new WorkoutsService(h.prisma).create(workoutInput,'gym-a','trainer-a'),e=>e.getStatus()===400);
+    await assert.rejects(()=>new WorkoutsService(h.prisma).createAiCandidate(workoutInput,'gym-a','trainer-a','request-a'),e=>e.getStatus()===400);
+    assert.deepEqual(h.attempted,[]);
+  }
+  const h=auditedCreationHarness({foreign:true});
+  await assert.rejects(()=>new AssessmentsService(h.prisma).create(assessmentInput,'trainer-a','gym-a'),e=>e.getStatus()===404);
+  await assert.rejects(()=>new WorkoutsService(h.prisma).create(workoutInput,'gym-a','trainer-a'),e=>e.getStatus()===404);
+  assert.deepEqual(h.attempted,[]);
+});
+
+test('A03-08 concurrent academy slug collision is 409 and never writes success audit',async()=>{
+  const h=auditedCreationHarness({collision:true});
+  await assert.rejects(()=>new GymsService(h.prisma).create(gymInput,'admin-a'),e=>e.getStatus()===409);
+  assert.deepEqual(h.committed,[]);
+  assert.deepEqual(h.attempted,[]);
 });

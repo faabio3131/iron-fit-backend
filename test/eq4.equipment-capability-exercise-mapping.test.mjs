@@ -85,7 +85,7 @@ test('EQ4 workout creation rejects known incompatible catalog equipment before m
   assert.ok(workoutsService.includes("where: { id: { in: equipmentIds }, gymId, active: true, operationalStatus: 'OPERATIONAL' }"));
 
   const validationIndex = workoutsService.indexOf('Equipamento incompatível com o exercício');
-  const mutationIndex = workoutsService.indexOf('this.prisma.workout.create');
+  const mutationIndex = workoutsService.indexOf('tx.workout.create');
   assert.ok(validationIndex > -1 && mutationIndex > validationIndex, 'compatibility must be checked before workout mutation');
 });
 

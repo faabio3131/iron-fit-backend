@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { AccessType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { CreateCredentialDto } from './dto/create-credential.dto';
@@ -261,49 +261,73 @@ export class AccessService {
     transaction?: Prisma.TransactionClient,
     selfService = false,
   ) {
-    const db = transaction ?? this.prisma;
-    const student = await db.student.findFirst({
-      where: { id: dto.studentId, gymId },
-    });
-
-    if (!student) {
-      throw new NotFoundException('Aluno não encontrado');
+    const type = dto.type ?? AccessType.QR_CODE;
+    if (!Object.values(AccessType).includes(type)) {
+      throw new BadRequestException('Tipo de credencial inválido');
     }
+    if (!gymId?.trim() || !dto.studentId?.trim()) {
+      throw new BadRequestException('Tenant e aluno obrigatórios');
+    }
+    const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
+    if (expiresAt && Number.isNaN(expiresAt.getTime())) {
+      throw new BadRequestException('Expiração da credencial inválida');
+    }
+    const createWithAudit = async (db: Prisma.TransactionClient) => {
+      const student = await db.student.findFirst({
+        where: { id: dto.studentId, gymId },
+      });
 
-    const rawToken = randomBytes(24).toString('hex');
-    const tokenHash = this.hash(rawToken);
+      if (!student) {
+        throw new NotFoundException('Aluno não encontrado');
+      }
 
-    const credential = await db.accessCredential.create({
-      data: {
-        studentId: dto.studentId,
-        type: dto.type || 'QR_CODE',
-        tokenHash,
-        selfService,
-        expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
-      } as any,
-    });
+      const rawToken = randomBytes(24).toString('hex');
+      const tokenHash = this.hash(rawToken);
 
-    await this.audit.record({
-      gymId,
-      userId: actorUserId ?? null,
-      action: 'ACCESS_CREDENTIAL_CREATED',
-      entity: 'AccessCredential',
-      entityId: credential.id,
-      next: {
-        studentId: dto.studentId,
+      const credential = await db.accessCredential.create({
+        data: {
+          studentId: dto.studentId,
+          type,
+          tokenHash,
+          selfService,
+          expiresAt,
+        },
+      });
+
+      await this.audit.record({
+        gymId,
+        userId: actorUserId ?? null,
+        action: 'ACCESS_CREDENTIAL_CREATED',
+        entity: 'AccessCredential',
+        entityId: credential.id,
+        next: {
+          studentId: dto.studentId,
+          type: credential.type,
+          active: credential.active,
+          expiresAt: credential.expiresAt?.toISOString() ?? null,
+        },
+      }, db);
+
+      return {
+        credentialId: credential.id,
+        qrToken: rawToken,
         type: credential.type,
         active: credential.active,
-        expiresAt: credential.expiresAt,
-      },
-    }, db);
-
-    return {
-      credentialId: credential.id,
-      qrToken: rawToken,
-      type: credential.type,
-      active: credential.active,
-      aviso: 'Guarde o qrToken: ele vira o QR Code e não será exibido novamente',
+        aviso: 'Guarde o qrToken: ele vira o QR Code e não será exibido novamente',
+      };
     };
+    // Self-service already owns its Serializable transaction; do not nest it.
+    if (transaction) return createWithAudit(transaction);
+    try {
+      return await this.prisma.$transaction(createWithAudit, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException('Credencial em conflito com outra operação; tente novamente');
+      }
+      throw error;
+    }
   }
 
   async provisionDeviceToken(

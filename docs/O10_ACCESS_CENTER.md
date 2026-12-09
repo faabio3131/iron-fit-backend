@@ -29,3 +29,7 @@ RBAC:
 - dispositivos/rotação de token: SUPER_ADMIN, OWNER, MANAGER.
 
 Nenhum token, hash de credencial, hash biométrico ou hash de dispositivo é exposto pelos read models.
+
+## 08/12/2026 — A03-08: emissão de credenciais auditada
+
+A emissão administrativa em POST /access/credentials valida tipo pelo enum canônico AccessType (QR_CODE, BIOMETRIC, FACIAL, TAG, MANUAL), também na fronteira do serviço. O default QR_CODE é preservado. Credencial, leitura de aluno no tenant e AuditLog usam a mesma transação Serializable. Quando chamado pelo terminal self-service, o serviço reutiliza a transação do chamador. Falha de auditoria reverte a criação; conflitos de serialização retornam 409 no caminho autônomo. Expiração auditada em ISO, token bruto somente na resposta existente e hash no banco. Não altera o protocolo de acesso, capacidade de hardware ou homologação física. CI da candidata pendente.
