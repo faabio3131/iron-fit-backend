@@ -9,6 +9,9 @@ import { DAY, login, plus, request } from '../scripts/b6-e2e-lib.mjs';
 const prisma = new PrismaClient();
 const require = createRequire(import.meta.url);
 const { AuditService } = require('../dist/src/common/audit/audit.service.js');
+const { UsersService } = require('../dist/src/modules/users/users.service.js');
+const { AuthSecurityService } = require('../dist/src/modules/auth/auth-security.service.js');
+const { ConfigService } = require('@nestjs/config');
 const { ManagerAlertsService } = require('../dist/src/modules/manager-alerts/manager-alerts.service.js');
 const { ManagerAlertProducersService } = require('../dist/src/modules/manager-alerts/manager-alert-producers.service.js');
 
@@ -96,6 +99,94 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
       roleName: 'OWNER',
     },
   });
+
+  // A03-07: verify real PostgreSQL uniqueness, role scope and durable action
+  // emission without sending a physical email.
+  const invitationEmail = `atomic-invite-${a.suffix}@example.com`;
+  const inviteBody = { email: invitationEmail, name: 'Atomic invitation', roleName: 'TRAINER' };
+  const sendInvite = (body, expected, token = a.owner.access_token) =>
+    request('/users/invite', { method: 'POST', token, expected, body });
+  await sendInvite({ ...inviteBody, gymId: b.trial.gymId }, 403);
+  await sendInvite({ ...inviteBody, roleName: 'MANAGER' }, 403, manager.access_token);
+  await request('/users', { method: 'POST', token: a.owner.access_token, expected: 400,
+    body: { email: invitationEmail, name: 'No membership', password: staffPassword } });
+  assert.equal(await prisma.user.count({ where: { email: invitationEmail } }), 0);
+  const race = await Promise.all([
+    sendInvite(inviteBody, [201, 409]),
+    sendInvite({ ...inviteBody, email: invitationEmail.toUpperCase() }, [201, 409]),
+  ]);
+  assert.equal(race.filter(x => x.status === 201).length, 1);
+  assert.equal(race.filter(x => x.status === 409).length, 1);
+  const invitation = race.find(x => x.status === 201).payload;
+  assert.deepEqual(invitation.invitation, { accepted: true, delivery: 'PASSWORD_SETUP_EMAIL' });
+  assert.equal(invitation.email, invitationEmail);
+  assert.deepEqual(Object.keys(invitation).sort(), ['email', 'id', 'invitation', 'name']);
+  assert.equal(await prisma.user.count({ where: { email: { equals: invitationEmail, mode: 'insensitive' } } }), 1);
+  const membership = await prisma.userRole.findMany({ where: { userId: invitation.id }, include: { role: true } });
+  assert.equal(membership.length, 1);
+  assert.equal(membership[0].gymId, a.trial.gymId);
+  assert.equal(membership[0].role.name, 'TRAINER');
+  const actions = await prisma.authActionToken.findMany({ where: { userId: invitation.id, kind: 'PASSWORD_RESET' } });
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0].targetEmail, invitationEmail);
+  assert.equal(actions[0].deliveryStatus, 'PENDING');
+  assert.ok(actions[0].deliveryCiphertext && actions[0].tokenHash && !actions[0].consumedAt);
+  const invitationAudits = await prisma.auditLog.findMany({ where: {
+    gymId: a.trial.gymId,
+    OR: [{ entityId: invitation.id }, { entityId: membership[0].id }, { entityId: actions[0].id }],
+  } });
+  assert.deepEqual(invitationAudits.map(x => x.action).sort(),
+    ['AUTH_PASSWORD_RESET_REQUESTED', 'USER_CREATED', 'USER_INVITE_REQUESTED', 'USER_ROLE_ASSIGNED']);
+  const inviteAudit = invitationAudits.find(x => x.action === 'USER_INVITE_REQUESTED');
+  assert.equal(inviteAudit.next.actionId, actions[0].id);
+  assert.equal(inviteAudit.next.deliveryStatus, 'PENDING');
+  const exposed = JSON.stringify({ invitation, invitationAudits });
+  assert.ok(!exposed.includes(actions[0].tokenHash));
+  assert.ok(!exposed.includes(actions[0].deliveryCiphertext));
+
+  // Exercise rollback using actual interactive PostgreSQL transactions.
+  // Only the test adapter injects the failure; no DDL or production schema
+  // changes are needed. The real token issuer receives the same tx.
+  const actor = { id: a.trial.userId, roles: ['OWNER'], activeGymId: a.trial.gymId,
+    gymId: a.trial.gymId, scope: 'tenant', isSuperAdmin: false };
+  const security = new AuthSecurityService(prisma, new ConfigService(), new AuditService(prisma));
+  for (const [kind, failure] of [['create', 'USER_ROLE_ASSIGNED'], ['invite', 'USER_INVITE_REQUESTED']]) {
+    const rollbackEmail = `atomic-rollback-${kind}-${a.suffix}@example.com`;
+    let rolledBackUserId = null;
+    const writtenAuditIds = [];
+    const faultAdapter = {
+      $transaction: (operation, options) => prisma.$transaction(tx => operation({
+        user: tx.user, userRole: tx.userRole, role: tx.role, gym: tx.gym,
+        authActionToken: tx.authActionToken,
+        auditLog: { create: async args => {
+          if (args.data.action === 'USER_CREATED') rolledBackUserId = args.data.entityId;
+          if (args.data.action === failure) throw new Error('Injected team audit storage failure');
+          const row = await tx.auditLog.create(args);
+          writtenAuditIds.push(row.id);
+          return row;
+        } },
+      }), options),
+    };
+    const service = new UsersService(faultAdapter, security);
+    const input = { email: rollbackEmail, name: 'Rollback test', roleName: 'TRAINER' };
+    await assert.rejects(() => kind === 'invite'
+      ? service.invite(input, actor)
+      : service.create({ ...input, password: staffPassword }, actor), /Injected team audit storage failure/);
+    assert.ok(rolledBackUserId);
+    assert.ok(writtenAuditIds.length > 0);
+    assert.equal(await prisma.user.count({ where: { email: rollbackEmail } }), 0);
+    assert.equal(await prisma.userRole.count({ where: { userId: rolledBackUserId } }), 0);
+    assert.equal(await prisma.authActionToken.count({ where: { userId: rolledBackUserId } }), 0);
+    assert.equal(await prisma.auditLog.count({ where: { id: { in: writtenAuditIds } } }), 0);
+    // Recovery uses the unchanged public contract, not a bypass of the failed transaction.
+    const recovered = kind === 'invite'
+      ? await sendInvite(input, 201)
+      : await request('/users', { method: 'POST', token: a.owner.access_token, expected: 201,
+        body: { ...input, password: staffPassword } });
+    assert.equal(recovered.payload.email, rollbackEmail);
+    assert.equal(await prisma.userRole.count({ where: { userId: recovered.payload.id, gymId: a.trial.gymId } }), 1);
+    assert.equal(await prisma.authActionToken.count({ where: { userId: recovered.payload.id } }), kind === 'invite' ? 1 : 0);
+  }
 
   // No employee role may read the owner's financial ledger, even by direct API call.
   for (const [roleName, token] of [

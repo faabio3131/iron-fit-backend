@@ -89,3 +89,7 @@ Until those items exist, Macro G remains **BLOCKED_EXTERNAL for physical homolog
 Internal engineering may be certified and merged independently.
 
 Do not claim provider/domain homologation from CI/build alone. Gate G requires real provider + DNS + delivery evidence.
+
+## 08/12/2026 — Consistência da origem do convite de equipe (A03-07)
+
+A fila canônica não é duplicada: convite administrativo grava o AuthActionToken PASSWORD_RESET cifrado/PENDING na mesma transação da identidade, vínculo e auditoria. O worker existente somente observa a ação após commit; não há envio externo dentro da transação. Falha de emissão ou auditoria não resulta em resposta aceita nem usuário órfão. O contrato HTTP permanece `invitation.accepted` + `PASSWORD_SETUP_EMAIL`, indicando enfileiramento, não entrega. Rate limit de recuperação e fluxo público anti-enumeração permanecem preservados. Sem novo provider, credencial, template ou ativação de dispatch; homologação física continua BLOCKED_EXTERNAL. CI da candidata pendente.
