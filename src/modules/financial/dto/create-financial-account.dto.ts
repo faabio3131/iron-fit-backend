@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsInt, IsUUID } from 'class-validator';
+import { IsString, IsOptional, IsInt, IsUUID, Min, Max } from 'class-validator';
 
 export class CreateFinancialAccountDto {
   @IsUUID()
@@ -12,6 +12,8 @@ export class CreateFinancialAccountDto {
   type: string;
 
   @IsInt()
+  @Min(-2147483648)
+  @Max(2147483647)
   @IsOptional()
   initialBalance?: number;
 }
