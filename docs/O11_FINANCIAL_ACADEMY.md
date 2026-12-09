@@ -49,3 +49,7 @@ Filtros:
 - período de pagamento.
 
 O read model retorna somente fatos operacionais do financeiro da academia e metadados seguros da conta. Não expõe contratos internos do Billing IRON.
+
+## 09/12/2026 — Complemento A03-05: competência mensal da receita no painel
+
+A candidata corrige GET /dashboard/summary: revenue.thisMonth soma exclusivamente FinancialTransaction de INCOME/PAID do tenant, em centavos, pelo mês civil de Gym.timezone. paidAt é um instante UTC (TIMESTAMP(3)), não o rótulo civil da agenda. A consulta SQL parametrizada resolve fuso e mês no mesmo statement PostgreSQL, usa intervalo local fechado-aberto [primeiro dia, primeiro dia do mês seguinte), incluindo o último milissegundo, e preserva as transições DST e a virada do ano. Limites UTC conservadores reduzem as linhas candidatas; o predicado local é a autoridade. Fuso ausente/inválido e total fora da faixa segura do contrato numérico retornam 503 em vez de um total inventado. Mês vazio válido retorna zero. RBAC e step-up existentes preservados; sem consulta financeira quando includeFinancial=false. Não altera cobranças, pagamentos, receitas históricas, timezone persistido, gráfico diário ou outras métricas. Sem migration/deploy. Testes unitários e B6 HTTP/PostgreSQL com UTC-3, UTC+14, DST e limites de mês; evidência da candidata em [#243](https://github.com/faabio3131/iron-fit-backend/issues/243).

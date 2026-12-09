@@ -1,5 +1,5 @@
 import { publicUserSelect } from '../../common/security/public-user-select';
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { tenantChargeReadSelect } from '../financial/charge-read-model';
 
@@ -53,22 +53,59 @@ export class DashboardService {
     return { gymId: userGymId };
   }
 
+  /**
+   * FinancialTransaction.paidAt is an actual UTC instant stored as TIMESTAMP(3),
+   * unlike the UTC-encoded civil label used by StudentSchedule.date.
+   * Compare the local wall-clock month in PostgreSQL using the tenant's current
+   * timezone in the same statement. This covers repeated/skipped midnights
+   * and changing DST offsets without assuming a fixed UTC offset.
+   */
+  private async monthlyRevenue(gymId: string, now: Date): Promise<number> {
+    const rows = await this.prisma.$queryRaw<{ amount: bigint }[]>`
+      WITH valid_gym AS MATERIALIZED (
+        SELECT g."id", g."timezone"
+        FROM "Gym" g
+        WHERE g."id" = ${gymId}
+          AND EXISTS (
+            SELECT 1 FROM pg_timezone_names z
+            WHERE lower(z.name) = lower(g."timezone")
+          )
+      ), month_window AS MATERIALIZED (
+        SELECT "id", "timezone",
+          date_trunc('month', timezone("timezone", ${now.toISOString()}::timestamptz)) AS month_start
+        FROM valid_gym
+      )
+      SELECT COALESCE(SUM(t."amount"), 0)::bigint AS amount
+      FROM month_window m
+      LEFT JOIN "FinancialTransaction" t
+        ON t."gymId" = m."id"
+        AND t."type" = 'INCOME'
+        AND t."status" = 'PAID'
+        -- Conservative UTC bounds avoid considering unrelated historical rows;
+        -- the exact local predicates below are the accounting authority.
+        AND t."paidAt" >= m.month_start - interval '2 days'
+        AND t."paidAt" < m.month_start + interval '1 month 2 days'
+        AND timezone(m."timezone", t."paidAt" AT TIME ZONE 'UTC') >= m.month_start
+        AND timezone(m."timezone", t."paidAt" AT TIME ZONE 'UTC') < m.month_start + interval '1 month'
+      GROUP BY m."id"
+    `;
+    // A missing/invalid timezone must never silently substitute the host zone
+    // or claim zero revenue. Preserve the exact integer-cent public contract.
+    if (rows.length !== 1 || typeof rows[0].amount !== 'bigint' ||
+        !Number.isSafeInteger(Number(rows[0].amount))) {
+      throw new ServiceUnavailableException('Receita mensal indisponível; verifique o fuso e os dados da academia');
+    }
+    return Number(rows[0].amount);
+  }
+
   async getSummary(userGymId?: string, options: { includeFinancial?: boolean } = {}) {
     const includeFinancial = options.includeFinancial !== false;
     const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    const gym = this.gymFilter(userGymId);
 
-    const studentWhere: any = { ...this.gymFilter(userGymId) };
+    const studentWhere: any = { ...gym };
     const activeStudentWhere: any = { status: 'ACTIVE', ...this.gymFilter(userGymId) };
     const equipmentWhere: any = { active: true, ...this.gymFilter(userGymId) };
-
-    const revenueWhere: any = {
-      type: 'INCOME',
-      status: 'PAID',
-      paidAt: { gte: startOfMonth, lte: endOfMonth },
-      ...this.gymFilter(userGymId),
-    };
 
     const chargePendingWhere: any = { status: 'PENDING', ...this.gymFilter(userGymId) };
     const chargeOverdueWhere: any = {
@@ -88,10 +125,7 @@ export class DashboardService {
     const totalEquipments = await this.prisma.equipment.count({ where: equipmentWhere });
 
     const revenueThisMonth = includeFinancial
-      ? await this.prisma.financialTransaction.aggregate({
-          where: revenueWhere,
-          _sum: { amount: true },
-        })
+      ? await this.monthlyRevenue(gym.gymId, now)
       : null;
 
     const pendingCharges = includeFinancial
@@ -112,7 +146,7 @@ export class DashboardService {
       equipments: { total: totalEquipments },
       ...(includeFinancial
         ? {
-            revenue: { thisMonth: revenueThisMonth?._sum.amount || 0 },
+            revenue: { thisMonth: revenueThisMonth ?? 0 },
             charges: { pending: pendingCharges ?? 0, overdue: overdueCharges ?? 0 },
           }
         : {}),
