@@ -85,3 +85,11 @@ AUTH_REQUIRE_VERIFIED_EMAIL controla a exigência de verificação. O default do
 ## Gate
 
 CANDIDATE somente pode ser promovido após Prisma generate, lint/typecheck, build, regressão S0–S12 aplicável, testes adversariais B4, branch CI, Web/mobile CI, PR CI, mergeability, merge autorizado e CI pós-merge.
+
+## 08/12/2026 — A03-07: criação e convite transacionais da equipe
+
+`POST /users` e `POST /users/invite` usam o mesmo núcleo de criação Serializable: releitura da autoridade ativa do ator, escopo de academia, verificação do email normalizado, criação de User/UserRole e gravação da auditoria. A criação por academia exige role; a rota administrativa global explícita sem role conserva a compatibilidade anterior. Não se altera a matriz RBAC, nem se atribuem vínculos a identidades existentes por inferência de email.
+
+O convite mantém a senha inicial aleatória não exposta e reutiliza diretamente `AuthSecurityService.issueActionToken` com `PASSWORD_RESET` e o mesmo cliente transacional. O AuthActionToken cifrado em PENDING, os eventos USER_CREATED, USER_ROLE_ASSIGNED, AUTH_PASSWORD_RESET_REQUESTED e USER_INVITE_REQUESTED são confirmados em conjunto. Falha de token, vínculo ou auditoria reverte o conjunto, permitindo repetir a criação após recuperação. O fluxo público de recuperação mantém a resposta anti-enumeração; não é usado para declarar sucesso de convite administrativo. O rate limit existente de recuperação permanece persistido fora da transação de negócio, inclusive após rollback. Colisões de unicidade retornam conflito; conflitos de serialização têm retentativas limitadas. A resposta do convite permanece compatível (accepted=true, PASSWORD_SETUP_EMAIL), significando apenas enfileiramento durável, não envio confirmado. Nenhum segredo é retornado ou incluído na auditoria. A entrega externa continua sujeita ao Macro G.
+
+Testes dirigidos, concorrência HTTP real e rollback em PostgreSQL descartável via falha injetada na auditoria. CI da candidata pendente.
