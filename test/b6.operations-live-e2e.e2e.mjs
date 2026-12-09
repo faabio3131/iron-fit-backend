@@ -10,6 +10,10 @@ const prisma = new PrismaClient();
 const require = createRequire(import.meta.url);
 const { AuditService } = require('../dist/src/common/audit/audit.service.js');
 const { UsersService } = require('../dist/src/modules/users/users.service.js');
+const { GymsService } = require('../dist/src/modules/gyms/gyms.service.js');
+const { AssessmentsService } = require('../dist/src/modules/assessments/assessments.service.js');
+const { WorkoutsService } = require('../dist/src/modules/workouts/workouts.service.js');
+const { AccessService } = require('../dist/src/modules/access/access.service.js');
 const { AuthSecurityService } = require('../dist/src/modules/auth/auth-security.service.js');
 const { ConfigService } = require('@nestjs/config');
 const { ManagerAlertsService } = require('../dist/src/modules/manager-alerts/manager-alerts.service.js');
@@ -301,6 +305,66 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
   assert.equal((await request(`/manager-alerts/${produced.alert.id}/resolve`, { method: 'PATCH', token: a.owner.access_token, expected: 200 })).payload.status, 'RESOLVED');
   await request('/manager-alerts/preferences/EQUIPMENT', { method: 'PUT', token: a.owner.access_token, expected: 400, body: { pushEnabled: true } });
   await request(`/equipments/${equipment.id}/operational-status`, { method: 'POST', token: a.owner.access_token, expected: 201, body: { status: 'OPERATIONAL' } });
+  // A03-08: malformed credential enum and inactive students are rejected by HTTP.
+  const countAssessment = () => prisma.assessment.count({where:{studentId:created.id}});
+  const countWorkout = () => prisma.workout.count({where:{studentId:created.id}});
+  const beforeAssessment = await countAssessment(), beforeWorkout = await countWorkout();
+  const beforeCredential = await prisma.accessCredential.count({where:{studentId:created.id}});
+  await request('/access/credentials',{method:'POST',token:reception.access_token,expected:400,
+    body:{studentId:created.id,type:'INVALID'}});
+  assert.equal(await prisma.accessCredential.count({where:{studentId:created.id}}),beforeCredential);
+  const originalStudent = await prisma.student.findUniqueOrThrow({where:{id:created.id}});
+  try {
+    for(const status of ['INACTIVE','SUSPENDED','CANCELED']){
+      await prisma.student.update({where:{id:created.id},data:{status}});
+      await request(`/students/${created.id}/assessments`,{method:'POST',token:trainer.access_token,expected:400,body:{weight:70,height:180}});
+      await request('/workouts',{method:'POST',token:trainer.access_token,expected:400,body:{studentId:created.id,sessions:[]}});
+    }
+  } finally {
+    await prisma.student.update({where:{id:created.id},data:{status:originalStudent.status}});
+  }
+  assert.equal(await countAssessment(),beforeAssessment);
+  assert.equal(await countWorkout(),beforeWorkout);
+  await request(`/students/${created.id}/assessments`,{method:'POST',token:b.owner.access_token,expected:404,body:{weight:70,height:180}});
+  await request('/workouts',{method:'POST',token:b.owner.access_token,expected:404,body:{studentId:created.id,sessions:[]}});
+
+  // Actual PostgreSQL rollback: inject failure only in the audit delegate of
+  // each real service. Neither schema nor business data is weakened.
+  const rollbackSlug = 'atomic-gym-'+a.suffix;
+  for(const [action,model,invoke] of [
+    ['GYM_CREATED','gym',db=>new GymsService(db).create({name:'Atomic academy',slug:rollbackSlug},platformAdmin.user.id)],
+    ['ASSESSMENT_CREATED','assessment',db=>new AssessmentsService(db).create({studentId:created.id,weight:70,height:180},trainer.user.id,a.trial.gymId)],
+    ['WORKOUT_CREATED','workout',db=>new WorkoutsService(db).create({studentId:created.id,sessions:[{name:'Rollback session',exercises:[{exerciseId:exercise.id,sets:3,reps:'10'}]}]},a.trial.gymId,trainer.user.id)],
+    ['ACCESS_CREDENTIAL_CREATED','accessCredential',db=>new AccessService(db).createCredential({studentId:created.id,type:'QR_CODE'},a.trial.gymId,reception.user.id)],
+  ]){
+    let entityId;
+    const db={$transaction:(op,options)=>prisma.$transaction(tx=>op({
+      gym:tx.gym, student:tx.student, assessment:tx.assessment, workout:tx.workout,
+      exercise:tx.exercise, equipment:tx.equipment, equipmentCatalogItem:tx.equipmentCatalogItem,
+      accessCredential:tx.accessCredential,
+      auditLog:{create:async args=>{
+        assert.equal(args.data.action,action);
+        entityId=args.data.entityId;
+        throw new Error('Injected audited creation failure');
+      }},
+    }),options)};
+    await assert.rejects(()=>invoke(db),/Injected audited creation failure/);
+    assert.ok(entityId);
+    assert.equal(await prisma[model].count({where:{id:entityId}}),0);
+    assert.equal(await prisma.auditLog.count({where:{action,entityId}}),0);
+    if(model==='workout') assert.equal(await prisma.workoutSession.count({where:{workoutId:entityId}}),0);
+  }
+  assert.equal(await countAssessment(),beforeAssessment);
+  assert.equal(await countWorkout(),beforeWorkout);
+  assert.equal(await prisma.accessCredential.count({where:{studentId:created.id}}),beforeCredential);
+  const gymRace = await Promise.all([1,2].map(()=>request('/gyms',{method:'POST',token:platformAdmin.access_token,
+    expected:[201,409],body:{name:'Atomic academy',slug:rollbackSlug}})));
+  assert.equal(gymRace.filter(x=>x.status===201).length,1);
+  assert.equal(gymRace.filter(x=>x.status===409).length,1);
+  const newGym=gymRace.find(x=>x.status===201).payload;
+  assert.equal(await prisma.gym.count({where:{slug:rollbackSlug}}),1);
+  assert.equal(await prisma.auditLog.count({where:{action:'GYM_CREATED',entityId:newGym.id,gymId:newGym.id}}),1);
+
   const assessment = (await request(`/students/${created.id}/assessments`, {
     method: 'POST',
     token: trainer.access_token,
@@ -337,6 +401,8 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     },
   })).payload;
   assert.equal(workout.status, 'DRAFT');
+  assert.equal(await prisma.auditLog.count({where:{action:'ASSESSMENT_CREATED',entityId:assessment.id,gymId:a.trial.gymId}}),1);
+  assert.equal(await prisma.auditLog.count({where:{action:'WORKOUT_CREATED',entityId:workout.id,gymId:a.trial.gymId}}),1);
   for (const [session, count] of [[a.owner, 1], [b.owner, 0]]) {
     const rows = (await request(`/exercises?search=${encodeURIComponent(exerciseDraft.name)}`, { token: session.access_token, expected: 200 })).payload;
     const entry = rows.find(x => x.id === exercise.id);
@@ -518,6 +584,7 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     expected: 201,
     body: { studentId: created.id, type: 'QR_CODE' },
   })).payload;
+  assert.equal(await prisma.auditLog.count({where:{action:'ACCESS_CREDENTIAL_CREATED',entityId:credential.credentialId,gymId:a.trial.gymId}}),1);
   const nonce = `b6-${randomUUID()}`;
   const scan = {
     qrToken: credential.qrToken,

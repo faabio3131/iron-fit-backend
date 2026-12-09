@@ -78,202 +78,216 @@ export class WorkoutsService {
     options: WorkoutCreateOptions = {},
   ) {
     const gymId = this.requireGymId(userGymId);
-    const student = await this.prisma.student.findFirst({
-      where: {
-        id: dto.studentId,
-        gymId,
-      },
-    });
+    if (!dto.studentId?.trim()) throw new BadRequestException('Aluno obrigatório');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const student = await tx.student.findFirst({
+          where: {
+            id: dto.studentId,
+            gymId,
+          },
+        });
 
-    if (!student) {
-      throw new NotFoundException('Aluno não encontrado');
-    }
+        if (!student) {
+          throw new NotFoundException('Aluno não encontrado');
+        }
 
-    if (dto.assessmentId) {
-      const assessment = await this.prisma.assessment.findFirst({
-        where: {
-          id: dto.assessmentId,
-          studentId: dto.studentId,
-          student: { gymId },
-        },
-      });
-      if (!assessment) {
-        throw new NotFoundException('Avaliação não encontrada');
-      }
-    }
+        if (student.status !== 'ACTIVE') {
+          throw new BadRequestException('Treino exige matrícula ativa');
+        }
 
-    const sessions = dto.sessions || [];
-    const exerciseIds = [
-      ...new Set(
-        sessions.flatMap((session) =>
-          (session.exercises || []).map((exercise) => exercise.exerciseId),
-        ),
-      ),
-    ];
-    const equipmentIds = [
-      ...new Set(
-        sessions.flatMap((session) =>
-          (session.exercises || [])
-            .map((exercise) => exercise.equipmentId)
-            .filter((id): id is string => Boolean(id)),
-        ),
-      ),
-    ];
+        if (dto.assessmentId) {
+          const assessment = await tx.assessment.findFirst({
+            where: {
+              id: dto.assessmentId,
+              studentId: dto.studentId,
+              student: { gymId },
+            },
+          });
+          if (!assessment) {
+            throw new NotFoundException('Avaliação não encontrada');
+          }
+        }
 
-    const exercises = exerciseIds.length > 0
-      ? await this.prisma.exercise.findMany({
-          where: { id: { in: exerciseIds } },
-          select: { id: true, name: true },
-        })
-      : [];
-    if (exercises.length !== exerciseIds.length) {
-      throw new NotFoundException('Exercício não encontrado');
-    }
+        const sessions = dto.sessions || [];
+        const exerciseIds = [
+          ...new Set(
+            sessions.flatMap((session) =>
+              (session.exercises || []).map((exercise) => exercise.exerciseId),
+            ),
+          ),
+        ];
+        const equipmentIds = [
+          ...new Set(
+            sessions.flatMap((session) =>
+              (session.exercises || [])
+                .map((exercise) => exercise.equipmentId)
+                .filter((id): id is string => Boolean(id)),
+            ),
+          ),
+        ];
 
-    const exerciseById = new Map(exercises.map((exercise) => [exercise.id, exercise]));
+        const exercises = exerciseIds.length > 0
+          ? await tx.exercise.findMany({
+              where: { id: { in: exerciseIds } },
+              select: { id: true, name: true },
+            })
+          : [];
+        if (exercises.length !== exerciseIds.length) {
+          throw new NotFoundException('Exercício não encontrado');
+        }
 
-    if (equipmentIds.length > 0) {
-      const [scopedEquipment, canonicalCatalog] = await Promise.all([
-        this.prisma.equipment.findMany({
-          where: { id: { in: equipmentIds }, gymId, active: true, operationalStatus: 'OPERATIONAL' },
-          select: {
-            id: true,
-            catalogItemId: true,
-            catalogItem: {
+        const exerciseById = new Map(exercises.map((exercise) => [exercise.id, exercise]));
+
+        if (equipmentIds.length > 0) {
+          const [scopedEquipment, canonicalCatalog] = await Promise.all([
+            tx.equipment.findMany({
+              where: { id: { in: equipmentIds }, gymId, active: true, operationalStatus: 'OPERATIONAL' },
               select: {
                 id: true,
-                active: true,
-                metadata: true,
+                catalogItemId: true,
+                catalogItem: {
+                  select: {
+                    id: true,
+                    active: true,
+                    metadata: true,
+                  },
+                },
+              },
+            }),
+            tx.equipmentCatalogItem.findMany({
+              where: { active: true },
+              select: { id: true, metadata: true },
+            }),
+          ]);
+
+          if (scopedEquipment.length !== equipmentIds.length) {
+            throw new NotFoundException('Equipamento não encontrado');
+          }
+
+          const equipmentById = new Map(scopedEquipment.map((equipment) => [equipment.id, equipment]));
+          const compatibleCatalogByExercise = new Map<string, Set<string>>();
+          for (const exercise of exercises) {
+            const compatibleCatalogIds = new Set(
+              canonicalCatalog
+                .filter((item) =>
+                  Boolean(findEquipmentExerciseMapping(item.metadata, exercise.id, exercise.name)),
+                )
+                .map((item) => item.id),
+            );
+            compatibleCatalogByExercise.set(exercise.id, compatibleCatalogIds);
+          }
+
+          for (const session of sessions) {
+            for (const workoutExercise of session.exercises || []) {
+              if (!workoutExercise.equipmentId) continue;
+
+              const equipment = equipmentById.get(workoutExercise.equipmentId);
+              const exercise = exerciseById.get(workoutExercise.exerciseId);
+              if (!equipment || !exercise) {
+                throw new NotFoundException('Exercício ou equipamento não encontrado');
+              }
+
+              if (!equipment.catalogItemId) {
+                continue;
+              }
+
+              if (!equipment.catalogItem?.active) {
+                throw new BadRequestException('Capacidade canonica do equipamento esta inativa');
+              }
+
+              const knownCompatibleCatalog = compatibleCatalogByExercise.get(exercise.id) ?? new Set<string>();
+              if (
+                knownCompatibleCatalog.size > 0 &&
+                !knownCompatibleCatalog.has(equipment.catalogItemId)
+              ) {
+                throw new BadRequestException(
+                  `Equipamento incompatível com o exercício ${exercise.name}`,
+                );
+              }
+            }
+          }
+        }
+
+        const createdByAI = options.createdByAI === true;
+        const status = options.status ?? 'DRAFT';
+        if (createdByAI && status !== 'PENDING_REVIEW') {
+          throw new BadRequestException('Treino criado por IA deve iniciar em PENDING_REVIEW');
+        }
+        if (!createdByAI && status !== 'DRAFT') {
+          throw new BadRequestException('Fluxo humano de criação deve iniciar em DRAFT');
+        }
+
+        const workout = await tx.workout.create({
+          data: {
+            studentId: dto.studentId,
+            assessmentId: dto.assessmentId,
+            goal: dto.goal,
+            level: dto.level,
+            weeklyFrequency: dto.weeklyFrequency,
+            startDate: dto.startDate ? new Date(dto.startDate) : null,
+            validUntil: dto.validUntil ? new Date(dto.validUntil) : null,
+            notes: dto.notes,
+            createdByAI,
+            approvedById: null,
+            status,
+            sessions: {
+              create: sessions.map((s, si) => ({
+                name: s.name,
+                sessionType: s.sessionType,
+                order: s.order ?? si + 1,
+                estimatedMinutes: s.estimatedMinutes,
+                exercises: {
+                  create: (s.exercises || []).map((e, ei) => ({
+                    exerciseId: e.exerciseId,
+                    equipmentId: e.equipmentId,
+                    order: e.order ?? ei + 1,
+                    sets: e.sets,
+                    reps: e.reps,
+                    restSeconds: e.restSeconds,
+                    suggestedLoad: e.suggestedLoad,
+                    notes: e.notes,
+                  })),
+                },
+              })),
+            },
+          } as any,
+          include: {
+            sessions: {
+              include: {
+                exercises: {
+                  include: { exercise: true, equipment: true },
+                },
               },
             },
           },
-        }),
-        this.prisma.equipmentCatalogItem.findMany({
-          where: { active: true },
-          select: { id: true, metadata: true },
-        }),
-      ]);
+        });
 
-      if (scopedEquipment.length !== equipmentIds.length) {
-        throw new NotFoundException('Equipamento não encontrado');
-      }
-
-      const equipmentById = new Map(scopedEquipment.map((equipment) => [equipment.id, equipment]));
-      const compatibleCatalogByExercise = new Map<string, Set<string>>();
-      for (const exercise of exercises) {
-        const compatibleCatalogIds = new Set(
-          canonicalCatalog
-            .filter((item) =>
-              Boolean(findEquipmentExerciseMapping(item.metadata, exercise.id, exercise.name)),
-            )
-            .map((item) => item.id),
-        );
-        compatibleCatalogByExercise.set(exercise.id, compatibleCatalogIds);
-      }
-
-      for (const session of sessions) {
-        for (const workoutExercise of session.exercises || []) {
-          if (!workoutExercise.equipmentId) continue;
-
-          const equipment = equipmentById.get(workoutExercise.equipmentId);
-          const exercise = exerciseById.get(workoutExercise.exerciseId);
-          if (!equipment || !exercise) {
-            throw new NotFoundException('Exercício ou equipamento não encontrado');
-          }
-
-          if (!equipment.catalogItemId) {
-            continue;
-          }
-
-          if (!equipment.catalogItem?.active) {
-            throw new BadRequestException('Capacidade canonica do equipamento esta inativa');
-          }
-
-          const knownCompatibleCatalog = compatibleCatalogByExercise.get(exercise.id) ?? new Set<string>();
-          if (
-            knownCompatibleCatalog.size > 0 &&
-            !knownCompatibleCatalog.has(equipment.catalogItemId)
-          ) {
-            throw new BadRequestException(
-              `Equipamento incompatível com o exercício ${exercise.name}`,
-            );
-          }
-        }
-      }
-    }
-
-    const createdByAI = options.createdByAI === true;
-    const status = options.status ?? 'DRAFT';
-    if (createdByAI && status !== 'PENDING_REVIEW') {
-      throw new BadRequestException('Treino criado por IA deve iniciar em PENDING_REVIEW');
-    }
-    if (!createdByAI && status !== 'DRAFT') {
-      throw new BadRequestException('Fluxo humano de criação deve iniciar em DRAFT');
-    }
-
-    const workout = await this.prisma.workout.create({
-      data: {
-        studentId: dto.studentId,
-        assessmentId: dto.assessmentId,
-        goal: dto.goal,
-        level: dto.level,
-        weeklyFrequency: dto.weeklyFrequency,
-        startDate: dto.startDate ? new Date(dto.startDate) : null,
-        validUntil: dto.validUntil ? new Date(dto.validUntil) : null,
-        notes: dto.notes,
-        createdByAI,
-        approvedById: null,
-        status,
-        sessions: {
-          create: sessions.map((s, si) => ({
-            name: s.name,
-            sessionType: s.sessionType,
-            order: s.order ?? si + 1,
-            estimatedMinutes: s.estimatedMinutes,
-            exercises: {
-              create: (s.exercises || []).map((e, ei) => ({
-                exerciseId: e.exerciseId,
-                equipmentId: e.equipmentId,
-                order: e.order ?? ei + 1,
-                sets: e.sets,
-                reps: e.reps,
-                restSeconds: e.restSeconds,
-                suggestedLoad: e.suggestedLoad,
-                notes: e.notes,
-              })),
-            },
-          })),
-        },
-      } as any,
-      include: {
-        sessions: {
-          include: {
-            exercises: {
-              include: { exercise: true, equipment: true },
-            },
+        await this.audit.record({
+          gymId,
+          userId: actorUserId ?? null,
+          action: createdByAI ? 'AI_WORKOUT_CANDIDATE_CREATED' : 'WORKOUT_CREATED',
+          entity: 'Workout',
+          entityId: workout.id,
+          next: {
+            studentId: workout.studentId,
+            assessmentId: workout.assessmentId,
+            status: workout.status,
+            createdByAI: workout.createdByAI,
+            approvedById: workout.approvedById,
+            weeklyFrequency: workout.weeklyFrequency,
+            provenanceRequestId: options.provenanceRequestId ?? null,
           },
-        },
-      },
-    });
+        }, tx);
 
-    await this.audit.record({
-      gymId,
-      userId: actorUserId ?? null,
-      action: createdByAI ? 'AI_WORKOUT_CANDIDATE_CREATED' : 'WORKOUT_CREATED',
-      entity: 'Workout',
-      entityId: workout.id,
-      next: {
-        studentId: workout.studentId,
-        assessmentId: workout.assessmentId,
-        status: workout.status,
-        createdByAI: workout.createdByAI,
-        approvedById: workout.approvedById,
-        weeklyFrequency: workout.weeklyFrequency,
-        provenanceRequestId: options.provenanceRequestId ?? null,
-      },
-    });
-
-    return visibleWorkout(workout);
+        return visibleWorkout(workout);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2034') throw new ConflictException('Treino em conflito com outra operação; tente novamente');
+      }
+      throw error;
+    }
   }
 
   async createAiCandidate(

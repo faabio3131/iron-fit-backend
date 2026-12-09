@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { Prisma } = require('@prisma/client');
+const { AccessType, Prisma } = require('@prisma/client');
+const { validateSync } = require('class-validator');
+const { CreateCredentialDto } = require('../dist/src/modules/access/dto/create-credential.dto.js');
 const { AccessService } = require('../dist/src/modules/access/access.service.js');
 
 function known(code) {
@@ -151,4 +153,50 @@ test('C02 device cannot be provisioned after tenant/status changes', async () =>
     error => error?.getStatus?.() === 409,
   );
   assert.equal(audited, 0);
+});
+
+test('A03-08 credential DTO derives accepted types from canonical Prisma enum',()=>{
+  const studentId='093e20fa-99a5-4ebf-8dae-3223cb227dee';
+  for(const type of Object.values(AccessType)){
+    assert.deepEqual(validateSync(Object.assign(new CreateCredentialDto(),{studentId,type})),[]);
+  }
+  for(const type of ['INVALID','qr_code','',42,{}]){
+    assert.ok(validateSync(Object.assign(new CreateCredentialDto(),{studentId,type})).length>0);
+  }
+  assert.deepEqual(validateSync(Object.assign(new CreateCredentialDto(),{studentId})),[]);
+});
+
+test('A03-08 service rejects invalid credential types and dates before DB write',async()=>{
+  let calls=0;
+  const svc=new AccessService({$transaction:async()=>{calls++;}});
+  for(const dto of [{studentId:'student-a',type:'INVALID'},{studentId:'student-a',expiresAt:'not-a-date'}]){
+    await assert.rejects(()=>svc.createCredential(dto,'gym-a'),e=>e.getStatus()===400);
+  }
+  assert.equal(calls,0);
+});
+
+test('A03-08 credential issuance and audit commit atomically, including caller-owned transaction',async()=>{
+  for(const outer of [false,true]){
+    for(const fails of [false,true]){
+      const writes=[],committed=[];
+      let txCount=0;
+      const tx={
+        student:{findFirst:async({where})=>{assert.deepEqual(where,{id:'student-a',gymId:'gym-a'});return{id:'student-a'};}},
+        accessCredential:{create:async({data})=>{writes.push(data);return{id:'credential-a',...data,active:true};}},
+        auditLog:{create:async({data})=>{assert.equal(data.action,'ACCESS_CREDENTIAL_CREATED');assert.equal(data.gymId,'gym-a');assert.equal(data.next.expiresAt,'2099-01-01T00:00:00.000Z');if(fails)throw new Error('audit unavailable');writes.push(data);return{id:'audit-a'};}},
+      };
+      const prisma={$transaction:async(op,options)=>{txCount++;assert.equal(options.isolationLevel,'Serializable');const result=await op(tx);committed.push(...writes);return result;}};
+      const svc=new AccessService(prisma);
+      const dto={studentId:'student-a',expiresAt:'2099-01-01T00:00:00.000Z'};
+      const run=()=>outer?prisma.$transaction(client=>svc.createCredential(dto,'gym-a','actor-a',client,true),{isolationLevel:'Serializable'}):svc.createCredential(dto,'gym-a','actor-a');
+      if(fails){await assert.rejects(run,/audit unavailable/);assert.equal(committed.length,0);}
+      else{
+        const result=await run();assert.equal(result.type,'QR_CODE');assert.equal(committed.length,2);
+        assert.equal(committed[0].tokenHash,createHash('sha256').update(result.qrToken).digest('hex'));
+        assert.equal(committed[0].selfService,outer);
+        assert.ok(!JSON.stringify(committed[1]).includes(result.qrToken));
+      }
+      assert.equal(txCount,1);
+    }
+  }
 });

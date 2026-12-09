@@ -1,12 +1,13 @@
-import { IsUUID, IsString, IsOptional, IsDateString } from 'class-validator';
+import { AccessType } from '@prisma/client';
+import { IsUUID, IsEnum, IsOptional, IsDateString } from 'class-validator';
 
 export class CreateCredentialDto {
   @IsUUID()
   studentId: string;
 
-  @IsString()
+  @IsEnum(AccessType)
   @IsOptional()
-  type?: string;
+  type?: AccessType;
 
   @IsDateString()
   @IsOptional()
