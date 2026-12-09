@@ -7,6 +7,9 @@ import { IronAiCreditBilling } from "@/application/billing/iron-ai-credit-billin
 import { CaktoIronReadbackInbox } from "@/application/billing/cakto-iron-readback-inbox";
 import { caktoReadbackFixture, ciCaktoReadEnv } from "./fixtures/cakto-readback-fixture";
 import { IronAiCreditOutboxWorker } from "@/application/billing/iron-ai-credit-outbox-worker";
+import { IronCommerceProvisioning } from "@/application/billing/iron-commerce-provisioning";
+import { IronEntitlementOutboxWorker } from "@/application/billing/iron-entitlement-outbox-worker";
+import { IronSupersededCancelWorker } from "@/application/billing/iron-superseded-cancel-worker";
 import {
   IronCommercialConnector,
   IRON_COMMERCIAL_SECRET_REF,
@@ -190,11 +193,8 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
     const active=async()=>(await connector.snapshot(context,source)).subscriptions.filter(s=>s.tenant_id===created.gymId && s.status==="ACTIVE");
     const initial=await active();
     expect(initial.map(s=>s.plan_code)).toEqual([entryPlan.planCode]);
-    // The historical sandbox browser plan-change (difference/downgrade) is no
-    // longer a public IRON contract. Preserve live S2S/tenant/replay checks above
-    // and certify the current upgrade-only eligibility policy here. The actual
-    // signed Cakto -> paid ledger -> outbox lifecycle is certified separately
-    // against disposable fmcc_billing_ci PostgreSQL in the same quality workflow.
+    // Preserve current policy and exercise the recurring upgrade across the
+    // two disposable databases and actual Nest HTTP, never real Cakto.
     const now = new Date();
     const nextRenewal = new Date(now.getTime() + 3 * 86_400_000);
     const target = direction === "downgrade"
@@ -214,6 +214,108 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
       });
     }
     expect((await active()).map(s => s.plan_code)).toEqual([entryPlan.planCode]);
+    let recurringUpgradeDelivered = false;
+    let simulatedSupersededCancellation = false;
+    if (direction === "upgrade") {
+      // Seed only the original paid contract. All subsequent changes use
+      // the actual Command checkout, inbox, ledger and delivery services.
+      const oldRows = (await pool.query(
+        "UPDATE fmcc_billing_subscription SET paid_through=$4 WHERE tenant_id=$1 AND product_id=$2 AND customer_id=$3 AND plan_code='IRON_START_M_2026' RETURNING id",
+        [ciTenant,productId,customerId,nextRenewal])).rows;
+      expect(oldRows).toHaveLength(1);
+      const oldId = oldRows[0].id as string;
+      await pool.query("INSERT INTO fmcc_billing_product_plan(tenant_id,product_id,plan_code,name,interval,amount_minor,status) VALUES($1,$2,'IRON_GROWTH_M_2026','IRON GROWTH','monthly',29700,'active')",[ciTenant,productId]);
+      const mappings = [
+        {revision:1,commercialPlanCode:"IRON_START_M_2026",ironPlanCode:start.planCode,ironPlanVersion:start.version,effectiveFrom:now.toISOString()},
+        {revision:2,commercialPlanCode:"IRON_GROWTH_M_2026",ironPlanCode:growth.planCode,ironPlanVersion:growth.version,effectiveFrom:now.toISOString()},
+      ];
+      await pool.query("INSERT INTO fmcc_source_definition(tenant_id,product_id,name,source_type,authoritative_domain,sync_mode,config) VALUES($1,$2,'IRON FIT CORE Commercial','iron-commercial-v1','commercial','pull',$3::jsonb)",
+        [ciTenant,productId,JSON.stringify({ironCommercialPlanMappings:{schemaVersion:"iron.commercial-plan-mappings.v1",mappings}})]);
+      const oldInvoice = (await pool.query("INSERT INTO fmcc_billing_invoice(tenant_id,product_id,customer_id,subscription_id,gateway_account_id,amount_minor,status,period_end) VALUES($1,$2,$3,$4,$5,14700,'paid',$6) RETURNING id",
+        [ciTenant,productId,customerId,oldId,gatewayId,nextRenewal])).rows[0].id as string;
+      const oldPayment = randomUUID();
+      await pool.query("INSERT INTO fmcc_billing_provider_payment(tenant_id,invoice_id,gateway_account_id,external_payment_id,status) VALUES($1,$2,$3,$4,'received')",[ciTenant,oldInvoice,gatewayId,oldPayment]);
+      await pool.query("INSERT INTO fmcc_billing_gateway_event(tenant_id,gateway_account_id,external_event_id,status,event_type,external_payment_id,external_reference,payload_fingerprint,processed_at) VALUES($1,$2,$3,'processed','payment_confirmed',$4,$5,'ci',now())",
+        [ciTenant,gatewayId,"cakto:payment_confirmed:"+oldPayment,oldPayment,oldInvoice]);
+      const priorIronId = initial[0].external_id;
+      await connector.subscriptionCommand(context,source,{action:"subscription.status.sync",gymId:created.gymId,
+        expectedSubscriptionId:priorIronId,commercialStatus:"active",entitlementStatus:"ACTIVE",
+        paidThrough:nextRenewal.toISOString(),reason:"CI seeded paid Start period"},"ci-paid-start-"+marker);
+      expect((await active())[0].effective_until).toBe(nextRenewal.toISOString());
+
+      const recurringEnv = {...cfg,FMCC_CAKTO_CHECKOUTS_JSON:JSON.stringify([
+        {offerId:"offer_start",productId:"iron_product",planCode:"IRON_START_M_2026",checkoutUrl:"https://pay.cakto.com.br/offer_start",amountMinor:14700,interval:"month"},
+        {offerId:"offer_growth",productId:"iron_product",planCode:"IRON_GROWTH_M_2026",checkoutUrl:"https://pay.cakto.com.br/offer_growth",amountMinor:29700,interval:"month"},
+      ])};
+      const recurringReadback = caktoReadbackFixture();
+      const recurringInbox = new CaktoIronReadbackInbox(recurringEnv,recurringReadback.transport);
+      const commercialTransport: typeof fetch = (input,init)=>{
+        const target = new URL(String(input));
+        if(target.origin!=="https://api.ironfitcore.com.br" ||
+           !/^\/api\/v1\/control-plane\/fmcc\/(snapshot|plan-versions|subscription\/commands)$/.test(target.pathname))
+          throw new Error("cross_recurring_destination_denied");
+        return fetch(realOrigin+target.pathname+target.search,init);
+      };
+      const commerce = new IronCommerceProvisioning(recurringEnv,commercialTransport);
+      const license = new IronEntitlementOutboxWorker(pool,recurringEnv,commercialTransport);
+      const prepareUpgrade = ()=>commerce.prepare({gymId:created.gymId,expectedSubscriptionId:priorIronId,
+        planCode:"IRON_GROWTH_M_2026",idempotencyKey:randomUUID()});
+      const checkout = await prepareUpgrade();
+      expect(checkout.productCode).toBe("IRON_FIT_CORE");
+      expect(new URL(checkout.checkoutUrl).origin).toBe("https://pay.cakto.com.br");
+      expect(new URL(checkout.checkoutUrl).searchParams.get("sck")).toBe(checkout.invoiceId);
+      expect((await prepareUpgrade()).invoiceId).toBe(checkout.invoiceId);
+      expect((await pool.query("SELECT amount_minor,status FROM fmcc_billing_invoice WHERE tenant_id=$1 AND id=$2",[ciTenant,checkout.invoiceId])).rows[0])
+        .toMatchObject({amount_minor:29700,status:"pending"});
+      expect(await license.processOne()).toBe("idle");
+      expect((await active()).map(s=>s.plan_code)).toEqual(["IRON_START"]);
+
+      const recurringPayment = randomUUID();
+      const raw = JSON.stringify({event:"purchase_approved",data:{id:recurringPayment,offer_type:"main",
+        sck:checkout.invoiceId,status:"paid",amount:297,currency:"BRL",offer:{id:"offer_growth"},
+        product:{id:"iron_product"},paidAt:new Date().toISOString()}});
+      recurringReadback.register(raw);
+      const signedHeaders = ()=>{
+        const timestamp = String(Math.floor(Date.now()/1000));
+        return new Headers({"x-cakto-timestamp":timestamp,"x-cakto-signature":"v1="+createHmac("sha256",syntheticSecret).update(timestamp+"."+raw).digest("hex")});
+      };
+      expect(await recurringInbox.accept("recurring",signedHeaders(),raw)).toBe("queued");
+      expect(await recurringInbox.processOne()).toBe("applied");
+      expect(await recurringInbox.accept("recurring",signedHeaders(),raw)).toBe("duplicate");
+      const expectedEnd = new Date(nextRenewal);
+      expectedEnd.setUTCMonth(expectedEnd.getUTCMonth()+1);
+      const paid = (await pool.query("SELECT status,period_end,amount_minor FROM fmcc_billing_invoice WHERE tenant_id=$1 AND id=$2",[ciTenant,checkout.invoiceId])).rows[0];
+      expect(paid.status).toBe("paid");
+      expect(paid.amount_minor).toBe(29700);
+      expect(paid.period_end.toISOString()).toBe(expectedEnd.toISOString());
+      const replaced = (await pool.query("SELECT status,provider_cancel_status,paid_through FROM fmcc_billing_subscription WHERE tenant_id=$1 AND id=$2",[ciTenant,oldId])).rows[0];
+      expect(replaced.status).toBe("cancelled");
+      expect(replaced.provider_cancel_status).toBe("pending");
+      expect(replaced.paid_through.toISOString()).toBe(nextRenewal.toISOString());
+
+      expect((await active()).map(s=>s.plan_code)).toEqual(["IRON_START"]);
+      expect(await license.processOne()).toBe("delivered");
+      const upgraded = await active();
+      expect(upgraded.map(s=>s.plan_code)).toEqual(["IRON_GROWTH"]);
+      expect(upgraded[0].external_id).not.toBe(priorIronId);
+      expect(upgraded[0].effective_until).toBe(expectedEnd.toISOString());
+      expect(await license.processOne()).toBe("idle");
+      expect((await pool.query("SELECT status,count(*)::int AS n FROM fmcc_billing_iron_entitlement_outbox WHERE tenant_id=$1 AND invoice_id=$2 GROUP BY status",[ciTenant,checkout.invoiceId])).rows)
+        .toEqual([{status:"delivered",n:1}]);
+      expect((await pool.query("SELECT count(*)::int AS n FROM fmcc_billing_provider_payment WHERE tenant_id=$1 AND invoice_id=$2",[ciTenant,checkout.invoiceId])).rows[0].n).toBe(1);
+      // Cancellation provider is simulated; the worker and its anchor lookup are real.
+      const cancelCalls: unknown[] = [];
+      const cancel = new IronSupersededCancelWorker(pool,recurringEnv,()=>({
+        cancelRecurringByAnchor:async input=>{cancelCalls.push(input);return "cancelled" as const;},
+      }));
+      expect(await cancel.processOne()).toBe("cancelled");
+      expect(await cancel.processOne()).toBe("idle");
+      expect(cancelCalls).toEqual([expect.objectContaining({invoiceId:oldInvoice,paymentId:oldPayment,
+        planCode:"IRON_START_M_2026",amountMinor:14700,interval:"month"})]);
+      expect((await pool.query("SELECT provider_cancel_status FROM fmcc_billing_subscription WHERE tenant_id=$1 AND id=$2",[ciTenant,oldId])).rows[0].provider_cancel_status).toBe("done");
+      recurringUpgradeDelivered = true;
+      simulatedSupersededCancellation = true;
+    }
     await mkdir("../iron-owner-change-evidence", { recursive: true });
     await writeFile("../iron-owner-change-evidence/" + direction + "-canonical-policy.json", JSON.stringify({
       scenario: direction, source: "disposable CI connector and domain tests",
@@ -221,6 +323,9 @@ describe("IRON real FM Command consumer ↔ Nest/PostgreSQL S2S interoperability
       tenantIsolation: true, replayResistant: true, currentPlan: entryPlan.planCode,
       eligibility: eligibility.allowed ? "allowed" : eligibility.reason,
       legacyDifferenceEndpointUsed: false,
+      recurringUpgradeDelivered,
+      simulatedSupersededCancellation,
+      finalActivePlan: (await active()).map(s=>s.plan_code),
     }, null, 2));
     console.log(JSON.stringify({event:"iron_cross_repo_credit_outbox_certification",realCommandLedger:true,
       realIronHttp:true,paidReplay:true,refundedGrantRevoked:true,refundBeforeGrant:true,lateGrantDenied:true,
