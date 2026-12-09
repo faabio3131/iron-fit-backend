@@ -42,7 +42,7 @@ test('O9 rejects inverted slot time ranges before persistence', async () => {
 test('O9 rejects booking when date weekday diverges from the canonical slot', async () => {
   let created = false;
   const tx = {
-    student: { findFirst: async () => ({ id: 'student-a' }) },
+    student: { findFirst: async () => ({ id: 'student-a', status: 'ACTIVE' }) },
     scheduleSlot: {
       findFirst: async () => ({
         id: 'slot-a',
@@ -83,7 +83,7 @@ test('O9 accepts booking on the slot weekday and keeps serializable capacity flo
   let isolationLevel = null;
   let created = null;
   const tx = {
-    student: { findFirst: async () => ({ id: 'student-a' }) },
+    student: { findFirst: async () => ({ id: 'student-a', status: 'ACTIVE' }) },
     scheduleSlot: {
       findFirst: async () => ({
         id: 'slot-a',
@@ -140,7 +140,7 @@ test('booking day is canonical for legacy UTC timestamp forms and strictly valid
 test('booking matches all legacy timestamps of the same slot/day with both tenant relations', async () => {
   const queries = [];
   const tx = {
-    student: { findFirst: async () => ({ id: 'student-a' }) },
+    student: { findFirst: async () => ({ id: 'student-a', status: 'ACTIVE' }) },
     scheduleSlot: { findFirst: async () => ({ id: 'slot-a', gymId: 'gym-a', weekday: 1, capacity: 1 }) },
     studentSchedule: {
       findFirst: async ({ where }) => { queries.push(where); return null; },
@@ -170,4 +170,53 @@ test('booking refuses missing tenant or malformed date before database access an
   assert.equal(attempts, 0);
   await assert.rejects(() => service.book(dto, 'gym-a'), e => e.getStatus() === 409);
   assert.equal(attempts, 3);
+});
+
+test('A03-03 booking denies all non-active student statuses before any slot or capacity read', async () => {
+  const input = { studentId: 'student-a', slotId: 'slot-a', date: '2026-09-28' };
+  for (const status of ['INACTIVE', 'SUSPENDED', 'CANCELED', undefined]) {
+    let transactions = 0, writes = 0;
+    const service = serviceWith({ $transaction: async (operation, options) => {
+      transactions++;
+      assert.equal(options.isolationLevel, 'Serializable');
+      return operation({
+        student: { findFirst: async ({ where }) => {
+          assert.deepEqual(where, { id: 'student-a', gymId: 'gym-a' });
+          return { id: 'student-a', status };
+        } },
+        scheduleSlot: { findFirst: async () => assert.fail('invalid enrollment reached slot lookup') },
+        studentSchedule: {
+          findFirst: async () => assert.fail('invalid enrollment reached duplicate lookup'),
+          count: async () => assert.fail('invalid enrollment reached capacity lookup'),
+          create: async () => { writes++; },
+        },
+      });
+    } });
+    await assert.rejects(() => service.book(input, 'gym-a'), e => e.getStatus() === 400 && /matrícula ativa/.test(e.message));
+    assert.equal(transactions, 1);
+    assert.equal(writes, 0);
+  }
+});
+
+test('A03-03 serialization retry rechecks enrollment status rather than reusing an earlier active grant', async () => {
+  let attempts = 0, writes = 0;
+  const service = serviceWith({ $transaction: async (operation, options) => {
+    attempts++;
+    assert.equal(options.isolationLevel, 'Serializable');
+    return operation({
+      student: { findFirst: async () => ({ id: 'student-a', status: attempts === 1 ? 'ACTIVE' : 'SUSPENDED' }) },
+      scheduleSlot: { findFirst: async () => ({ id: 'slot-a', weekday: 1, capacity: 2 }) },
+      studentSchedule: {
+        findFirst: async () => null,
+        count: async () => 0,
+        create: async () => {
+          writes++;
+          const error = new Error('serialization conflict'); error.code = 'P2034'; throw error;
+        },
+      },
+    });
+  } });
+  await assert.rejects(() => service.book({ studentId: 'student-a', slotId: 'slot-a', date: '2026-09-28' }, 'gym-a'), e => e.getStatus() === 400 && /matrícula ativa/.test(e.message));
+  assert.equal(attempts, 2);
+  assert.equal(writes, 1);
 });
