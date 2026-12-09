@@ -14,6 +14,7 @@ const { GymsService } = require('../dist/src/modules/gyms/gyms.service.js');
 const { AssessmentsService } = require('../dist/src/modules/assessments/assessments.service.js');
 const { WorkoutsService } = require('../dist/src/modules/workouts/workouts.service.js');
 const { AccessService } = require('../dist/src/modules/access/access.service.js');
+const { DashboardService } = require('../dist/src/modules/dashboard/dashboard.service.js');
 const { AuthSecurityService } = require('../dist/src/modules/auth/auth-security.service.js');
 const { ConfigService } = require('@nestjs/config');
 const { ManagerAlertsService } = require('../dist/src/modules/manager-alerts/manager-alerts.service.js');
@@ -745,6 +746,73 @@ test('B6 live operational domain, RBAC, cross-tenant and student/mobile parity',
     expected: 200,
     body: { accountId: account.id, paymentMethod: 'PIX' },
   });
+
+  // A03-05: the monthly total is a local calendar-month financial fact.
+  // Fixtures are isolated, do not affect balances, and are removed afterwards.
+  const dashboard = new DashboardService(prisma);
+  const timezoneBefore = (await prisma.gym.findUniqueOrThrow({where:{id:a.trial.gymId}})).timezone;
+  const fixtureSource = 'B6_MONTHLY_' + a.suffix;
+  const addRevenue = (gymId, paidAt, amount, type='INCOME', status='PAID') =>
+    prisma.financialTransaction.create({data:{gymId,paidAt:paidAt===null?null:new Date(paidAt),
+      amount,type,status,description:'Disposable monthly revenue boundary',source:fixtureSource,sourceId:randomUUID()}});
+  async function verifyMonth(zone, reference, start, end, repeatedMidnight = false) {
+    await prisma.gym.update({where:{id:a.trial.gymId},data:{timezone:zone}});
+    const now = new Date(reference);
+    const baseline = await dashboard.monthlyRevenue(a.trial.gymId,now);
+    const from = new Date(start).getTime(), until = new Date(end).getTime();
+    try {
+      await addRevenue(a.trial.gymId,from-1,1000);
+      await addRevenue(a.trial.gymId,from,101);
+      await addRevenue(a.trial.gymId,until-1,203);
+      // Historical Havana fold: both distinct UTC instants labeled local 00:00 belong to the month.
+      if (repeatedMidnight) await addRevenue(a.trial.gymId,from+3600000,509);
+      await addRevenue(a.trial.gymId,until,2000);
+      await addRevenue(a.trial.gymId,from+1,3000,'EXPENSE');
+      await addRevenue(a.trial.gymId,from+1,4000,'INCOME','PENDING');
+      await addRevenue(a.trial.gymId,null,5000);
+      await addRevenue(b.trial.gymId,from+1,6000);
+      const expectedDelta = repeatedMidnight ? 813 : 304;
+      assert.equal(await dashboard.monthlyRevenue(a.trial.gymId,now),baseline+expectedDelta);
+      // Independent reference: calendar month labels from Intl over the
+      // database facts, not the SQL predicate used by the implementation.
+      const fmt = new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit'});
+      const facts=await prisma.financialTransaction.findMany({where:{gymId:a.trial.gymId,type:'INCOME',status:'PAID'},select:{paidAt:true,amount:true}});
+      const expected=facts.filter(t=>t.paidAt&&fmt.format(t.paidAt)===fmt.format(now)).reduce((sum,t)=>sum+t.amount,0);
+      assert.equal(expected,baseline+expectedDelta);
+    } finally { await prisma.financialTransaction.deleteMany({where:{source:fixtureSource}}); }
+  }
+  try {
+    await verifyMonth('America/Sao_Paulo','2026-12-01T02:59:59.999Z','2026-11-01T03:00:00Z','2026-12-01T03:00:00Z');
+    await verifyMonth('Pacific/Kiritimati','2026-11-30T10:00:00Z','2026-11-30T10:00:00Z','2026-12-31T10:00:00Z');
+    await verifyMonth('America/New_York','2026-03-15T12:00:00Z','2026-03-01T05:00:00Z','2026-04-01T04:00:00Z');
+    // Use the observed 2020-11-01 fall-back, not a forecast of a future rule.
+    // IANA tzdata 2026f (2026-10-27) canceled Cuba's 2026-11-01 fall-back:
+    // https://www.iana.org/time-zones/releases/2026f
+    // Both occurrences of local midnight are in November 2020; the month ends at UTC-5.
+    await verifyMonth('America/Havana','2020-11-15T12:00:00Z','2020-11-01T04:00:00Z','2020-12-01T05:00:00Z',true);
+    await prisma.gym.update({where:{id:a.trial.gymId},data:{timezone:'Invalid/Zone'}});
+    await assert.rejects(()=>dashboard.monthlyRevenue(a.trial.gymId,new Date()),e=>e.getStatus()===503);
+    await prisma.gym.update({where:{id:a.trial.gymId},data:{timezone:'America/Sao_Paulo'}});
+    // Public HTTP summary with current local month, exact boundaries, owner
+    // step-up and an employee that must not observe the financial projection.
+    const localNow = new Date(Date.now()-3*3600000);
+    const start=Date.UTC(localNow.getUTCFullYear(),localNow.getUTCMonth(),1,3);
+    const end=Date.UTC(localNow.getUTCFullYear(),localNow.getUTCMonth()+1,1,3);
+    const baseSummary=(await request('/dashboard/summary',{token:a.owner.access_token,expected:200})).payload;
+    assert.equal(typeof baseSummary.revenue.thisMonth,'number');
+    await addRevenue(a.trial.gymId,start-1,7000);
+    await addRevenue(a.trial.gymId,start,307);
+    await addRevenue(a.trial.gymId,end-1,409);
+    await addRevenue(a.trial.gymId,end,8000);
+    const summary=(await request('/dashboard/summary',{token:a.owner.access_token,expected:200})).payload;
+    assert.equal(summary.revenue.thisMonth,baseSummary.revenue.thisMonth+716);
+    const employee=(await request('/dashboard/summary',{token:reception.access_token,expected:200})).payload;
+    assert.equal('revenue' in employee,false);
+    assert.equal('charges' in employee,false);
+  } finally {
+    await prisma.financialTransaction.deleteMany({where:{source:fixtureSource}});
+    await prisma.gym.update({where:{id:a.trial.gymId},data:{timezone:timezoneBefore}});
+  }
 
   // The same real QR now authorizes only after the canonical membership and
   // settlement exist. Both outcomes must have matching durable audit rows.
