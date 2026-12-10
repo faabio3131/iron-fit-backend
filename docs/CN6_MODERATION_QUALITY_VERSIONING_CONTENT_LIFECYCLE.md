@@ -175,3 +175,6 @@ CN6 só pode ser promovido após:
 8. squash merge;
 9. pós-merge da `main` verde;
 10. registro na Ordem Mestre antes de liberar CN7.
+
+### Delta pós-auditoria
+A certificação de mapping também é validada ao fim de transações que alteram conteúdo/versões; publicação e mudança editorial são serializadas pelo conteúdo pai. A troca atômica de versão do mesmo asset continua possível. Legado inconsistente bloqueia a migration para reconciliação autorizada; nenhuma linha é apagada. Gate PostgreSQL real descartável no S0.

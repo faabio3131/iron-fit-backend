@@ -205,6 +205,9 @@ jobs:
       - name: Smoke regression tests
         run: npm run test:smoke
 
+      - name: PostgreSQL domain invariants after migration
+        run: node --test test/post-audit-domain-invariants.e2e.mjs
+
       - name: Seed deterministic Block 6 prerequisites
         run: node scripts/b6-e2e-seed.mjs
 
