@@ -170,3 +170,10 @@ Os repositórios retornaram lista de rulesets vazia. O endpoint clássico de bra
 - CI com PostgreSQL real fresh-install + container build: COMPROVADO internamente.
 
 Esses itens só podem ser promovidos com nova evidência física.
+
+
+### Correção pós-auditoria: fronteira de recuperação Contabo
+- Deploy serializado por lock; marcador persistente de recuperação antes de modificar a configuração. Interrupção ou falha com migração iniciada bloqueia a publicação automática.
+- Construção antes da janela de indisponibilidade; parada e inspeção da API, novo backup e verificação de checksum imediatamente antes das migrations. Backup preliminar não é ponto de recuperação desta janela.
+- Proibido restaurar automaticamente o banco após iniciar migrations: podem existir escritas de outros processos ou do candidato. Preservar o banco corrente e o backup, parar API, reconciliar os escritores/filas e decidir recuperação sob autorização específica. Rollback automático de código/imagem permanece permitido antes dessa fronteira.
+- Gate físico obrigatório: conferir versão instalada do deploy.sh, deploy-lib.sh e iron-backup.sh, isolamento de todos os escritores (inclusive jobs externos), backup/restore isolado, permissões, log/lock, health e SHA. Este delta não comprova RPO zero nem executa deploy real.
