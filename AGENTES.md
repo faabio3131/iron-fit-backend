@@ -182,3 +182,8 @@ Reconciliado achado crítico C14: DTO já herda StepUpDto no baseline; gap confi
 ### 10/12/2026 — DELTA Q / fronteiras de autoridade e integrações (candidata)
 - #335 integrada com CI 4/4. Bloqueio de atribuição/transição HTTP local fora de sandbox explícito local e step-up; preservados trial e S2S do Command. Seed demo exige opt-in, runtime não produtivo, banco descartável e senhas explícitas sem log.
 - Comunicação Meta limitada ao endpoint Graph oficial; Evolution exige `IRON_EVOLUTION_ALLOWED_ORIGIN` explicitamente governada pela FM, sem credencial enviada a host arbitrário. Respostas externas limitadas em streaming. Webhook Evolution usa bearer derivado por conexão+instância, não a chave da API. Instâncias legadas precisam reconfigurar webhook e confirmar origem na homologação física; sem aceitar chave antiga ou declarar integração live. Regra #317 preservada. CI candidata pendente; sem deploy/migration. CURRENT #243.
+
+
+### Delta de consistência S2S (pós-auditoria)
+- Ledger do FM Command, transição/sincronização da assinatura e auditoria na mesma transação SERIALIZABLE; retry limitado para concorrência, sem novas linhas PROCESSING/FAILED órfãs. Linhas históricas ambíguas continuam bloqueadas para reconciliação.
+- Transição paga recebe `paidThrough` no mesmo commit e pode substituir assinatura suspensa sem reativação intermediária; transição/ativação sem pagamento restrita ao sandbox local explícito. O consumidor Command deve ser promovido em composição compatível, após certificação cruzada. Nenhum pagamento ou deploy real.

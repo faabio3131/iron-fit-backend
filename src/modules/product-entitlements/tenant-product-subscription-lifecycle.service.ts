@@ -57,6 +57,7 @@ export class TenantProductSubscriptionLifecycleService {
     tx: Prisma.TransactionClient,
     dto: TransitionTenantProductSubscriptionDto,
     actorUserId?: string,
+    verifiedPaidThrough?: Date,
   ) {
     const gym = await tx.gym.findUnique({
       where: { id: dto.gymId },
@@ -83,18 +84,33 @@ export class TenantProductSubscriptionLifecycleService {
       );
     }
 
-    const current = await tx.tenantProductSubscription.findFirst({
+    let current = await tx.tenantProductSubscription.findFirst({
       where: {
         gymId: dto.gymId,
         status: TenantProductSubscriptionStatus.ACTIVE,
       },
       include: { planVersion: { include: { productPlan: true } } },
     });
+    if (!current && verifiedPaidThrough) {
+      // A confirmed payment can replace a suspended license directly, without
+      // an intermediate ACTIVE subscription lacking a paid coverage window.
+      current = await tx.tenantProductSubscription.findFirst({
+        where: { gymId: dto.gymId, id: dto.expectedCurrentSubscriptionId,
+          status: TenantProductSubscriptionStatus.SUSPENDED },
+        include: { planVersion: { include: { productPlan: true } } },
+      });
+    }
     if (!current) {
-      throw new ConflictException('Tenant não possui assinatura SaaS ACTIVE para transição');
+      throw new ConflictException('Tenant não possui assinatura SaaS elegível para transição');
+    }
+    if (verifiedPaidThrough && current.id !== dto.expectedCurrentSubscriptionId) {
+      throw new ConflictException('Assinatura SaaS corrente mudou; recarregue o estado antes de nova transição');
     }
 
     if (current.planVersionId === targetVersion.id) {
+      if (verifiedPaidThrough && current.status !== TenantProductSubscriptionStatus.ACTIVE) {
+        throw new ConflictException('Use sincronização de vigência para reativar o mesmo plano');
+      }
       return {
         changed: false,
         idempotent: true,
@@ -112,6 +128,10 @@ export class TenantProductSubscriptionLifecycleService {
     const now = new Date();
     const minimumEnd = new Date(current.effectiveFrom.getTime() + 1);
     const effectiveUntil = now > minimumEnd ? now : minimumEnd;
+    if (verifiedPaidThrough && (!Number.isFinite(verifiedPaidThrough.getTime()) ||
+        verifiedPaidThrough <= effectiveUntil)) {
+      throw new ConflictException('Vigência paga não cobre a nova assinatura');
+    }
 
     const closed = await tx.tenantProductSubscription.update({
       where: { id: current.id },
@@ -128,6 +148,7 @@ export class TenantProductSubscriptionLifecycleService {
         planVersionId: targetVersion.id,
         status: TenantProductSubscriptionStatus.ACTIVE,
         effectiveFrom: effectiveUntil,
+        ...(verifiedPaidThrough ? { effectiveUntil: verifiedPaidThrough } : {}),
       },
       include: { planVersion: { include: { productPlan: true } } },
     });

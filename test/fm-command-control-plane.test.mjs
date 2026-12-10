@@ -38,11 +38,12 @@ test('subscription commands have durable idempotency and reuse canonical plan li
   assert.match(schema, /model FmCommandControlPlaneCommand/);
   assert.match(schema, /idempotencyKey\s+String\s+@unique/);
   assert.match(migration, /FmCommandControlPlaneCommand_idempotencyKey_key/);
-  assert.match(service, /this\.lifecycle\.transition\(/);
+  assert.match(service, /this\.lifecycle\.transitionWithTx\(/);
   assert.match(service, /Idempotency-Key reutilizado com payload diferente/);
   assert.match(service, /status: 'PROCESSING'/);
   assert.match(service, /status: 'COMPLETED'/);
-  assert.match(service, /status: 'FAILED'/);
+  assert.match(service, /isolationLevel: Prisma\.TransactionIsolationLevel\.Serializable/);
+  assert.doesNotMatch(service, /status: 'FAILED'/);
 });
 
 test('gateway webhook is excluded from IRON while FM Command owns entitlement commands', async () => {
@@ -88,7 +89,7 @@ test('published plan catalog refuses null timestamps, invalid keys and duplicate
 
 test('FM Command plan transition does not impersonate a nonexistent User foreign key',async()=>{
   const implementation=await readFile('src/modules/fm-command/fm-command-control-plane.service.ts','utf8');
-  assert.match(implementation,/this\.lifecycle\.transition\(/);
+  assert.match(implementation,/this\.lifecycle\.transitionWithTx\(/);
   assert.doesNotMatch(implementation,/'system:fm-command'/);
   assert.match(implementation,/FM Command: /);
 });

@@ -6,7 +6,8 @@ export function disposableIronSandbox(env: NodeJS.ProcessEnv = process.env): boo
     const url = new URL(env.DATABASE_URL ?? '');
     return ['postgres:', 'postgresql:'].includes(url.protocol) &&
       ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) &&
-      ['/iron_ci', '/iron_demo'].includes(url.pathname) && !url.search && !url.hash;
+      ['/iron_ci', '/iron_owner_ci', '/iron_demo'].includes(url.pathname) &&
+      (!url.search || url.search === '?schema=public') && !url.hash;
   } catch { return false; }
 }
 export function legacyIronSubscriptionMutationEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
