@@ -91,3 +91,7 @@ Nao declarar Meta/WhatsApp fisicamente homologado antes de:
 - evidencias de retry/provider outage e ausencia de cross-tenant dispatch.
 
 I7 — Scopes & Least Privilege permanece o proximo WP do Macro I.
+
+## Reconciliação FINAL-L1-01
+
+Falha depois de invocar o adapter sem confirmação persistida, inclusive timeout, resposta sem ID, conflito CAS ou falha da transação de auditoria, entra em quarentena `FAILED/DELIVERY_OUTCOME_UNKNOWN`, sem retry automático. Apenas validações locais comprovadamente anteriores ao POST podem preservar a política de retry. SENT e AuditLog são confirmados na mesma transação. Não se infere exactly-once do provider, nem se reenvia para sanar incerteza. Reconciliação externa permanece pendente.

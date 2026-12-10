@@ -68,6 +68,7 @@ test('I6 dispatch claims QUEUED message, resolves canonical tenant connection an
   const message = messageFixture();
 
   const prisma = {
+    $transaction: async (fn) => fn(prisma),
     communicationMessage: {
       updateMany: async ({ data }) => {
         if (data.status === 'SENDING') {
@@ -467,3 +468,62 @@ test('communication adapters reject an unauthorized origin before fetching and s
     else process.env.IRON_EVOLUTION_ALLOWED_ORIGIN = priorOrigin;
   }
 });
+
+// Simulate provider acknowledgement loss, missing provider ID, and a failed local commit.
+// None of these outcomes authorizes a second external send.
+for (const mode of ['timeout', 'missing-id', 'finalize-conflict', 'audit-rollback']) {
+  test('I6 quarantines uncertain delivery: ' + mode, async () => {
+    let leaseOwner;
+    let state = 'QUEUED';
+    let failed;
+    let sends = 0;
+    const audits = [];
+    const prisma = {
+      communicationMessage: {
+        updateMany: async ({ where, data }) => {
+          if (data.status === 'SENDING') {
+            assert.ok(where.OR.some((entry) => entry.lastErrorCode?.not === 'DELIVERY_OUTCOME_UNKNOWN'));
+            if (state !== 'QUEUED') return { count: 0 };
+            leaseOwner = data.dispatchLeaseOwner;
+            state = 'SENDING';
+            return { count: 1 };
+          }
+          if (data.status === 'FAILED') {
+            assert.equal(where.dispatchLeaseOwner, leaseOwner);
+            failed = data;
+            state = 'FAILED';
+            return { count: 1 };
+          }
+          assert.fail('SENT must use the transaction');
+        },
+        findUnique: async () => messageFixture({ dispatchLeaseOwner: leaseOwner }),
+      },
+      integrationConnection: { findMany: async () => [{
+        id: 'connection-meta-a', providerCode: 'meta', authModel: 'OAUTH2',
+        capabilities: ['meta.whatsapp'], publicConfiguration: {},
+      }] },
+      $transaction: async (fn) => fn({ communicationMessage: {
+        updateMany: async () => ({ count: mode === 'finalize-conflict' ? 0 : 1 }),
+      } }),
+    };
+    const service = new CommunicationDispatchService(prisma, {
+      require: () => ({ dispatch: async () => {
+        sends += 1;
+        if (mode === 'timeout') throw new CommunicationDispatchFailure('PROVIDER_UNAVAILABLE_OR_TIMEOUT');
+        return { providerMessageRef: mode === 'missing-id' ? null : 'wamid.fixture' };
+      } }),
+    }, { current: () => 'HOMOLOG' }, {
+      resolveForExternalBoundary: async () => new IntegrationSecretValue(oauthBundle()),
+    }, { record: async (entry) => {
+      if (mode === 'audit-rollback' && entry.action === 'COMMUNICATION_EXTERNAL_SENT') throw new Error('audit unavailable');
+      audits.push(entry);
+    } });
+    const result = await service.dispatchOne('message-a');
+    assert.equal(result.reason, 'DELIVERY_OUTCOME_UNKNOWN');
+    assert.equal(failed.lastErrorCode, 'DELIVERY_OUTCOME_UNKNOWN');
+    assert.equal(failed.nextAttemptAt, null);
+    assert.equal(audits.at(-1).next.requiresReconciliation, true);
+    assert.equal((await service.dispatchOne('message-a')).reason, 'NOT_DUE_OR_LOCKED');
+    assert.equal(sends, 1);
+  });
+}

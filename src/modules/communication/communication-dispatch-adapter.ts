@@ -6,7 +6,7 @@ const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024;
 const DISPATCH_TIMEOUT_MS = 20_000;
 
 export class CommunicationDispatchFailure extends Error {
-  constructor(readonly code: string) {
+  constructor(readonly code: string, readonly deliveryNotAttempted = false) {
     super(code);
     this.name = 'CommunicationDispatchFailure';
   }
@@ -41,18 +41,18 @@ function metaEndpoint(raw: unknown): string {
       throw new Error('endpoint');
     }
     return url.toString();
-  } catch { throw new CommunicationDispatchFailure('PROVIDER_ENDPOINT_INVALID'); }
+  } catch { throw new CommunicationDispatchFailure('PROVIDER_ENDPOINT_INVALID', true); }
 }
 
 function evolutionEndpoint(raw: unknown): string {
   try { return requireEvolutionProviderUrl(raw).toString(); }
-  catch { throw new CommunicationDispatchFailure('PROVIDER_ENDPOINT_INVALID'); }
+  catch { throw new CommunicationDispatchFailure('PROVIDER_ENDPOINT_INVALID', true); }
 }
 
 function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, '');
   if (digits.length < 8 || digits.length > 20) {
-    throw new CommunicationDispatchFailure('RECIPIENT_PHONE_INVALID');
+    throw new CommunicationDispatchFailure('RECIPIENT_PHONE_INVALID', true);
   }
   return digits;
 }
@@ -61,7 +61,7 @@ function configuration(raw: unknown): {
   whatsappMessagesEndpoint: string;
 } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new CommunicationDispatchFailure('PROVIDER_CONFIG_MISSING');
+    throw new CommunicationDispatchFailure('PROVIDER_CONFIG_MISSING', true);
   }
   const value = raw as Record<string, unknown>;
   return {
@@ -76,7 +76,7 @@ function evolutionConfiguration(raw: unknown): {
   instanceName: string;
 } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new CommunicationDispatchFailure('PROVIDER_CONFIG_MISSING');
+    throw new CommunicationDispatchFailure('PROVIDER_CONFIG_MISSING', true);
   }
   const value = raw as Record<string, unknown>;
   const baseUrl = evolutionEndpoint(value.baseUrl);
@@ -85,7 +85,7 @@ function evolutionConfiguration(raw: unknown): {
     typeof instanceName !== 'string' ||
     !/^[a-zA-Z0-9_-]{1,100}$/.test(instanceName)
   ) {
-    throw new CommunicationDispatchFailure('EVOLUTION_INSTANCE_INVALID');
+    throw new CommunicationDispatchFailure('EVOLUTION_INSTANCE_INVALID', true);
   }
   return { baseUrl, instanceName };
 }
@@ -104,7 +104,7 @@ export class MetaWhatsAppCommunicationAdapter
     const recipient = normalizePhone(input.recipient);
     const body = input.body.trim();
     if (!body || body.length > 4096) {
-      throw new CommunicationDispatchFailure('MESSAGE_BODY_INVALID');
+      throw new CommunicationDispatchFailure('MESSAGE_BODY_INVALID', true);
     }
 
     const controller = new AbortController();
@@ -165,6 +165,9 @@ export class MetaWhatsAppCommunicationAdapter
           ? first.id.trim()
           : null;
 
+      if (!providerMessageRef) {
+        throw new CommunicationDispatchFailure('PROVIDER_MESSAGE_ID_MISSING');
+      }
       return { providerMessageRef };
     } catch (error) {
       if (error instanceof ProviderResponseTooLarge) throw new CommunicationDispatchFailure('PROVIDER_RESPONSE_TOO_LARGE');
@@ -192,7 +195,7 @@ export class EvolutionWhatsAppCommunicationAdapter
     const recipient = normalizePhone(input.recipient);
     const body = input.body.trim();
     if (!body || body.length > 4000) {
-      throw new CommunicationDispatchFailure('MESSAGE_BODY_INVALID');
+      throw new CommunicationDispatchFailure('MESSAGE_BODY_INVALID', true);
     }
     const endpoint = new URL(
       'message/sendText/' + encodeURIComponent(cfg.instanceName),
