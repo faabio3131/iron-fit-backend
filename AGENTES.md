@@ -202,3 +202,6 @@ CN7 alinha CHECK aos modos canônicos; CN6 preserva publicação certificada no 
 ### 10/12/2026 — AGG6/7 e AI0 pós-auditoria
 - Provisional: recusa evidência INELIGIBLE igual/posterior à elegibilidade. Reconciliação exige evento dentro da janela autorizada. AI fallback limitado ao par/versão aprovados; perfil indisponível antes de execução; trace SUCCEEDED, candidato e audit atômicos, compensação quota quando não há commit. Regressões dirigidas, CI pendente. Sem nova auditoria independente até fechar todos os deltas. CURRENT #243.
 - Reteste AI0: fechamento de tipo no callback transacional (const configuração já validada) e adaptação dos fixtures antigos à transação externa; sem alterar asserções de segurança. CI anterior falhou TS18048, reteste integral obrigatório.
+
+### 10/12/2026 — acesso físico, delta pós-auditoria
+Pré-auth genérica sem transação de escrita; gate físico na decisão canônica, nonce/evento/audit/attempt atômicos, revogação de certificação e membership revalidadas no release. Regressões no service real com transporte sintético. Não implica homologação de catraca. CI pendente; rate limit na borda e demais achados devem ser reconciliados. CURRENT #243.

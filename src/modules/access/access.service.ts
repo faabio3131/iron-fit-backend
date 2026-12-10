@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { AccessType, Prisma } from '@prisma/client';
+import { AccessType, Prisma, type AccessDevice } from '@prisma/client';
+import { nextPhysicalAccessState } from './hardware/physical-access-lifecycle';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { CreateCredentialDto } from './dto/create-credential.dto';
@@ -9,6 +10,13 @@ import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 const SCAN_MAX_AGE_MS = 2 * 60 * 1000;
 const NONCE_TTL_MS = 5 * 60 * 1000;
 const ACCESS_EVENT_HISTORY_LIMIT = 200;
+const PHYSICAL_AUTHORIZATION_TTL_MS = 15_000;
+
+// Internal-only extra gate. It may deny, never grant access contrary to the canonical policy.
+type PhysicalScanPolicy = {
+  direction: 'ENTRY' | 'EXIT';
+  validate: (device: Pick<AccessDevice, 'id' | 'gymId' | 'manufacturer' | 'model' | 'firmwareVersion' | 'certificationStatus' | 'certificationRef'>) => string | null;
+};
 
 @Injectable()
 export class AccessService {
@@ -394,7 +402,18 @@ export class AccessService {
     deviceToken: string;
     nonce: string;
     timestamp: number;
-  }) {
+  }, physical?: PhysicalScanPolicy) {
+    // Reject unauthenticated requests before the serializable write path.
+    // Unknown, inactive and invalid-token devices have the same response.
+    const invalid = () => ({ allowed: false, denialReason: 'Autenticação do dispositivo inválida',
+      eventId: null, student: null });
+    const tokenHash = this.hash(params.deviceToken);
+    const preflight = await this.prisma.accessDevice.findUnique({
+      where: { id: params.deviceId },
+      select: { id: true, active: true, deviceTokenHash: true },
+    });
+    if (!preflight?.active || !preflight.deviceTokenHash ||
+        !this.hashesEqual(preflight.deviceTokenHash, tokenHash)) return invalid();
     // The nonce, decision and audit are a single durable unit. In particular,
     // an audit failure must never leave an ALLOWED event or consume the nonce.
     // Re-evaluate the device, credential and canonical membership on retry.
@@ -404,12 +423,13 @@ export class AccessService {
           const now = new Date();
           const device = await tx.accessDevice.findUnique({
             where: { id: params.deviceId },
-            select: { id: true, gymId: true, active: true, deviceTokenHash: true },
+            select: { id: true, gymId: true, active: true, deviceTokenHash: true,
+              manufacturer: true, model: true, firmwareVersion: true,
+              certificationStatus: true, certificationRef: true },
           });
 
-          if (!device) {
-            return { allowed: false, denialReason: 'Dispositivo inválido', eventId: null, student: null };
-          }
+          if (!device?.active || !device.deviceTokenHash ||
+              !this.hashesEqual(device.deviceTokenHash, tokenHash)) return invalid();
 
           const deny = async (reason: string) => {
             const event = await this.recordEvent({
@@ -418,12 +438,7 @@ export class AccessService {
             return { allowed: false, denialReason: reason, eventId: event.id, student: null };
           };
 
-          if (!device.active) return deny('Dispositivo inativo');
-
-          const suppliedHash = this.hash(params.deviceToken);
-          if (!device.deviceTokenHash || !this.hashesEqual(device.deviceTokenHash, suppliedHash)) {
-            return deny('Autenticação do dispositivo inválida');
-          }
+          // Recheck timestamp and nonce only after device authentication.
           if (!Number.isSafeInteger(params.timestamp) || Math.abs(now.getTime() - params.timestamp) > SCAN_MAX_AGE_MS) {
             return deny('Requisição de acesso expirada');
           }
@@ -463,16 +478,30 @@ export class AccessService {
           else if (credential.student.status !== 'ACTIVE') denialReason = 'Matrícula inativa';
           else denialReason = await accessMembershipDenial(tx, device.gymId, credential.studentId, now);
 
+          if (physical && denialReason === null) denialReason = physical.validate(device);
           const allowed = denialReason === null;
           const event = await this.recordEvent({
             gymId: device.gymId, deviceId: device.id, studentId: credential.studentId,
             allowed, denialReason,
           }, tx);
+          const physicalAttempt = physical ? await tx.physicalAccessAttempt.create({
+            data: {
+              gymId: device.gymId, deviceId: device.id, studentId: credential.studentId,
+              decisionEventId: event.id, authorizationId: event.id,
+              manufacturer: device.manufacturer || 'UNKNOWN', direction: physical.direction,
+              state: allowed ? nextPhysicalAccessState('REQUESTED', 'AUTHORIZE') : 'DENIED',
+              denialReason, expiresAt: allowed ? new Date(now.getTime() + PHYSICAL_AUTHORIZATION_TTL_MS) : now,
+            },
+          }) : null;
           return {
             allowed, denialReason, eventId: event.id,
             student: allowed
               ? { id: credential.student.id, name: credential.student.user?.name ?? null }
               : null,
+            ...(physicalAttempt ? { physicalAttempt: {
+              authorizationId: physicalAttempt.authorizationId, expiresAt: physicalAttempt.expiresAt,
+              gymId: physicalAttempt.gymId,
+            } } : {}),
           };
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       } catch (error) {

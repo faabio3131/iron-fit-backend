@@ -115,3 +115,6 @@ The internal integration fabric, API and local agent source exist. Official
 Topdata/Henry/DIMEP native SDK bindings/binaries, exact model tests,
 partner credentials and physical E2E evidence are external prerequisites.
 No real brand is declared production homologated or enabled.
+
+### Delta pós-auditoria 10/12/2026
+Scan físico autentica dispositivo antes do caminho de escrita, revalida dentro da transação serializável e aplica homologação/driver antes de gravar a decisão. Nonce, AccessEvent, audit e PhysicalAccessAttempt são atômicos. Falha física produz DENIED, não ALLOWED. Release verifica certificação/membership novamente. Dispositivo desconhecido/inativo/token inválido tem resposta indistinguível e sem escrita pré-autenticação. Sem prova de hardware real; homologação externa separada.
