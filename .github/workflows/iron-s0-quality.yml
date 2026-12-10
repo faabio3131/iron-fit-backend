@@ -118,6 +118,8 @@ jobs:
         run: node scripts/ai-mp-db-certify.mjs
 
       - name: C11 seed DB-only secret-reference DR canary
+        env:
+          IRON_C11_DB_CERTIFY: 'true'
         run: node scripts/c11-dr-seed.mjs
 
       - name: Manager alerts committed sources and PostgreSQL isolation certification
@@ -209,6 +211,8 @@ jobs:
         run: node --test test/post-audit-domain-invariants.e2e.mjs
 
       - name: Seed deterministic Block 6 prerequisites
+        env:
+          IRON_B6_DB_CERTIFY: 'true'
         run: node scripts/b6-e2e-seed.mjs
 
       - name: Materialize and validate canonical IRON V1 launch draft
@@ -464,7 +468,7 @@ jobs:
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
-          ref: 8a369af04908da76c4d10a9c19a2cae4b0a2e31c
+          ref: 9b1a6b06024990e76d112fc8218743072f97e4b1
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24

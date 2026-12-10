@@ -217,3 +217,5 @@ Refresh/cleanup restritos ao ambiente, backoff antes de LIMIT, app/expiração e
 - CI do delta OAuth 047f2351: lint recusou whitespace em teste; saneado sem alterar comportamento, S0 fixa novo Command #242 com migration 0029. Reteste integral obrigatório.
 
 - 10/12/2026 — P/Q FINAL-L1-01 I6: corrigida duplicação potencial pós-timeout/ACK inválido/falha local; SENT+audit transacional, quarentena sem retry, regressões simuladas. CI e homologação física são gates distintos; sem merge/deploy e sem nova auditoria independente neste lote.
+
+- 10/12/2026 — P/Q: Backend 543bd1e 4/4 e Command 8a369af 6/6 certificados em CI. Novo delta protege fixtures B6/C11/AI MP em banco descartável autorizado; auditoria semanal exige evidência npm íntegra e bloqueia HIGH/CRITICAL. S0 fixa Command 9b1a6b06024990e76d112fc8218743072f97e4b1. Testes e CI do novo HEAD obrigatórios; sem merge/deploy ou nova auditoria independente.

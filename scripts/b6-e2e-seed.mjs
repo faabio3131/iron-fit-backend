@@ -2,6 +2,10 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { createHash } from 'node:crypto';
 
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { assertDisposableCertificationDatabase } = require('../dist/src/config/disposable-sandbox.js');
+assertDisposableCertificationDatabase('IRON_B6_DB_CERTIFY');
 const prisma = new PrismaClient();
 
 const ROLE_NAMES = [
