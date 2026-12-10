@@ -207,3 +207,6 @@ CN7 alinha CHECK aos modos canônicos; CN6 preserva publicação certificada no 
 Pré-auth genérica sem transação de escrita; gate físico na decisão canônica, nonce/evento/audit/attempt atômicos, revogação de certificação e membership revalidadas no release. Regressões no service real com transporte sintético. Não implica homologação de catraca. CI pendente; rate limit na borda e demais achados devem ser reconciliados. CURRENT #243.
 
 - Delta quota IA (10/12/2026): âncora mensal estável na primeira assinatura; preservação de reservas/consumos legados e créditos até expiração original; leitura da autoridade e reserva/grant na mesma transação SERIALIZABLE; replay de grant existente antes de validar nova concessão. Regressões adicionadas. CI do novo HEAD obrigatória; sem recertificação independente nem deploy.
+
+### 10/12/2026 — consentimento LGPD e scanner de trial
+Consentimentos escopados à academia da sessão com ambiguidade recusada, patch parcial e audit serializável. Falha de um trial não bloqueia os demais, preservando sinal de falha e cursor. Regressões no smoke; CI pendente no novo HEAD. Sem deploy e sem nova auditoria independente. CURRENT #243.

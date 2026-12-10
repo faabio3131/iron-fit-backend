@@ -120,3 +120,17 @@ test('critical escalation requires configured elapsed policy and keeps a stable 
   assert.equal(query.where.acknowledgedAt, null);
   assert.deepEqual(query.where.eventKey, { not: 'manager.alert.escalated' });
 });
+
+test('one unavailable trial does not starve a later tenant or the next page',async()=>{
+  const {scan,calls,prisma,entitlements}=fixture();
+  const rows=[{requestId:'a',gymId:'bad',subscriptionId:'sub-a'},{requestId:'b',gymId:'good',subscriptionId:'sub-b'},{requestId:'c',gymId:'good',subscriptionId:'sub-c'}];
+  const cursors=[];
+  prisma.commercialTrialProvisioning.findMany=async({where,take})=>{const cursor=where.requestId?.gt;cursors.push(cursor);return rows.filter(r=>!cursor||r.requestId>cursor).slice(0,take);};
+  prisma.tenantProductSubscription.findFirst=async({where})=>({id:where.id});
+  entitlements.resolveFeature=async gym=>{if(gym==='bad')throw Error('fixture failure');return {kind:'LIMIT',value:15};};
+  await assert.rejects(scan.scanDue(2,now),/MANAGER_ALERT_BUSINESS_SCAN_FAILED/);
+  assert.equal(calls.filter(x=>x.key==='planLimitNear'&&x.resourceId==='sub-b').length,1);
+  await scan.scanDue(2,now);
+  assert.equal(calls.filter(x=>x.key==='planLimitNear'&&x.resourceId==='sub-c').length,1);
+  assert.deepEqual(cursors,[undefined,'b']);
+});

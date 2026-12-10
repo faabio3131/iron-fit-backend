@@ -17,18 +17,18 @@ test('O18 exposes authenticated self-service privacy consents without staff role
     controller.indexOf("@Get('legal-documents')"),
   );
   assert.doesNotMatch(selfService, /@Roles\(/);
-  assert.match(selfService, /getMyConsents\(user\.id\)/);
-  assert.match(selfService, /updateMyConsents\(user\.id, dto\)/);
+  assert.match(selfService, /getMyConsents\(user\.id, user\.activeGymId\)/);
+  assert.match(selfService, /updateMyConsents\(user\.id, user\.activeGymId, dto\)/);
 });
 
-test('O18 self-service consent authority is bound only to authenticated userId', async () => {
+test('O18 self-service consent authority is bound to authenticated user and session-selected gym', async () => {
   const service = await source('src/modules/privacy/privacy-governance.service.ts');
   const section = service.slice(
     service.indexOf('async getMyConsents'),
     service.indexOf('async listLegalDocuments'),
   );
 
-  assert.match(section, /where: \{ userId \}/);
+  assert.match(section, /where: \{ userId, gymId \}/);
   assert.doesNotMatch(section, /studentId: dto|gymId: dto|requestedGymId|activeGymId/);
   assert.match(section, /PRIVACY_SELF_CONSENTS_UPDATED/);
   assert.match(section, /gymId: previous\.gymId/);

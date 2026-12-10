@@ -50,7 +50,7 @@ export class PrivacyGovernanceController {
 
   @Get('consents')
   getMyConsents(@CurrentUser() user: any) {
-    return this.privacy.getMyConsents(user.id);
+    return this.privacy.getMyConsents(user.id, user.activeGymId);
   }
 
   @Patch('consents')
@@ -58,7 +58,7 @@ export class PrivacyGovernanceController {
     @CurrentUser() user: any,
     @Body() dto: UpdateMyPrivacyConsentsDto,
   ) {
-    return this.privacy.updateMyConsents(user.id, dto);
+    return this.privacy.updateMyConsents(user.id, user.activeGymId, dto);
   }
 
   @Get('legal-documents')
