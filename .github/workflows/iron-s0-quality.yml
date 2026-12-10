@@ -60,7 +60,7 @@ jobs:
         run: node scripts/secret-scan.mjs
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -465,7 +465,7 @@ jobs:
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -684,7 +684,7 @@ jobs:
       IRON_NFCORE_TEST_DSN: postgresql://postgres:postgres@127.0.0.1:5432/iron_nfcore_ci
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
