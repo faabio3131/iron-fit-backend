@@ -88,7 +88,16 @@ export class TenantPaymentReconciliationAutomationService
         select: { gymId: true, accountId: true },
       });
       if (!enabledPolicies.length) return { processed: 0, disabled: false };
-      const policies = new Map(enabledPolicies.map((policy) => [policy.gymId, policy]));
+      // Exclude inactive or mismatched accounts before limiting the inbox.
+      const activeAccounts = await this.prisma.financialAccount.findMany({
+        where: { id: { in: enabledPolicies.map((policy) => policy.accountId) }, active: true },
+        select: { id: true, gymId: true },
+      });
+      const accountGyms = new Map(activeAccounts.map((account) => [account.id, account.gymId]));
+      const policies = new Map(enabledPolicies.filter((policy) =>
+        accountGyms.get(policy.accountId) === policy.gymId,
+      ).map((policy) => [policy.gymId, policy]));
+      if (!policies.size) return { processed: 0, disabled: false };
       const candidates = await this.prisma.tenantPaymentWebhookInbox.findMany({
         where: {
           providerCode: { in: ['stripe', 'mercado_pago'] },

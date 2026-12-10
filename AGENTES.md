@@ -173,3 +173,8 @@ IF-P1-03: 162 buscas convertidas em referências diretas para avaliação indivi
 ## Delta pós-auditoria C01 — 10/12/2026
 
 Reconciliado achado crítico C14: DTO já herda StepUpDto no baseline; gap confirmado de revogação dependente de credencial elegível e auditoria não atômica. Candidata corrige request/approve/revoke transacionais e revogação por identidade/ambiente sem acessar segredo; expiração escopada. Preservados MFA, dual control e CAS. Testes e CI ainda não executados na criação da candidata. Estado vivo e demais achados na issue #243; sem deploy/migration.
+
+### 10/12/2026 — DELTA pós-auditoria: continuidade operacional (candidata)
+- Conciliação automática: excluir contas financeiras inválidas ou de outra academia antes do LIMIT, mantendo a revalidação antes de processar. Inicialização OCI permite nova tentativa após rejeição transitória. Leitura de alunos sem tenant obrigatório rejeitada antes de acessar a base. Regressões direcionadas. CI pendente; sem migration/deploy. Estado vivo issue #243.
+
+- Identidade: o contador de falhas só é zerado após login completo; enrollment/confirm MFA usam rate limit de step-up existente, e CAS exige usuário ativo. Testes de concorrência e lockout preservados. Gate da candidata pendente.

@@ -27,7 +27,7 @@ function enrollmentFixture() {
   const tx = {
     user: {
       updateMany: async ({ where, data }) => {
-        assert.deepEqual(where, { id: 'user-1', mfaEnabled: false, mfaSecret: encrypted });
+        assert.deepEqual(where, { id: 'user-1', active: true, mfaEnabled: false, mfaSecret: encrypted });
         assert.deepEqual(data, { mfaEnabled: true });
         if (claimed || currentSecret !== where.mfaSecret) return { count: 0 };
         claimed = true;
@@ -56,7 +56,7 @@ function enrollmentFixture() {
   const prisma = {
     // Both callers may read the same unconfirmed enrollment before either writes.
     user: { findUnique: async () => ({
-      id: 'user-1', mfaEnabled: false, mfaSecret: encrypted,
+      id: 'user-1', active: true, mfaEnabled: false, mfaSecret: encrypted,
     }) },
     $transaction: async (operation) => operation(tx),
   };
@@ -64,6 +64,7 @@ function enrollmentFixture() {
     record: async () => { audits += 1; },
   });
 
+  service.assertStepUpAllowed = async () => undefined; // isolated race fixture; limiter is tested below
   return {
     service, code,
     get state() { return { claimed, codeDeletes, createdCodes, revocations, audits }; },
@@ -125,7 +126,7 @@ test('C01 stale MFA setup cannot disable an already confirmed second factor', as
     }) },
     $transaction: async (operation) => operation({
       user: { updateMany: async ({ where, data }) => {
-        assert.deepEqual(where, { id: 'user-1', mfaEnabled: false, mfaSecret: null });
+        assert.deepEqual(where, { id: 'user-1', active: true, mfaEnabled: false, mfaSecret: null });
         assert.equal('mfaEnabled' in data, false);
         writes += 1;
         return { count: 0 };
@@ -136,6 +137,7 @@ test('C01 stale MFA setup cannot disable an already confirmed second factor', as
   const security = new AuthSecurityService(prisma, config, {
     record: async () => { audits += 1; },
   });
+  security.assertStepUpAllowed = async () => undefined;
   await assert.rejects(
     () => security.beginMfaEnrollment('user-1', password),
     (error) => error?.getStatus?.() === 409,
@@ -143,4 +145,15 @@ test('C01 stale MFA setup cannot disable an already confirmed second factor', as
   assert.equal(writes, 1);
   assert.equal(deletedCodes, 0);
   assert.equal(audits, 0);
+});
+
+
+test('both MFA enrollment routes enforce persisted user rate limit before credential lookup', async () => {
+  const blocked = { count: 31, blockedUntil: new Date(Date.now() + 60000), windowStartedAt: new Date() };
+  const service = new AuthSecurityService({
+    $transaction: async (run) => run({ authRateLimitBucket: { findUnique: async () => blocked } }),
+    user: { findUnique: async () => { assert.fail('blocked attempt reached user lookup'); } },
+  }, {}, {});
+  await assert.rejects(() => service.beginMfaEnrollment('user-1', 'ignored'), e => e.getStatus() === 429);
+  await assert.rejects(() => service.confirmMfaEnrollment('user-1', '000000'), e => e.getStatus() === 429);
 });

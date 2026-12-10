@@ -205,3 +205,17 @@ test('C4A source never contains tenant-specific OCI credential variables', async
   assert.match(source, /INSTANCE_PRINCIPAL/);
   assert.match(source, /RESOURCE_PRINCIPAL/);
 });
+
+
+test('OCI factory recovers from transient initialization failure and shares recovered clients', async () => {
+  const { OciVaultClientFactory } = require('../dist/src/modules/integrations/secrets/oci/oci-vault-client.factory.js');
+  const clients = { secretsClient: { close() {} }, vaultsClient: { close() {} } };
+  const factory = new OciVaultClientFactory({}, {});
+  let attempts = 0;
+  factory.createClients = async () => { if (++attempts === 1) throw new Error('transient'); return clients; };
+  await assert.rejects(factory.clients(), /transient/);
+  assert.equal(await factory.clients(), clients);
+  assert.equal(await factory.clients(), clients);
+  assert.equal(attempts, 2);
+  await factory.onModuleDestroy();
+});

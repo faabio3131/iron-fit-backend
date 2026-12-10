@@ -382,6 +382,7 @@ export class AuthSecurityService {
     userId: string,
     currentPassword: string,
   ) {
+    await this.assertStepUpAllowed(userId);
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !user.active) throw new UnauthorizedException('Reautenticação inválida');
     if (user.mfaEnabled) throw new ConflictException('MFA já habilitado');
@@ -393,7 +394,7 @@ export class AuthSecurityService {
     await this.prisma.$transaction(async (tx) => {
       // Enrollment must never disable MFA that was confirmed concurrently.
       const claimed = await tx.user.updateMany({
-        where: { id: userId, mfaEnabled: false, mfaSecret: user.mfaSecret },
+        where: { id: userId, active: true, mfaEnabled: false, mfaSecret: user.mfaSecret },
         data: { mfaSecret: encryptMfaSecret(this.config, secret) },
       });
       if (claimed.count !== 1) {
@@ -418,8 +419,9 @@ export class AuthSecurityService {
   }
 
   async confirmMfaEnrollment(userId: string, code: string) {
+    await this.assertStepUpAllowed(userId);
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.mfaEnabled || !user.mfaSecret) {
+    if (!user || !user.active || user.mfaEnabled || !user.mfaSecret) {
       throw new ConflictException('Enrollment MFA indisponível');
     }
 
@@ -433,7 +435,7 @@ export class AuthSecurityService {
       // Claim this exact enrollment before replacing recovery codes. Competing
       // confirmations (or a restarted enrollment) must fail without side effects.
       const claimed = await tx.user.updateMany({
-        where: { id: userId, mfaEnabled: false, mfaSecret: user.mfaSecret },
+        where: { id: userId, active: true, mfaEnabled: false, mfaSecret: user.mfaSecret },
         data: { mfaEnabled: true },
       });
       if (claimed.count !== 1) {

@@ -124,7 +124,7 @@ export class AuthService {
       throw new UnauthorizedException('Verificação de email obrigatória');
     }
 
-    await this.security.recordLoginSuccess(normalizedEmail);
+    // Password verification alone is not a completed login.
 
     return {
       id: user.id,
@@ -251,6 +251,7 @@ export class AuthService {
       ipAddress,
     );
 
+    await this.security.recordLoginSuccess(user.email);
     await this.recordLoginEvent(
       'AUTH_LOGIN_SUCCESS',
       user.email,

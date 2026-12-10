@@ -24,7 +24,11 @@ export class OciVaultClientFactory implements OnModuleDestroy {
 
   clients(): Promise<OciVaultClients> {
     if (!this.clientsPromise) {
-      this.clientsPromise = this.createClients();
+      this.clientsPromise = this.createClients().catch((error) => {
+        // Allow recovery after transient initialization failures.
+        this.clientsPromise = undefined;
+        throw error;
+      });
     }
     return this.clientsPromise;
   }
