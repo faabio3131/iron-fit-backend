@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ProviderResponseTooLarge, readProviderResponse, requireEvolutionProviderUrl, requireHttpsProviderUrl } from '../../common/security/provider-http-boundary';
 import { IntegrationSecretValue } from '../integrations/secrets/integration-secret-vault.port';
 
 const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024;
@@ -32,19 +33,20 @@ export interface ExternalCommunicationAdapter {
   ): Promise<ExternalCommunicationDispatchResult>;
 }
 
-function httpsEndpoint(raw: unknown): string {
-  if (typeof raw !== 'string' || !raw.trim()) {
-    throw new CommunicationDispatchFailure('PROVIDER_ENDPOINT_MISSING');
-  }
+function metaEndpoint(raw: unknown): string {
   try {
-    const parsed = new URL(raw.trim());
-    if (parsed.protocol !== 'https:') {
-      throw new Error('protocol');
+    const url = requireHttpsProviderUrl(raw);
+    if (url.origin !== 'https://graph.facebook.com' ||
+        !/^\/v[0-9]+\.[0-9]+\/[0-9]+\/messages$/.test(url.pathname)) {
+      throw new Error('endpoint');
     }
-    return parsed.toString();
-  } catch {
-    throw new CommunicationDispatchFailure('PROVIDER_ENDPOINT_INVALID');
-  }
+    return url.toString();
+  } catch { throw new CommunicationDispatchFailure('PROVIDER_ENDPOINT_INVALID'); }
+}
+
+function evolutionEndpoint(raw: unknown): string {
+  try { return requireEvolutionProviderUrl(raw).toString(); }
+  catch { throw new CommunicationDispatchFailure('PROVIDER_ENDPOINT_INVALID'); }
 }
 
 function normalizePhone(raw: string): string {
@@ -63,7 +65,7 @@ function configuration(raw: unknown): {
   }
   const value = raw as Record<string, unknown>;
   return {
-    whatsappMessagesEndpoint: httpsEndpoint(
+    whatsappMessagesEndpoint: metaEndpoint(
       value.whatsappMessagesEndpoint,
     ),
   };
@@ -77,7 +79,7 @@ function evolutionConfiguration(raw: unknown): {
     throw new CommunicationDispatchFailure('PROVIDER_CONFIG_MISSING');
   }
   const value = raw as Record<string, unknown>;
-  const baseUrl = httpsEndpoint(value.baseUrl);
+  const baseUrl = evolutionEndpoint(value.baseUrl);
   const instanceName = value.instanceName;
   if (
     typeof instanceName !== 'string' ||
@@ -125,12 +127,7 @@ export class MetaWhatsAppCommunicationAdapter
         signal: controller.signal,
       });
 
-      const raw = await response.text();
-      if (Buffer.byteLength(raw, 'utf8') > MAX_PROVIDER_RESPONSE_BYTES) {
-        throw new CommunicationDispatchFailure(
-          'PROVIDER_RESPONSE_TOO_LARGE',
-        );
-      }
+      const raw = await readProviderResponse(response, MAX_PROVIDER_RESPONSE_BYTES);
 
       let payload: Record<string, unknown> = {};
       if (raw.trim()) {
@@ -170,6 +167,7 @@ export class MetaWhatsAppCommunicationAdapter
 
       return { providerMessageRef };
     } catch (error) {
+      if (error instanceof ProviderResponseTooLarge) throw new CommunicationDispatchFailure('PROVIDER_RESPONSE_TOO_LARGE');
       if (error instanceof CommunicationDispatchFailure) throw error;
       throw new CommunicationDispatchFailure(
         'PROVIDER_UNAVAILABLE_OR_TIMEOUT',
@@ -215,10 +213,7 @@ export class EvolutionWhatsAppCommunicationAdapter
         redirect: 'error',
         signal: controller.signal,
       });
-      const raw = await response.text();
-      if (Buffer.byteLength(raw, 'utf8') > MAX_PROVIDER_RESPONSE_BYTES) {
-        throw new CommunicationDispatchFailure('PROVIDER_RESPONSE_TOO_LARGE');
-      }
+      const raw = await readProviderResponse(response, MAX_PROVIDER_RESPONSE_BYTES);
       let payload: Record<string, unknown> = {};
       if (raw.trim()) {
         try {
@@ -247,6 +242,7 @@ export class EvolutionWhatsAppCommunicationAdapter
       }
       return { providerMessageRef };
     } catch (error) {
+      if (error instanceof ProviderResponseTooLarge) throw new CommunicationDispatchFailure('PROVIDER_RESPONSE_TOO_LARGE');
       if (error instanceof CommunicationDispatchFailure) throw error;
       throw new CommunicationDispatchFailure('PROVIDER_UNAVAILABLE_OR_TIMEOUT');
     } finally {

@@ -11,7 +11,7 @@ O domínio tratado aqui é exclusivamente `TenantProductSubscription`. O modelo 
 
 ## 2. Transição de plano
 
-A operação canônica é `POST /product-entitlements/tenant-subscriptions/transition`, restrita a `SUPER_ADMIN`.
+**Atualização 10/12/2026 — regra #317 prevalece:** `POST /product-entitlements/tenant-subscriptions/transition` e a atribuição inicial HTTP são interfaces históricas exclusivas de sandbox local descartável com opt-in, SUPER_ADMIN e step-up; não são autoridades comerciais de produção. A assinatura real usa FM Command, pagamento confirmado/reconciliado e contratos S2S. A transição interna e as provas PE4 abaixo permanecem históricas e não autorizam cobrança diferencial/downgrade.
 
 A solicitação contém:
 

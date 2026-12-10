@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Post,
@@ -9,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { legacyIronSubscriptionMutationEnabled } from '../../config/disposable-sandbox';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -23,11 +25,15 @@ export class TenantProductEntitlementsController {
   constructor(private readonly tenantEntitlements: TenantProductEntitlementsService) {}
 
   @Post('tenant-subscriptions')
+  @UseGuards(StepUpGuard)
   @Roles('SUPER_ADMIN')
   assignInitialSubscription(
     @Body() dto: AssignTenantProductSubscriptionDto,
     @CurrentUser() user: any,
   ) {
+    if (!legacyIronSubscriptionMutationEnabled()) {
+      throw new ForbiddenException('Assinatura IRON é governada pelo FM Command');
+    }
     return this.tenantEntitlements.assignInitialSubscription(dto, user?.id);
   }
 

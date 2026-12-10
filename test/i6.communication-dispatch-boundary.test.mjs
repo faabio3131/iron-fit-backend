@@ -334,7 +334,7 @@ test('I6 Meta WhatsApp adapter sends only bearer credential at external boundary
       body: 'Mensagem segura',
       publicConfiguration: {
         whatsappMessagesEndpoint:
-          'https://graph.example.com/v1/messages',
+          'https://graph.facebook.com/v23.0/123456789/messages',
       },
       credential: new IntegrationSecretValue('meta-access-secret'),
     });
@@ -362,7 +362,7 @@ test('I6 Meta WhatsApp adapter sends only bearer credential at external boundary
         body: 'x',
         publicConfiguration: {
           whatsappMessagesEndpoint:
-            'https://graph.example.com/v1/messages',
+            'https://graph.facebook.com/v23.0/123456789/messages',
         },
         credential: new IntegrationSecretValue('secret'),
       }),
@@ -375,6 +375,8 @@ test('I6 Meta WhatsApp adapter sends only bearer credential at external boundary
 test('I6 Evolution adapter reuses the canonical queue with tenant-scoped instance and Vault API key', async () => {
   const originalFetch = globalThis.fetch;
   const observed = [];
+  const priorOrigin = process.env.IRON_EVOLUTION_ALLOWED_ORIGIN;
+  process.env.IRON_EVOLUTION_ALLOWED_ORIGIN = 'https://evolution.example.com';
   globalThis.fetch = async (url, init) => {
     observed.push({ url: String(url), init });
     return new Response(JSON.stringify({ key: { id: 'evolution-message-a' } }), {
@@ -404,6 +406,8 @@ test('I6 Evolution adapter reuses the canonical queue with tenant-scoped instanc
     });
   } finally {
     globalThis.fetch = originalFetch;
+    if (priorOrigin === undefined) delete process.env.IRON_EVOLUTION_ALLOWED_ORIGIN;
+    else process.env.IRON_EVOLUTION_ALLOWED_ORIGIN = priorOrigin;
   }
 });
 
@@ -432,4 +436,34 @@ test('I6 persistence has durable idempotency/lease/provider binding without cred
   assert.match(serviceSource, /scope: IntegrationScope\.TENANT/);
   assert.match(serviceSource, /gymId/);
   assert.match(serviceSource, /PROVIDER_CONNECTION_AMBIGUOUS/);
+});
+
+test('communication adapters reject an unauthorized origin before fetching and stop oversized streams', async () => {
+  const prior = globalThis.fetch;
+  const priorOrigin = process.env.IRON_EVOLUTION_ALLOWED_ORIGIN;
+  process.env.IRON_EVOLUTION_ALLOWED_ORIGIN = 'https://evolution.example.com';
+  const input = { dispatchKey: 'ci', recipient: '5511999999999', title: null, body: 'ci fixture',
+    credential: new IntegrationSecretValue('fixture-only') };
+  try {
+    globalThis.fetch = async () => assert.fail('unauthorized provider URL reached network');
+    await assert.rejects(() => new MetaWhatsAppCommunicationAdapter().dispatch({ ...input,
+      publicConfiguration: { whatsappMessagesEndpoint: 'https://untrusted.example.invalid/v23.0/123/messages' } }),
+      e => e.code === 'PROVIDER_ENDPOINT_INVALID');
+    await assert.rejects(() => new EvolutionWhatsAppCommunicationAdapter().dispatch({ ...input,
+      publicConfiguration: { baseUrl: 'https://untrusted.example.invalid', instanceName: 'iron-ci' } }),
+      e => e.code === 'PROVIDER_ENDPOINT_INVALID');
+    let cancelled = false;
+    globalThis.fetch = async () => new Response(new ReadableStream({
+      pull(controller) { controller.enqueue(new Uint8Array(32 * 1024)); },
+      cancel() { cancelled = true; }
+    }));
+    await assert.rejects(() => new MetaWhatsAppCommunicationAdapter().dispatch({ ...input,
+      publicConfiguration: { whatsappMessagesEndpoint: 'https://graph.facebook.com/v23.0/123/messages' } }),
+      e => e.code === 'PROVIDER_RESPONSE_TOO_LARGE');
+    assert.equal(cancelled, true);
+  } finally {
+    globalThis.fetch = prior;
+    if (priorOrigin === undefined) delete process.env.IRON_EVOLUTION_ALLOWED_ORIGIN;
+    else process.env.IRON_EVOLUTION_ALLOWED_ORIGIN = priorOrigin;
+  }
 });

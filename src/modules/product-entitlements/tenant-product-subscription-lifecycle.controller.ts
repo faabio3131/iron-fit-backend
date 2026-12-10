@@ -1,4 +1,6 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Post, UseGuards } from '@nestjs/common';
+import { legacyIronSubscriptionMutationEnabled } from '../../config/disposable-sandbox';
+import { StepUpGuard } from '../auth/guards/step-up.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -7,7 +9,7 @@ import { TransitionTenantProductSubscriptionDto } from './dto/transition-tenant-
 import { TenantProductSubscriptionLifecycleService } from './tenant-product-subscription-lifecycle.service';
 
 @Controller('product-entitlements/tenant-subscriptions')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, StepUpGuard)
 export class TenantProductSubscriptionLifecycleController {
   constructor(
     private readonly lifecycle: TenantProductSubscriptionLifecycleService,
@@ -19,6 +21,9 @@ export class TenantProductSubscriptionLifecycleController {
     @Body() dto: TransitionTenantProductSubscriptionDto,
     @CurrentUser() user: any,
   ) {
+    if (!legacyIronSubscriptionMutationEnabled()) {
+      throw new ForbiddenException('Assinatura IRON é governada pelo FM Command');
+    }
     return this.lifecycle.transition(dto, user?.id);
   }
 }
