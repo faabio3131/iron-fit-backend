@@ -213,3 +213,5 @@ Consentimentos escopados à academia da sessão com ambiguidade recusada, patch 
 
 ### 10/12/2026 — fechamento OAuth pós-auditoria
 Refresh/cleanup restritos ao ambiente, backoff antes de LIMIT, app/expiração e lease revalidados na persistência, sem importação OAuth tenant por CRUD genérico. Regressões dirigidas no smoke; CI pendente. Orphans de cleanup sem binding exigem reconciliação; não inferir ambiente. Sem deploy e sem nova auditoria independente. CURRENT #243.
+
+- CI do delta OAuth 047f2351: lint recusou whitespace em teste; saneado sem alterar comportamento, S0 fixa novo Command #242 com migration 0029. Reteste integral obrigatório.

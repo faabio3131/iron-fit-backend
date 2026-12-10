@@ -443,7 +443,7 @@ test('OAuth refresh and cleanup admit only current environment, filter due befor
 });
 test('OAuth refresh rejects expired app before provider I/O and never activates a revoked or foreign row', async()=>{
   for (const mode of ['expired','foreign','revoked']) {
-    const base=tenantConnection(mode==='foreign'?{environment:'PROD'}:mode==='revoked'?{status:'DISCONNECTED',secretRevokedAt:new Date()}:{}); 
+    const base=tenantConnection(mode==='foreign'?{environment:'PROD'}:mode==='revoked'?{status:'DISCONNECTED',secretRevokedAt:new Date()}:{});
     const app={...appConnection(),secretExpiresAt:new Date(Date.now()-1000)};
     let owner;let called=0;
     const prisma={integrationConnection:{
