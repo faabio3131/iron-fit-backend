@@ -134,7 +134,7 @@ test('checkout with unexpected HEAD stops before build', () => {
   assert.doesNotMatch(run.stdout, /BUILD_STARTED/);
 });
 
-for (const fault of ['fetch-backend','fetch-app','backup','checksum','image-api','image-web','checkout','configuration']) {
+for (const fault of ['fetch-backend','fetch-app','backup','checksum','image-api','image-web','checkout','dirty','configuration']) {
   test('pre-migration fault blocks release: '+fault, () => {
     const from=script.indexOf('git -C src/backend fetch');
     const to=script.indexOf('recovery_failed(){');
@@ -155,6 +155,7 @@ for (const fault of ['fetch-backend','fetch-app','backup','checksum','image-api'
           fetch) if [ "$2" = src/backend ]; then [ "$fault" != fetch-backend ]; else [ "$fault" != fetch-app ]; fi ;;
           checkout) [ "$fault" != checkout ] ;;
           rev-parse) if [ "$2" = src/backend ]; then echo newb; else echo newa; fi ;;
+          status) if [ "$fault" = dirty ]; then echo '?? local-fixture'; fi ;;
           *) return 0 ;;
         esac
       }
@@ -173,3 +174,53 @@ for (const fault of ['fetch-backend','fetch-app','backup','checksum','image-api'
     assert.doesNotMatch(run.stdout,/MIGRATION_ALLOWED/);
   });
 }
+
+// Execute the actual marker parser in an isolated directory, including hostile
+// shell content. The parser cannot certify missing/ambiguous/forged markers.
+test('deployment marker is strict data and status cannot bootstrap it from a checkout', () => {
+  const start = script.indexOf('read_deployed_state(){');
+  const stop = script.indexOf('# Serialize scheduled and operator deployments',start);
+  assert.ok(start>=0 && stop>start);
+  const parser=script.slice(start,stop);
+  const sha='a'.repeat(40), app='b'.repeat(40);
+  for(const [name,contents,expected] of [
+    ['valid','BACKEND_SHA='+sha+'\nAPP_SHA='+app+'\n',0],
+    ['absent',null,2],
+    ['bad-sha','BACKEND_SHA=unknown\nAPP_SHA='+app+'\n',2],
+    ['duplicate','BACKEND_SHA='+sha+'\nBACKEND_SHA='+app+'\n',2],
+    ['shell','BACKEND_SHA=$(touch SHOULD_NOT_EXIST)\nAPP_SHA='+app+'\n',2],
+    ['extra','BACKEND_SHA='+sha+'\nAPP_SHA='+app+'\nTOUCH=bad\n',2],
+  ]) {
+    const command=`
+      dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; cd "$dir" || exit 90
+      STATE=.deployed; MODE=status
+      log(){ echo "$*"; }
+      ${contents===null?'':"printf '%s' '"+contents+"' > .deployed"}
+      (${parser}); rc=$?
+      test ! -e SHOULD_NOT_EXIST || exit 91
+      ${contents===null?'test ! -e .deployed || exit 92':''}
+      exit "$rc"
+    `;
+    const result=bash(command);
+    assert.equal(result.status,expected,name+': '+result.stdout+result.stderr);
+    if(name==='valid')assert.match(result.stdout,new RegExp('backend='+sha));
+  }
+});
+
+test('governed plan apply uses the deployment lock before any check or write', () => {
+  const publisher=readFileSync(resolve(root,'ops/contabo/publish-four-tiers.sh'),'utf8');
+  const start=publisher.indexOf('if [[ "$MODE" == --apply ]]; then');
+  const end=publisher.indexOf('[[ ! -f .recovery-required ]]',start);
+  assert.ok(start>=0&&end>start);
+  const guard=publisher.slice(start,end);
+  const denied=bash(`
+    dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; cd "$dir" || exit 90
+    exec 8>.deploy.lock; flock -n 8 || exit 91
+    MODE=--apply
+    ${guard}
+    echo UNAUTHORIZED_APPLY
+  `);
+  assert.equal(denied.status,3,denied.stdout+denied.stderr);
+  assert.doesNotMatch(denied.stdout,/UNAUTHORIZED_APPLY/);
+  assert.ok(end<publisher.indexOf('node scripts/stage-ai-monthly-plan-versions.mjs --apply'));
+});

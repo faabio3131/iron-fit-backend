@@ -38,6 +38,7 @@ test('spoofed addresses share unknown bucket and IPv6 is canonical; map refuses 
   assert.equal(physicalAccessSource('::ffff:c000:201'), '192.0.2.1');
   assert.equal(physicalAccessSource('2001:0db8:0000:0000:0000:0000:0000:0001'), '2001:db8::1');
   assert.equal(physicalAccessSource('not-an-ip'), 'unknown');
+  assert.equal(physicalAccessSource('fe80::1%eth0'), 'unknown');
   const b = new PhysicalAccessTrafficBudget();
   for (let i = 0; i < policy.maxIpBuckets; i++) {
     const release=b.tryEnter('2001:db8::'+(i+1).toString(16), i*13);

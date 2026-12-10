@@ -16,7 +16,7 @@ RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund \
   && test ! -d node_modules/ts-node \
   && test -x node_modules/.bin/prisma \
   && node -e "require('@prisma/client');require('bcrypt')" \
-  && rm -f prisma/seed.ts
+  && rm -f prisma/seed.ts dist/prisma/seed.js dist/prisma/seed.js.map dist/prisma/seed.d.ts
 
 FROM node:22-bookworm-slim AS runtime
 WORKDIR /app

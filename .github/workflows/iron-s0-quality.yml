@@ -468,7 +468,7 @@ jobs:
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
-          ref: c1d23350d616c2104cadbd23fdc5f8d2aa27b67c
+          ref: 5a6cbd20c4b8ee28355b7ac6539dcedf2bf59157
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
@@ -636,6 +636,8 @@ jobs:
             test "$(id -un)" = node
             test ! -d node_modules/ts-node
             test ! -f prisma/seed.ts
+            test ! -f dist/prisma/seed.js
+            test ! -f dist/prisma/seed.js.map
             test -x node_modules/.bin/prisma
             node_modules/.bin/prisma --version
             node -e "require(\"@prisma/client\");require(\"bcrypt\")"
