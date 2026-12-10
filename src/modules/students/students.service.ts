@@ -403,6 +403,7 @@ export class StudentsService {
   }
 
   async findAll(gymId: string, canReadCpf = false) {
+    if (!gymId) throw new BadRequestException('Tenant ativo obrigatório');
     const students = await this.prisma.student.findMany({
       where: { gymId },
       include: { user: { select: publicUserSelect } },
@@ -423,6 +424,7 @@ export class StudentsService {
   }
 
   async findOne(id: string, gymId: string, canReadCpf = false) {
+    if (!gymId) throw new NotFoundException('Aluno não encontrado');
     const student = await this.prisma.student.findFirst({
       where: { id, gymId },
       include: { user: { select: publicUserSelect } },

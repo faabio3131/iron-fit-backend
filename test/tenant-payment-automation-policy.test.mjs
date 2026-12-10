@@ -9,7 +9,7 @@ function fixture({ accountPresent = true, policyEnabled = true, eventTenant = 'g
   const state = { calls: [], audits: [], policies: [] };
   const policy = { gymId: 'gym-a', accountId: 'account-a', enabled: policyEnabled };
   const service = new TenantPaymentReconciliationAutomationService({
-    financialAccount: { findFirst: async ({ where }) => {
+    financialAccount: { findMany: async () => accountPresent ? [{ id: 'account-a', gymId: 'gym-a' }] : [], findFirst: async ({ where }) => {
       if (where.gymId !== 'gym-a' || !accountPresent) return null;
       return { id: 'account-a', gymId: 'gym-a', active: true };
     } },
@@ -89,4 +89,20 @@ test('worker accepts matched Mercado Pago notifications under same tenant opt-in
   const fx = fixture({ providerCode: 'mercado_pago' });
   assert.equal((await fx.service.runCycle()).processed, 1);
   assert.deepEqual(fx.state.calls[0], ['event-a', 'account-a', 'gym-a', undefined]);
+});
+
+
+test('inactive policies do not starve another gym before the bounded inbox selection', async () => {
+  process.env.IRON_PAYMENT_AUTO_RECONCILE_ENABLED = 'true';
+  const calls = [];
+  const service = new TenantPaymentReconciliationAutomationService({
+    financialAccount: { findMany: async () => [{ id: 'valid-account', gymId: 'gym-b' }], findFirst: async () => ({ id: 'valid-account' }) },
+    tenantPaymentReconciliationPolicy: { findMany: async () => [{ gymId: 'gym-a', accountId: 'inactive-account' }, { gymId: 'gym-b', accountId: 'valid-account' }] },
+    tenantPaymentWebhookInbox: { updateMany: async () => ({ count: 0 }), findMany: async ({ where }) => {
+      assert.deepEqual(where.gymId.in, ['gym-b']);
+      return [{ id: 'event-b', gymId: 'gym-b', chargeId: 'charge-b' }];
+    } },
+  }, { processEvent: async (...args) => calls.push(args) }, {});
+  assert.equal((await service.runCycle()).processed, 1);
+  assert.deepEqual(calls, [['event-b', 'valid-account', 'gym-b', undefined]]);
 });

@@ -391,3 +391,12 @@ test('A03-04 exhausted serialization retries return conflict and never claim suc
   await assert.rejects(()=>svc.create({name:'Aluno',email:'aluno@example.com'},'gym-a'),e=>e.getStatus()===409);
   assert.equal(attempts,3);
 });
+
+
+test('student reads without active gym reject before querying storage', async () => {
+  const service = new StudentsService({ student: { findMany: async () => assert.fail('unexpected list'), findFirst: async () => assert.fail('unexpected detail') } }, {}, {});
+  for (const gymId of [undefined, null, '']) {
+    await assert.rejects(() => service.findAll(gymId), error => error.getStatus() === 400);
+    await assert.rejects(() => service.findOne('student-a', gymId), error => error.getStatus() === 404);
+  }
+});
