@@ -208,3 +208,26 @@ test('logout revokes only matching AUTH_REFRESH session', async () => {
   assert.deepEqual(result, { revoked: true });
   assert.deepEqual(revokeWhere, { id: 'session-1', revokedAt: null, refreshTokenHash: hashOpaqueToken(secret) });
 });
+
+
+test('password success cannot clear MFA failure accounting before complete login', async () => {
+  const bcrypt = require('bcrypt');
+  const { randomBytes } = require('node:crypto');
+  const password = randomBytes(32).toString('base64url');
+  const user = { id: 'user-1', name: 'Owner', email: 'owner@example.com', active: true,
+    passwordHash: await bcrypt.hash(password, 4), mfaEnabled: true, mfaSecret: 'encrypted-fixture',
+    userRoles: [{ gymId: null, role: { name: 'SUPER_ADMIN', rolePermissions: [] } }] };
+  let clears = 0, failures = 0, sessions = 0, validFactor = false;
+  const service = authService(prismaBase({ user: { findUnique: async () => user },
+    session: { create: async () => { sessions++; return { id: 'session-1' }; } } }),
+    { sign: () => 'jwt' }, { recordLoginSuccess: async () => { clears++; },
+      recordLoginFailure: async () => { failures++; }, verifySecondFactor: async () => validFactor });
+  const identity = await service.validateUser(user.email, password);
+  assert.equal(clears, 0);
+  assert.equal((await service.login(identity)).requires_mfa, true);
+  await assert.rejects(() => service.login(identity, undefined, '000000'), /Credenciais inválidas/);
+  assert.equal(clears, 0); assert.equal(failures, 1); assert.equal(sessions, 0);
+  validFactor = true;
+  assert.equal((await service.login(identity, undefined, '123456')).access_token, 'jwt');
+  assert.equal(clears, 1); assert.equal(sessions, 1);
+});
