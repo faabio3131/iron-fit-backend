@@ -11,6 +11,7 @@ import {
   IntegrationBreakGlassStatus,
   IntegrationConnectionStatus,
   IntegrationEnvironment,
+  Prisma,
 } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -84,6 +85,7 @@ export class IntegrationBreakGlassService {
       where: {
         status: IntegrationBreakGlassStatus.APPROVED,
         expiresAt: { lte: now },
+        connection: { environment: this.runtime.current() as IntegrationEnvironment },
       },
       data: {
         status: IntegrationBreakGlassStatus.EXPIRED,
@@ -113,9 +115,12 @@ export class IntegrationBreakGlassService {
     };
   }
 
-  private async requireConnection(connectionId: string) {
+  private async requireConnection(
+    connectionId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     const environment = this.runtime.current() as IntegrationEnvironment;
-    const connection = await this.prisma.integrationConnection.findFirst({
+    const connection = await db.integrationConnection.findFirst({
       where: {
         id: connectionId,
         environment,
@@ -185,35 +190,34 @@ export class IntegrationBreakGlassService {
         'Operação break-glass não autorizada',
       );
     }
-    const connection = await this.requireConnection(dto.connectionId);
-    this.probes.require(connection.providerCode);
-
-    const grant = await this.prisma.integrationBreakGlassGrant.create({
-      data: {
-        integrationConnectionId: connection.id,
-        operation: dto.operation as IntegrationBreakGlassOperation,
-        reason,
-        requestedTtlSeconds: dto.ttlSeconds,
-        requestedByUserId: userId,
-        status: IntegrationBreakGlassStatus.REQUESTED,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const connection = await this.requireConnection(dto.connectionId, tx);
+      this.probes.require(connection.providerCode);
+      const grant = await tx.integrationBreakGlassGrant.create({
+        data: {
+          integrationConnectionId: connection.id,
+          operation: dto.operation as IntegrationBreakGlassOperation,
+          reason,
+          requestedTtlSeconds: dto.ttlSeconds,
+          requestedByUserId: userId,
+          status: IntegrationBreakGlassStatus.REQUESTED,
+        },
+      });
+      await this.audit.record({
+        gymId: connection.gymId,
+        userId,
+        action: 'INTEGRATION_BREAK_GLASS_REQUESTED',
+        entity: 'IntegrationBreakGlassGrant',
+        entityId: grant.id,
+        next: {
+          connectionId: connection.id,
+          providerCode: connection.providerCode,
+          operation: grant.operation,
+          requestedTtlSeconds: grant.requestedTtlSeconds,
+        },
+      }, tx);
+      return this.safeView(grant, connection.providerCode);
     });
-
-    await this.audit.record({
-      gymId: connection.gymId,
-      userId,
-      action: 'INTEGRATION_BREAK_GLASS_REQUESTED',
-      entity: 'IntegrationBreakGlassGrant',
-      entityId: grant.id,
-      next: {
-        connectionId: connection.id,
-        providerCode: connection.providerCode,
-        operation: grant.operation,
-        requestedTtlSeconds: grant.requestedTtlSeconds,
-      },
-    });
-
-    return this.safeView(grant, connection.providerCode);
   }
 
   async approve(
@@ -224,69 +228,73 @@ export class IntegrationBreakGlassService {
     await this.assertBreakGlassStepUp(userId, dto);
     await this.expireStale();
 
-    const grant = await this.prisma.integrationBreakGlassGrant.findUnique({
-      where: { id: grantId },
-    });
-    if (!grant) throw new NotFoundException('Break-glass request inexistente');
-    if (grant.requestedByUserId === userId) {
-      throw new ForbiddenException(
-        'Solicitante não pode aprovar o próprio break-glass',
+    return this.prisma.$transaction(async (tx) => {
+      const grant = await tx.integrationBreakGlassGrant.findUnique({
+        where: { id: grantId },
+      });
+      if (!grant) throw new NotFoundException('Break-glass request inexistente');
+      if (grant.requestedByUserId === userId) {
+        throw new ForbiddenException(
+          'Solicitante não pode aprovar o próprio break-glass',
+        );
+      }
+      if (grant.status !== IntegrationBreakGlassStatus.REQUESTED) {
+        throw new ConflictException(
+          'Break-glass não esta pendente de aprovação',
+        );
+      }
+
+      const connection = await this.requireConnection(
+        grant.integrationConnectionId,
+        tx,
       );
-    }
-    if (grant.status !== IntegrationBreakGlassStatus.REQUESTED) {
-      throw new ConflictException(
-        'Break-glass não esta pendente de aprovação',
+      const now = new Date();
+      const expiresAt = new Date(
+        now.getTime() + grant.requestedTtlSeconds * 1000,
       );
-    }
 
-    const connection = await this.requireConnection(
-      grant.integrationConnectionId,
-    );
-    const now = new Date();
-    const expiresAt = new Date(
-      now.getTime() + grant.requestedTtlSeconds * 1000,
-    );
+      const changed = await tx.integrationBreakGlassGrant.updateMany({
+        where: {
+          id: grant.id,
+          status: IntegrationBreakGlassStatus.REQUESTED,
+          requestedByUserId: { not: userId },
+          approvedByUserId: null,
+          connection: { environment: connection.environment },
+        },
+        data: {
+          status: IntegrationBreakGlassStatus.APPROVED,
+          approvedByUserId: userId,
+          approvedAt: now,
+          expiresAt,
+        },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException(
+          'Break-glass mudou durante aprovação',
+        );
+      }
 
-    const changed = await this.prisma.integrationBreakGlassGrant.updateMany({
-      where: {
-        id: grant.id,
-        status: IntegrationBreakGlassStatus.REQUESTED,
-        requestedByUserId: { not: userId },
-        approvedByUserId: null,
-      },
-      data: {
-        status: IntegrationBreakGlassStatus.APPROVED,
-        approvedByUserId: userId,
-        approvedAt: now,
-        expiresAt,
-      },
+      const approved = await tx.integrationBreakGlassGrant.findUniqueOrThrow({
+        where: { id: grant.id },
+      });
+
+      await this.audit.record({
+        gymId: connection.gymId,
+        userId,
+        action: 'INTEGRATION_BREAK_GLASS_APPROVED',
+        entity: 'IntegrationBreakGlassGrant',
+        entityId: grant.id,
+        next: {
+          connectionId: connection.id,
+          providerCode: connection.providerCode,
+          operation: grant.operation,
+          expiresAt,
+          distinctApprover: true,
+        },
+      }, tx);
+
+      return this.safeView(approved, connection.providerCode);
     });
-    if (changed.count !== 1) {
-      throw new ConflictException(
-        'Break-glass mudou durante aprovação',
-      );
-    }
-
-    const approved = await this.prisma.integrationBreakGlassGrant.findUniqueOrThrow({
-      where: { id: grant.id },
-    });
-
-    await this.audit.record({
-      gymId: connection.gymId,
-      userId,
-      action: 'INTEGRATION_BREAK_GLASS_APPROVED',
-      entity: 'IntegrationBreakGlassGrant',
-      entityId: grant.id,
-      next: {
-        connectionId: connection.id,
-        providerCode: connection.providerCode,
-        operation: grant.operation,
-        expiresAt,
-        distinctApprover: true,
-      },
-    });
-
-    return this.safeView(approved, connection.providerCode);
   }
 
   async execute(
@@ -505,54 +513,58 @@ export class IntegrationBreakGlassService {
     await this.expireStale();
     const reason = this.assertSafeReason(dto.reason);
 
-    const grant = await this.prisma.integrationBreakGlassGrant.findUnique({
-      where: { id: grantId },
-    });
-    if (!grant) throw new NotFoundException('Break-glass request inexistente');
-
-    const connection = await this.requireConnection(
-      grant.integrationConnectionId,
-    );
-    const revokedAt = new Date();
-
-    const changed = await this.prisma.integrationBreakGlassGrant.updateMany({
-      where: {
-        id: grant.id,
-        status: {
-          in: [
-            IntegrationBreakGlassStatus.REQUESTED,
-            IntegrationBreakGlassStatus.APPROVED,
-          ],
+    const environment = this.runtime.current() as IntegrationEnvironment;
+    return this.prisma.$transaction(async (tx) => {
+      // Revocation never uses the secret. Expired, rotated, disabled or
+      // revoked credentials must not prevent an emergency grant revocation.
+      const grant = await tx.integrationBreakGlassGrant.findFirst({
+        where: { id: grantId, connection: { environment } },
+        include: {
+          connection: { select: { id: true, gymId: true, providerCode: true } },
         },
-      },
-      data: {
-        status: IntegrationBreakGlassStatus.REVOKED,
-        revokedAt,
-      },
-    });
-    if (changed.count !== 1) {
-      throw new ConflictException(
-        'Break-glass não pode mais ser revogado',
-      );
-    }
+      });
+      if (!grant) throw new NotFoundException('Break-glass request inexistente');
 
-    await this.audit.record({
-      gymId: connection.gymId,
-      userId,
-      action: 'INTEGRATION_BREAK_GLASS_REVOKED',
-      entity: 'IntegrationBreakGlassGrant',
-      entityId: grant.id,
-      next: {
-        connectionId: connection.id,
-        providerCode: connection.providerCode,
-        revokedAt,
-        revokeReason: reason,
-      },
-    });
+      const connection = grant.connection;
+      const revokedAt = new Date();
+      const changed = await tx.integrationBreakGlassGrant.updateMany({
+        where: {
+          id: grant.id,
+          connection: { environment },
+          status: {
+            in: [
+              IntegrationBreakGlassStatus.REQUESTED,
+              IntegrationBreakGlassStatus.APPROVED,
+            ],
+          },
+        },
+        data: {
+          status: IntegrationBreakGlassStatus.REVOKED,
+          revokedAt,
+        },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('Break-glass não pode mais ser revogado');
+      }
 
-    const revoked = await this.prisma.integrationBreakGlassGrant.findUniqueOrThrow({
-      where: { id: grant.id },
+      await this.audit.record({
+        gymId: connection.gymId,
+        userId,
+        action: 'INTEGRATION_BREAK_GLASS_REVOKED',
+        entity: 'IntegrationBreakGlassGrant',
+        entityId: grant.id,
+        next: {
+          connectionId: connection.id,
+          providerCode: connection.providerCode,
+          revokedAt,
+          revokeReason: reason,
+        },
+      }, tx);
+
+      const revoked = await tx.integrationBreakGlassGrant.findUniqueOrThrow({
+        where: { id: grant.id },
+      });
+      return this.safeView(revoked, connection.providerCode);
     });
-    return this.safeView(revoked, connection.providerCode);
   }
 }

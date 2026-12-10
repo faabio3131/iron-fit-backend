@@ -169,3 +169,7 @@ IF-P1-03: 162 buscas convertidas em referências diretas para avaliação indivi
 
 - Evidências de #323, #324, #325, #326, #327 e #328 consolidadas nos seis documentos O9, M5, O15, B4, G e O10, com links de CI pós-merge. Cabeçalho vigente separado dos snapshots anteriores; #243 mantém a ordem oficial e resultados do HEAD. Sem promover estado externo.
 - Complemento A03-04 implementado conforme CURRENT vigente. O contrato B4 inclui a política de reutilização de identidade ativa e bloqueio de identidade inativa/ambígua. CI e merge ainda dependem dos gates oficiais.
+
+## Delta pós-auditoria C01 — 10/12/2026
+
+Reconciliado achado crítico C14: DTO já herda StepUpDto no baseline; gap confirmado de revogação dependente de credencial elegível e auditoria não atômica. Candidata corrige request/approve/revoke transacionais e revogação por identidade/ambiente sem acessar segredo; expiração escopada. Preservados MFA, dual control e CAS. Testes e CI ainda não executados na criação da candidata. Estado vivo e demais achados na issue #243; sem deploy/migration.
