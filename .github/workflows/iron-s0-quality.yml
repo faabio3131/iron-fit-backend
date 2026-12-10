@@ -386,7 +386,7 @@ jobs:
         run: node --test test/iron-web-browser-live.e2e.mjs
 
       - name: Upload visual review evidence from authenticated real IRON
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: iron-o23-visual-review-${{ github.sha }}
           path: iron-o23-evidence/
@@ -531,7 +531,7 @@ jobs:
           npx vitest run tests/iron-command-consumer-contract-live.test.ts
           npx vitest run tests/iron-commercial-connector.integration.test.ts tests/iron-entitlement-outbox.unit.test.ts tests/iron-paid-license-reconciliation.unit.test.ts tests/iron-plan-version-binding.unit.test.ts tests/iron-commercial-plan-activation.unit.test.ts tests/iron-plan-governance.integration.test.ts
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: iron-owner-change-${{ github.sha }}
           path: iron-owner-change-evidence/
@@ -655,7 +655,7 @@ jobs:
           sha256sum package-lock.json iron-fit-app-macro-o-candidate/package-lock.json fm-command-commercial-ci/package-lock.json > /tmp/iron-candidate/dependencies.sha256
           sha256sum prisma/migrations/*/migration.sql fm-command-commercial-ci/drizzle/*.sql > /tmp/iron-candidate/migrations.sha256
           cp /tmp/iron-recovery-drill.json /tmp/iron-video-inventory.json /tmp/iron-operational-journey.json /tmp/iron-candidate/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: iron-internal-candidate-${{ github.sha }}
           path: /tmp/iron-candidate/
