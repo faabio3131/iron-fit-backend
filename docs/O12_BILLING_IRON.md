@@ -162,3 +162,7 @@ Reteste da #333: S0 [#48295489002](https://github.com/faabio3131/iron-fit-backen
 
 ### 10/12/2026 — DELTA de fronteira de autoridade (candidata)
 Atribuição e transição locais HTTP bloqueadas fora de sandbox explicitamente autorizado, com step-up. O FM Command permanece a autoridade comercial conforme #317; trial e S2S canônicos não foram alterados. Seed demo protegido por runtime, opt-in, banco local descartável e credenciais explícitas, sem log de senha. CI pendente; nenhuma operação de produção. CURRENT #243.
+
+
+### Delta pós-auditoria — regra #317 e histórico
+A política de lançamento aceita FM_COMMAND_CAKTO_FULL_UPGRADE_AT_RENEWAL e NOT_AVAILABLE_V1; valores antigos permanecem somente para leitura dos snapshots históricos imutáveis. Novas aprovações exigem a política atual. A resposta current distingue a autoridade comercial FM Command do snapshot congelado, sem reescrever o hash. Trial publicado não pode ter preço ativo nem liberar capacidade excluída. Operações financeiras legadas somente no sandbox descartável explícito. Migration aditiva de enum sem alteração de dados existentes; certificação e aprovação de matriz candidata ainda necessárias. Sem deploy.

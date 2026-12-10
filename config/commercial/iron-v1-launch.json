@@ -222,8 +222,8 @@
     "trialDays": 30,
     "invoiceDueDays": 0,
     "dunningGraceDays": 7,
-    "upgradePolicy": "IMMEDIATE_PRORATED",
-    "downgradePolicy": "NEXT_PERIOD_NO_IMMEDIATE_REFUND",
+    "upgradePolicy": "FM_COMMAND_CAKTO_FULL_UPGRADE_AT_RENEWAL",
+    "downgradePolicy": "NOT_AVAILABLE_V1",
     "cancellationPolicy": "IMMEDIATE_OR_PERIOD_END",
     "refundPolicy": "SUPER_ADMIN_MANUAL",
     "fiscalMode": "PROVIDER_NFSE"

@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { legacyIronSubscriptionMutationEnabled } from '../../../config/disposable-sandbox';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import {
   canonicalBillingPayload,
@@ -21,11 +22,14 @@ export class InternalSandboxBillingAdapter implements SaasBillingProviderPort {
   constructor(private readonly config: ConfigService) {}
 
   private secret(): string {
-    const enabled = this.config.get<string>('SAAS_BILLING_SANDBOX_ENABLED')?.trim() === 'true';
-    const environment = this.config.get<string>('NODE_ENV')?.trim() ?? process.env.NODE_ENV ?? 'development';
+    const env = {
+      SAAS_BILLING_SANDBOX_ENABLED: this.config.get<string>('SAAS_BILLING_SANDBOX_ENABLED'),
+      NODE_ENV: this.config.get<string>('NODE_ENV'),
+      IRON_RUNTIME_ENV: this.config.get<string>('IRON_RUNTIME_ENV'),
+      DATABASE_URL: this.config.get<string>('DATABASE_URL'),
+    };
     const secret = this.config.get<string>('SAAS_BILLING_SANDBOX_SECRET')?.trim();
-
-    if (!enabled || environment === 'production' || !secret || secret.length < 32) {
+    if (!legacyIronSubscriptionMutationEnabled(env) || !secret || secret.length < 32) {
       throw new ServiceUnavailableException(
         'Provider SaaS billing sandbox indisponível ou proibido neste ambiente',
       );

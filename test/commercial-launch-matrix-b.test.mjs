@@ -43,8 +43,8 @@ function basePolicy(overrides = {}) {
     trialDays: null,
     invoiceDueDays: 3,
     dunningGraceDays: 5,
-    upgradePolicy: 'IMMEDIATE_PRORATED',
-    downgradePolicy: 'NEXT_PERIOD_NO_IMMEDIATE_REFUND',
+    upgradePolicy: 'FM_COMMAND_CAKTO_FULL_UPGRADE_AT_RENEWAL',
+    downgradePolicy: 'NOT_AVAILABLE_V1',
     cancellationPolicy: 'IMMEDIATE_OR_PERIOD_END',
     refundPolicy: 'SUPER_ADMIN_MANUAL',
     fiscalMode: 'OUT',
@@ -324,8 +324,8 @@ test('B Launch Matrix policy refuses ambiguous trial shape', async () => {
         trialEnabled: true,
         invoiceDueDays: 3,
         dunningGraceDays: 5,
-        upgradePolicy: 'IMMEDIATE_PRORATED',
-        downgradePolicy: 'NEXT_PERIOD_NO_IMMEDIATE_REFUND',
+        upgradePolicy: 'FM_COMMAND_CAKTO_FULL_UPGRADE_AT_RENEWAL',
+        downgradePolicy: 'NOT_AVAILABLE_V1',
         cancellationPolicy: 'IMMEDIATE_OR_PERIOD_END',
         refundPolicy: 'SUPER_ADMIN_MANUAL',
         fiscalMode: 'OUT',
@@ -397,4 +397,33 @@ test('B Launch Matrix complete snapshot can be approved with deterministic 64-he
   assert.match(result.snapshotHash, /^[a-f0-9]{64}$/);
   assert.equal(result.approvedByUserId, 'admin-a');
   assert.ok(result.approvedAt instanceof Date);
+});
+
+
+test('rule #317 refuses a legacy change policy even for direct service callers', async () => {
+  const { service } = fakeService();
+  await assert.rejects(service.setPolicy('matrix-a',basePolicy({upgradePolicy:'IMMEDIATE_PRORATED'}),'admin-a'), /regra #317/);
+  const legacy = fakeService({matrix:baseMatrix({policy:basePolicy({downgradePolicy:'NEXT_PERIOD_NO_IMMEDIATE_REFUND'})})});
+  await assert.rejects(legacy.service.validateDraft('matrix-a'), /regra #317/);
+});
+test('trial policy rejects a published version with active commercial pricing', async () => {
+  const { service } = fakeService({productPlanVersion:{findUnique:async()=>({status:'PUBLISHED'})}});
+  await assert.rejects(service.setPolicy('matrix-a',basePolicy({trialEnabled:true,trialPlanVersionId:'paid-version',trialDays:30}),'admin-a'), /preço ativo/);
+});
+test('approval rejects a paid offering as trial', async () => {
+  const matrix=baseMatrix({policy:basePolicy({trialEnabled:true,trialPlanVersionId:'plan-version-a',trialDays:30})});
+  const {service}=fakeService({matrix});
+  await assert.rejects(service.validateDraft('matrix-a'), /versão comercial do offering/);
+});
+test('approval rejects a capability excluded from launch but enabled by the trial', async () => {
+  const matrix=baseMatrix({policy:basePolicy({trialEnabled:true,trialPlanVersionId:'trial-version-a',trialDays:30})});
+  const {service}=fakeService({matrix,
+    productPlanVersion:{findUnique:async()=>({status:'PUBLISHED'})},
+    saasPlanPrice:{findMany:async({where})=>where.planVersionId==='trial-version-a'?[]:[basePrice()]},
+    productPlanEntitlement:{findMany:async({where})=>(
+      where.featureKey==='content.external_youtube' ||
+      (where.featureKey==='aggregator.wellhub' && where.planVersionId==='trial-version-a')
+    )?[{kind:'FEATURE',featureEnabled:true}]:[]},
+  });
+  await assert.rejects(service.validateDraft('matrix-a'), /provider\.wellhub não e LAUNCH/);
 });

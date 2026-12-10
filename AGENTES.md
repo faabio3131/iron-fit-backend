@@ -190,3 +190,6 @@ Reconciliado achado crítico C14: DTO já herda StepUpDto no baseline; gap confi
 
 ### 10/12/2026 — composição pós-auditoria em certificação
 - #336 no HEAD anterior teve 4/4 workflows SUCCESS; #175 teve 3/3 pós-merge SUCCESS. O S0 anterior usou pins históricos. As referências do S0 agora apontam para a main integrada do App #175 e para a candidata Command #242, para comprovar a composição efetiva, sem relaxar gates. O novo HEAD exige CI própria; não herda aprovação. Command #242 continua sem gate oficial aprovado. Estado vivo #243. Sem promoção, deploy ou homologação externa.
+
+### 10/12/2026 — DELTA comercial e financeiro pós-auditoria (candidata)
+- Regra #317: vocabulário aditivo e DTO/manifesto coerentes; snapshots existentes preservados e identificados como históricos quando divergentes. Trial publicado dedicado sem preço ativo; validação de exclusões inclui trial. Escritas financeiras legadas limitadas ao sandbox descartável/adapter sintético, revalidação dunning e saldo/refund serializáveis. Sem promoção ou dados físicos; CI pendente. Demais achados continuam abertos até prova de encerramento; nova revisão independente somente após fechar integralmente as correções. CURRENT #243.

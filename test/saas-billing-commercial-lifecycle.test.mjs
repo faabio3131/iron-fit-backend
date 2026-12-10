@@ -43,6 +43,8 @@ test('internal sandbox verifies HMAC and is forbidden in production', async () =
     if (key === 'SAAS_BILLING_SANDBOX_ENABLED') return 'true';
     if (key === 'SAAS_BILLING_SANDBOX_SECRET') return secret;
     if (key === 'NODE_ENV') return 'development';
+    if (key === 'IRON_RUNTIME_ENV') return 'DEV';
+    if (key === 'DATABASE_URL') return 'postgresql://fixture@127.0.0.1/iron_ci';
     return undefined;
   }};
   const adapter = new InternalSandboxBillingAdapter(dev);
@@ -121,4 +123,34 @@ test('documentation and environment make external-homologation boundary explicit
   assert.match(workflow, /npm run lint/);
   assert.match(workflow, /npm run build/);
   assert.match(workflow, /npm run test:smoke/);
+});
+
+
+test('legacy financial writes are rejected before DB or provider access outside explicit disposable sandbox', async () => {
+  const { SaasBillingService } = require('../dist/src/modules/saas-billing/saas-billing.service.js');
+  const keys = ['NODE_ENV','IRON_RUNTIME_ENV','DATABASE_URL','SAAS_BILLING_SANDBOX_ENABLED'];
+  const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const never = new Proxy({}, { get() { throw new Error('MUST_NOT_ACCESS_DEPENDENCY'); } });
+  const service = new SaasBillingService(never, never, never, never, never, never);
+  try {
+    for (const [runtime, db, enabled] of [
+      ['PROD','postgresql://fixture@127.0.0.1/iron_ci','true'],
+      ['DEV','postgresql://fixture@db.invalid/iron_ci','true'],
+      ['DEV','postgresql://fixture@127.0.0.1/iron_ci','false'],
+    ]) {
+      Object.assign(process.env,{NODE_ENV:'development',IRON_RUNTIME_ENV:runtime,DATABASE_URL:db,SAAS_BILLING_SANDBOX_ENABLED:enabled});
+      for (const call of [
+        () => service.createCheckout('gym','actor',{}),
+        () => service.changePlan('gym','actor',{}),
+        () => service.cancel('gym','actor',{}),
+        () => service.processWebhook('INTERNAL_SANDBOX','',{}),
+        () => service.runRecurrence({}),
+        () => service.runDunning({}),
+        () => service.refund({amountMinor:1}),
+        () => service.reconcile(),
+      ]) await assert.rejects(call(), /autoridade FM Command/);
+    }
+  } finally {
+    for (const key of keys) original[key] === undefined ? delete process.env[key] : process.env[key] = original[key];
+  }
 });

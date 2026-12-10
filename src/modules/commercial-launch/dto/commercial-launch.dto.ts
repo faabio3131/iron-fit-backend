@@ -106,12 +106,12 @@ export class SetCommercialLaunchPolicyDto {
   dunningGraceDays!: number;
 
   @IsString()
-  @IsIn(['IMMEDIATE_PRORATED'])
-  upgradePolicy!: 'IMMEDIATE_PRORATED';
+  @IsIn(['FM_COMMAND_CAKTO_FULL_UPGRADE_AT_RENEWAL'])
+  upgradePolicy!: 'FM_COMMAND_CAKTO_FULL_UPGRADE_AT_RENEWAL';
 
   @IsString()
-  @IsIn(['NEXT_PERIOD_NO_IMMEDIATE_REFUND'])
-  downgradePolicy!: 'NEXT_PERIOD_NO_IMMEDIATE_REFUND';
+  @IsIn(['NOT_AVAILABLE_V1'])
+  downgradePolicy!: 'NOT_AVAILABLE_V1';
 
   @IsString()
   @IsIn(['IMMEDIATE_OR_PERIOD_END'])
