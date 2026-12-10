@@ -1,6 +1,8 @@
 import { PrismaClient, RoleName } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { requireDemoSeedCredentials } from '../src/config/disposable-sandbox';
 
+const demo = requireDemoSeedCredentials();
 const prisma = new PrismaClient();
 
 async function main() {
@@ -55,8 +57,8 @@ async function main() {
     });
   }
 
-  const adminHash = await bcrypt.hash('admin123', 10);
-  const userHash = await bcrypt.hash('aluno123', 10);
+  const adminHash = await bcrypt.hash(demo.admin, 12);
+  const userHash = await bcrypt.hash(demo.student, 12);
 
   // ---- SUPER ADMIN ----
   const superAdminUser = await prisma.user.upsert({
@@ -167,9 +169,6 @@ async function main() {
 
   console.log('Seed IronCloud concluido!');
   console.log('   Academia: IronCloud Gym');
-  console.log('   Dono: dono@ironcloud.com / admin123');
-  console.log('   Alunos: ana.souza / bruno.lima / carla.dias @email.com (senha: aluno123)');
-  console.log('   Super Admin: admin@gym-saas.com / admin123');
 }
 
 main()

@@ -18,6 +18,11 @@ FAILED=/opt/fm/ironfit/.failed-sha
 # shellcheck disable=SC1090
 . "$STATE"
 if [ "$MODE" = status ]; then echo "backend=$BACKEND_SHA"; echo "app=$APP_SHA"; exit 0; fi
+# Serialize scheduled and operator deployments. Never run two migration/backup windows.
+exec 9>.deploy.lock || exit 2
+flock -n 9 || { log "deploy concorrente; nada alterado"; exit 2; }
+# Re-read the state under the same lock.
+. "$STATE" || exit 2
 
 resolve(){ # $1=dir $2=ref -> imprime SHA da ref remota ou vazio
   git -C "$1" ls-remote origin "refs/heads/$2" "$2" 2>/dev/null | head -1 | cut -f1
@@ -66,6 +71,9 @@ for pair in "backend:$NB" "app:$NA"; do
 done
 OLDENV=$(mktemp) || exit 2
 cp -p .env "$OLDENV" || exit 2
+# A durable marker survives TERM, crashes and host restarts before any candidate starts.
+printf 'backup=%s\noldenv=%s\nphase=prepared\n' "$BKFILE" "$OLDENV" > .recovery-required || exit 6
+trap 'log "deploy interrompido; recuperacao manual pendente"; exit 6' INT TERM
 sed -i "s#^IRON_BUILD_SHA=.*#IRON_BUILD_SHA=$NB#; s#^IRON_RELEASE_VERSION=.*#IRON_RELEASE_VERSION=prod-${NB:0:7}-${NA:0:7}#" .env || exit 2
 recovery_failed(){
   docker compose stop api >/dev/null 2>&1 || log "ALERTA: verificar isolamento de escritas imediatamente"
@@ -75,10 +83,11 @@ recovery_failed(){
 rollback(){
   log "ROLLBACK: $1"
   echo "$NB:$NA" > "$FAILED"
-  printf '%s\n' "$BKFILE" > .recovery-required || recovery_failed "registro de recuperacao"
+  printf 'backup=%s\noldenv=%s\nphase=rollback\n' "$BKFILE" "$OLDENV" > .recovery-required || recovery_failed "registro de recuperacao"
   if [ "$MIGRATED" = 1 ]; then
-    docker compose stop api || recovery_failed "parada da API"
-    db_restore "$BKFILE" || recovery_failed "restauracao do banco"
+    # A failed migration/startup may have committed writes, including other
+    # writers not observable here. Never overwrite the database automatically.
+    recovery_failed "migrations iniciadas: preservar banco atual; restauracao exige prova fisica e autorizacao"
   fi
   if [ "$CHB" = 1 ]; then
     docker tag ironfit-api:prev ironfit-api:ensaio && git -C src/backend checkout -q --detach "$BACKEND_SHA" || recovery_failed "backend anterior"
@@ -107,16 +116,28 @@ rollback(){
 if [ $CHB = 1 ]; then log "build api"; docker compose build api 2>&1 | tail -n 2 || rollback "build api"; fi
 if [ $CHA = 1 ]; then log "build web"; docker compose build web 2>&1 | tail -n 2 || rollback "build web"; fi
 if [ $CHB = 1 ]; then
+  # Build first, then stop the existing API and refresh the verified backup.
+  # The preflight copy is not a recovery point for the migration window.
+  docker compose stop api || rollback "parada da API antes do backup"
+  API_RUNNING=$(docker inspect ironfit-api-1 --format '{{.State.Running}}' 2>/dev/null) || rollback "estado da API antes do backup"
+  [ "$API_RUNNING" = false ] || rollback "API ainda aceita escritas"
+  log "backup final com API parada"
+  FINAL_BACKUP=$(/opt/fm/ironfit/iron-backup.sh) || rollback "backup final falhou"
+  FINAL_FILE=$(echo "$FINAL_BACKUP" | sed -n 's/^OK \([^ ]*\) itens.*/\1/p')
+  [ -f "$FINAL_FILE" ] && sha256sum -c "$FINAL_FILE.sha256" >/dev/null 2>&1 || rollback "backup final nao verificado"
+  BKFILE="$FINAL_FILE"
+  printf 'backup=%s\noldenv=%s\nphase=migrations\n' "$BKFILE" "$OLDENV" > .recovery-required || recovery_failed "registro antes de migrations"
+  # Mark the potentially destructive boundary BEFORE calling the migrator.
+  MIGRATED=1
   log "migrations"
   MOUT=$(docker compose run --rm --no-deps -T api npx prisma migrate deploy < /dev/null 2>&1); MRC=$?
   echo "$MOUT" | tail -n 4
-  echo "$MOUT" | grep -q "No pending migrations" || MIGRATED=1
   [ "$MRC" = 0 ] || rollback "migrations falharam"
 fi
 log "subindo"; docker compose up -d api web 2>&1 | tail -n 3 || rollback "docker compose up falhou"
 ok=0
 for i in $(seq 1 30); do
-  A=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3333/api/v1/health/ready); W=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/health)
+  A=$(curl -s --max-time 4 -o /dev/null -w '%{http_code}' http://127.0.0.1:3333/api/v1/health/ready); W=$(curl -s --max-time 4 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/health)
   [ "$A" = 200 ] && [ "$W" = 200 ] && { ok=1; break; }; sleep 4
 done
 [ $ok = 1 ] || rollback "saude falhou (api=$A web=$W)"
@@ -128,6 +149,8 @@ for service in api web; do
 done
 RUNTIME=$(curl -fsS --max-time 8 http://127.0.0.1:3333/api/v1/health) || rollback "API health indisponivel"
 echo "$RUNTIME" | grep -Fq "\"buildSha\":\"$NB\"" || rollback "API buildSha nao corresponde ao release"
-printf 'BACKEND_SHA=%s\nAPP_SHA=%s\n' "$NB" "$NA" > "$STATE"; rm -f "$FAILED"
-docker image prune -f >/dev/null 2>&1; rm -f "$OLDENV"
+STATE_TMP=$(mktemp "${STATE}.XXXXXX") || recovery_failed "estado temporario"
+printf 'BACKEND_SHA=%s\nAPP_SHA=%s\n' "$NB" "$NA" > "$STATE_TMP" && mv -f "$STATE_TMP" "$STATE" || recovery_failed "estado final"
+rm -f "$FAILED" .recovery-required "$OLDENV" || recovery_failed "limpeza do estado final"
+docker image prune -f >/dev/null 2>&1 || log "limpeza de imagens pendente"
 log "== DEPLOY OK backend=${NB:0:7} app=${NA:0:7}"

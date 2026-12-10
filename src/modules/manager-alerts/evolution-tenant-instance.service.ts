@@ -6,13 +6,19 @@ import {
   IntegrationScope,
 } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { ProviderResponseTooLarge, readProviderResponse, requireEvolutionProviderUrl, requireHttpsProviderUrl } from '../../common/security/provider-http-boundary';
 import { PrismaService } from '../../prisma/prisma.service';
 import { IntegrationRuntimeEnvironmentService } from '../integrations/runtime-environment.service';
 import { IntegrationSecretResolverService } from '../integrations/secrets/integration-secret-resolver.service';
 
 const RESPONSE_LIMIT = 2 * 1024 * 1024;
 const TIMEOUT_MS = 20_000;
+
+// Domain-separated per-instance callback credential; never expose the provider API key.
+function webhookBearer(providerKey: string, connectionId: string, instanceName: string): string {
+  return 'Bearer ' + createHmac('sha256', providerKey).update(JSON.stringify(['IRON_EVOLUTION_WEBHOOK_V1', connectionId, instanceName])).digest('base64url');
+}
 
 function hasCapability(raw: unknown, capability: string) {
   return Array.isArray(raw) && raw.some((item) => typeof item === 'string' && item.toLowerCase() === capability);
@@ -117,9 +123,9 @@ export class EvolutionTenantInstanceService {
     if (!binding) throw new ForbiddenException('Webhook não autorizado');
     const connection = await this.globalConnection(binding.globalConnectionId);
     const credential = await this.secrets.resolveForExternalBoundary(connection.id, { scope: 'GLOBAL' });
-    const expected = `Bearer ${credential.reveal()}`;
-    const received = authorization ?? '';
-    const valid = expected.length === received.length && timingSafeEqual(Buffer.from(expected), Buffer.from(received));
+    const expected = Buffer.from(webhookBearer(credential.reveal(), connection.id, binding.instanceName));
+    const received = Buffer.from(authorization ?? '');
+    const valid = expected.length === received.length && timingSafeEqual(expected, received);
     if (!valid) throw new ForbiddenException('Webhook não autorizado');
 
     const event = typeof payload.event === 'string' ? payload.event.toUpperCase() : '';
@@ -186,9 +192,8 @@ export class EvolutionTenantInstanceService {
       ? (configuration as Record<string, unknown>).baseUrl
       : null;
     if (typeof raw !== 'string') throw new BadGatewayException('baseUrl global da Evolution ausente');
-    const url = new URL(raw);
-    if (url.protocol !== 'https:') throw new BadGatewayException('baseUrl global da Evolution deve usar HTTPS');
-    return url;
+    try { return requireEvolutionProviderUrl(raw); }
+    catch { throw new BadGatewayException('Origem Evolution não autorizada'); }
   }
 
   private async request(connection: any, path: string, method: string, body?: Record<string, unknown>) {
@@ -198,7 +203,7 @@ export class EvolutionTenantInstanceService {
     const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
       const requestBody = body && path === 'instance/create'
-        ? { ...body, webhook: this.webhookConfiguration(connection.publicConfiguration, credential.reveal()) }
+        ? { ...body, webhook: this.webhookConfiguration(connection.publicConfiguration, webhookBearer(credential.reveal(), connection.id, String(body.instanceName))) }
         : body;
       const response = await fetch(endpoint, {
         method,
@@ -207,13 +212,13 @@ export class EvolutionTenantInstanceService {
         redirect: 'error',
         signal: controller.signal,
       });
-      const raw = await response.text();
-      if (Buffer.byteLength(raw) > RESPONSE_LIMIT) throw new BadGatewayException('Resposta da Evolution excedeu o limite');
+      const raw = await readProviderResponse(response, RESPONSE_LIMIT);
       let payload: Record<string, unknown> = {};
       try { payload = raw ? JSON.parse(raw) : {}; } catch { throw new BadGatewayException('Resposta inválida da Evolution'); }
       if (!response.ok) throw new BadGatewayException(`Evolution respondeu HTTP ${response.status}`);
       return payload;
     } catch (error) {
+      if (error instanceof ProviderResponseTooLarge) throw new BadGatewayException('Resposta da Evolution excedeu o limite');
       if (error instanceof BadGatewayException) throw error;
       throw new BadGatewayException('Evolution indisponível ou timeout');
     } finally {
@@ -232,13 +237,14 @@ export class EvolutionTenantInstanceService {
       ? (configuration as Record<string, unknown>).webhookUrl
       : null;
     if (typeof raw !== 'string') throw new BadGatewayException('webhookUrl global da Evolution ausente');
-    const url = new URL(raw);
-    if (url.protocol !== 'https:') throw new BadGatewayException('webhookUrl global da Evolution deve usar HTTPS');
+    let url: URL;
+    try { url = requireHttpsProviderUrl(raw); }
+    catch { throw new BadGatewayException('webhookUrl global da Evolution inválida'); }
     return {
       url: url.toString(),
       byEvents: true,
       base64: false,
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: token },
       events: ['CONNECTION_UPDATE', 'QRCODE_UPDATED', 'MESSAGES_UPSERT'],
     };
   }

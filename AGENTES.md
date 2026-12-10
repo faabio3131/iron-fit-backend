@@ -178,3 +178,15 @@ Reconciliado achado crítico C14: DTO já herda StepUpDto no baseline; gap confi
 - Conciliação automática: excluir contas financeiras inválidas ou de outra academia antes do LIMIT, mantendo a revalidação antes de processar. Inicialização OCI permite nova tentativa após rejeição transitória. Leitura de alunos sem tenant obrigatório rejeitada antes de acessar a base. Regressões direcionadas. CI pendente; sem migration/deploy. Estado vivo issue #243.
 
 - Identidade: o contador de falhas só é zerado após login completo; enrollment/confirm MFA usam rate limit de step-up existente, e CAS exige usuário ativo. Testes de concorrência e lockout preservados. Gate da candidata pendente.
+
+### 10/12/2026 — DELTA Q / fronteiras de autoridade e integrações (candidata)
+- #335 integrada com CI 4/4. Bloqueio de atribuição/transição HTTP local fora de sandbox explícito local e step-up; preservados trial e S2S do Command. Seed demo exige opt-in, runtime não produtivo, banco descartável e senhas explícitas sem log.
+- Comunicação Meta limitada ao endpoint Graph oficial; Evolution exige `IRON_EVOLUTION_ALLOWED_ORIGIN` explicitamente governada pela FM, sem credencial enviada a host arbitrário. Respostas externas limitadas em streaming. Webhook Evolution usa bearer derivado por conexão+instância, não a chave da API. Instâncias legadas precisam reconfigurar webhook e confirmar origem na homologação física; sem aceitar chave antiga ou declarar integração live. Regra #317 preservada. CI candidata pendente; sem deploy/migration. CURRENT #243.
+
+
+### Delta de consistência S2S (pós-auditoria)
+- Ledger do FM Command, transição/sincronização da assinatura e auditoria na mesma transação SERIALIZABLE; retry limitado para concorrência, sem novas linhas PROCESSING/FAILED órfãs. Linhas históricas ambíguas continuam bloqueadas para reconciliação.
+- Transição paga recebe `paidThrough` no mesmo commit e pode substituir assinatura suspensa sem reativação intermediária; transição/ativação sem pagamento restrita ao sandbox local explícito. O consumidor Command deve ser promovido em composição compatível, após certificação cruzada. Nenhum pagamento ou deploy real.
+
+### 10/12/2026 — composição pós-auditoria em certificação
+- #336 no HEAD anterior teve 4/4 workflows SUCCESS; #175 teve 3/3 pós-merge SUCCESS. O S0 anterior usou pins históricos. As referências do S0 agora apontam para a main integrada do App #175 e para a candidata Command #242, para comprovar a composição efetiva, sem relaxar gates. O novo HEAD exige CI própria; não herda aprovação. Command #242 continua sem gate oficial aprovado. Estado vivo #243. Sem promoção, deploy ou homologação externa.

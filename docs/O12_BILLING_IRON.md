@@ -159,3 +159,6 @@ Composição reconciliada: Command `4f04cbd208fd9885a73b92efa0d20f26cee5cbfa` (P
 A decisão de 07/12/2026 permanece vigente. A contagem do banco real e homologações externas não são inferidas do E2E isolado. Evidência viva: [#243](https://github.com/faabio3131/iron-fit-backend/issues/243).
 
 Reteste da #333: S0 [#48295489002](https://github.com/faabio3131/iron-fit-backend/actions/runs/48295489002) falhou exclusivamente na asserção inicial do novo E2E cruzado: node-postgres retorna `BIGINT` amount_minor como texto decimal, recebido "29700" versus número 29700; valor e status pending corretos. Corrigidas as duas leituras SQL (pending/paid) com cast explícito para texto e igualdade estrita em centavos; oráculo independente de calendário ajustado para clamp no fim do mês UTC, mantendo comparação exata. Nenhuma alteração em schema, runtime, preços ou política; gates preservados, reteste integral necessário.
+
+### 10/12/2026 — DELTA de fronteira de autoridade (candidata)
+Atribuição e transição locais HTTP bloqueadas fora de sandbox explicitamente autorizado, com step-up. O FM Command permanece a autoridade comercial conforme #317; trial e S2S canônicos não foram alterados. Seed demo protegido por runtime, opt-in, banco local descartável e credenciais explícitas, sem log de senha. CI pendente; nenhuma operação de produção. CURRENT #243.

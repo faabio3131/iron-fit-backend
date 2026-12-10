@@ -17,8 +17,8 @@ test('deploy script passes Bash parser, fails closed via pipefail and validates 
   assert.match(script, /docker inspect "ironfit-\$\{service\}-1"/);
   assert.match(script, /docker image inspect "ironfit-\$\{service\}:ensaio"/);
   assert.match(script, /buildSha/);
-  assert.ok(script.indexOf('imagem ativa $service divergiu') < script.lastIndexOf('> "$STATE"'));
-  assert.ok(script.indexOf('buildSha nao corresponde') < script.lastIndexOf('> "$STATE"'));
+  assert.ok(script.indexOf('imagem ativa $service divergiu') < script.lastIndexOf('mv -f "$STATE_TMP" "$STATE"'));
+  assert.ok(script.indexOf('buildSha nao corresponde') < script.lastIndexOf('mv -f "$STATE_TMP" "$STATE"'));
 });
 
 test('Docker Compose failure cannot be masked by a successful tail or pre-existing HTTP 200 service', () => {
@@ -82,21 +82,22 @@ test('four-tier readback uses the container Node runtime rather than requiring h
   assert.doesNotMatch(publisher, /\| node -e/);
 });
 
-for (const restoreStatus of [0, 1]) {
-  test('rollback with database restore status ' + restoreStatus, () => {
+for (const migrated of [0, 1]) {
+  test('rollback preserves the live database after the migration boundary ' + migrated, () => {
     const functions = script.slice(script.indexOf('recovery_failed(){'), script.indexOf('if [ $CHB = 1 ]; then log "build api"'));
     const run = bash(`
       dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; cd "$dir" || exit 90
-      OLDENV=old; touch old; BKFILE=backup; FAILED=failed; NB=new; NA=new; MIGRATED=1; CHB=0; CHA=0; BACKEND_SHA=old
+      OLDENV=old; touch old; BKFILE=backup; FAILED=failed; NB=new; NA=new; MIGRATED=${migrated}; CHB=0; CHA=0; BACKEND_SHA=old
       log(){ echo "$*"; }
       docker(){ if [ "$1" = compose ]; then echo "$*" >> calls; else echo image; fi; }
-      db_restore(){ return ${restoreStatus}; }
+      db_restore(){ echo FORBIDDEN_RESTORE >> calls; return 0; }
       curl(){ echo '{"buildSha":"old"}'; }
       ${functions}
       (rollback test); rc=$?; cat calls; test ! -f .recovery-required || echo BLOCKED; exit "$rc"
     `);
-    assert.equal(run.status, restoreStatus ? 6 : 1);
-    if (restoreStatus) {
+    assert.equal(run.status, migrated ? 6 : 1,run.stdout+run.stderr);
+    assert.doesNotMatch(run.stdout, /FORBIDDEN_RESTORE/);
+    if (migrated) {
       assert.match(run.stdout, /BLOCKED/);
       assert.doesNotMatch(run.stdout, /compose up|ROLLBACK concluido/);
     } else {
@@ -106,6 +107,26 @@ for (const restoreStatus of [0, 1]) {
     }
   });
 }
+
+test('migration window requires stopped API, fresh verified backup and durable recovery marker', () => {
+  const stage=script.slice(script.indexOf('  # Build first'),script.indexOf('  log "migrations"'));
+  for (const fault of ['none','stop','running','backup','checksum']) {
+    const run=bash(`
+      set -u; dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; cd "$dir" || exit 90
+      fault=${fault}; OLDENV=old; BKFILE=preflight; MIGRATED=0
+      touch fresh; sha256sum fresh > fresh.sha256
+      [ "$fault" != checksum ] || echo corrupt >> fresh
+      docker(){ if [ "$1" = compose ]; then [ "$fault" != stop ]; else if [ "$fault" = running ]; then echo true; else echo false; fi; fi; }
+      log(){ :; }; rollback(){ exit 73; }; recovery_failed(){ exit 74; }
+      ci_backup(){ [ "$fault" != backup ] || return 1; echo 'OK fresh itens'; }
+      ${stage.replace('/opt/fm/ironfit/iron-backup.sh','ci_backup')}
+      test "$MIGRATED" = 1 && grep -q 'backup=fresh' .recovery-required && grep -q 'phase=migrations' .recovery-required && echo MIGRATION_ALLOWED
+    `);
+    assert.equal(run.status,fault==='none'?0:73,run.stdout+run.stderr);
+    assert.equal(run.stdout.includes('MIGRATION_ALLOWED'),fault==='none');
+  }
+});
+
 test('checkout with unexpected HEAD stops before build', () => {
   const stage = script.slice(script.indexOf('for pair in "backend:$NB"'), script.indexOf('OLDENV=$(mktemp)'));
   const run = bash(`NB=new; NA=new; git(){ if [[ "$*" == *rev-parse* ]]; then echo old; fi; }; ${stage}\necho BUILD_STARTED`);

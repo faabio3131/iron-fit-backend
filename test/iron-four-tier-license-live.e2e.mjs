@@ -74,17 +74,27 @@ test('actual NestJS+PostgreSQL IRON exposes four immutable canonical tiers witho
   const historical=before.body.subscriptions.find(x=>x.external_id===owner.subscriptionId);
   assert.ok(historical);
   assert.ok(historical.plan_code.includes('TRIAL'));
+  const heldTrial=await call('/subscription/commands',{method:'POST',key:'qa-hold-trial-'+randomUUID(),body:{
+    action:'subscription.status.sync',gymId:owner.gymId,expectedSubscriptionId:owner.subscriptionId,
+    commercialStatus:'suspended',entitlementStatus:'SUSPENDED',reason:'isolated-ci-suspended-trial',
+  }});
+  assert.equal(heldTrial.status,201);
+  const paidThrough=new Date(Date.now()+30*86_400_000).toISOString();
   const command={
     action:'subscription.plan.transition',gymId:owner.gymId,
     expectedSubscriptionId:owner.subscriptionId,
     commercialStatus:'upgrade',planCode:'IRON_START',
     planVersion:versions.IRON_START,transitionKind:'UPGRADE',
-    reason:'isolated-ci-manual-licensed-transition-without-payment',
+    reason:'isolated-ci-simulated-confirmed-paid-transition',paidThrough,
   };
   const key='qa-four-tier-license-'+randomUUID();
-  const first=await call('/subscription/commands',{method:'POST',body:command,key});
-  assert.equal(first.status,201,JSON.stringify(first.body));
-  assert.equal(first.body.idempotent,false);
+  const concurrent=await Promise.all([1,2].map(()=>call('/subscription/commands',{method:'POST',body:command,key})));
+  assert.ok(concurrent.every(x=>x.status===201),JSON.stringify(concurrent));
+  assert.equal(concurrent.filter(x=>x.body.idempotent===false).length,1);
+  assert.equal(concurrent.filter(x=>x.body.idempotent===true).length,1);
+  const first=concurrent.find(x=>!x.body.idempotent);
+  assert.equal(first.body.result.subscription.effectiveUntil,paidThrough);
+  assert.equal(await prisma.fmCommandControlPlaneCommand.count({where:{idempotencyKey:key,status:'COMPLETED'}}),1);
   assert.equal(first.body.result.subscription.planVersion.productPlan.code,'IRON_START');
   const licensedId=first.body.result.subscription.id;
   assert.ok(licensedId&&licensedId!==owner.subscriptionId);
@@ -106,6 +116,7 @@ test('actual NestJS+PostgreSQL IRON exposes four immutable canonical tiers witho
   assert.equal(legacy.plan_version,historical.plan_version);
   assert.equal(paid.status,'ACTIVE');
   assert.equal(paid.plan_code,'IRON_START');
+  assert.equal(paid.effective_until,paidThrough);
   // The paid replacement must use its own limit, not the historical trial.
   const currentCount=await prisma.student.count({where:{gymId:owner.gymId,status:{not:'CANCELED'}}});
   assert.ok(currentCount<100);

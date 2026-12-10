@@ -11,6 +11,7 @@ import {
   ProductPlanVersionStatus,
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
+import { legacyIronSubscriptionMutationEnabled } from '../../config/disposable-sandbox';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TenantProductSubscriptionLifecycleService } from '../product-entitlements/tenant-product-subscription-lifecycle.service';
@@ -27,13 +28,6 @@ function stable(value: unknown): string {
 
 function payloadHash(value: unknown) {
   return createHash('sha256').update(stable(value)).digest('hex');
-}
-
-function safeErrorCode(error: unknown) {
-  if (error instanceof Error) {
-    return error.name.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
-  }
-  return 'FM_COMMAND_CONTROL_PLANE_ERROR';
 }
 
 @Injectable()
@@ -325,85 +319,74 @@ export class FmCommandControlPlaneService {
     }
 
     const hash = payloadHash(dto);
-    const existing = await this.prisma.fmCommandControlPlaneCommand.findUnique({
-      where: { idempotencyKey: key },
-    });
-
-    if (existing) {
-      if (existing.payloadHash !== hash) {
-        throw new ConflictException('Idempotency-Key reutilizado com payload diferente');
-      }
-      if (existing.status === 'COMPLETED' && existing.result) {
-        return { idempotent: true, result: existing.result };
-      }
-      throw new ConflictException('Comando FM Command já recebido e não pode ser reexecutado automaticamente');
-    }
-
-    // Fail closed before the command ledger's Gym foreign key is written.
-    // Otherwise an invalid/foreign tenant escapes as an unhandled P2003 (500).
-    // The scope check is performed against the canonical subscription, not
-    // against a caller-provided tenant identifier alone.
-    const scopedSubscription = await this.prisma.tenantProductSubscription.findFirst({
-      where: { id: dto.expectedSubscriptionId, gymId: dto.gymId },
-      select: { id: true },
-    });
-    if (!scopedSubscription) {
-      throw new NotFoundException('Assinatura IRON não encontrada');
-    }
-
-    try {
-      await this.prisma.fmCommandControlPlaneCommand.create({
-        data: {
-          idempotencyKey: key,
-          payloadHash: hash,
-          gymId: dto.gymId,
-          action: dto.action,
-          status: 'PROCESSING',
-          correlationId,
-        },
+    // The ledger, license mutation and domain audit commit together. A failure
+    // before COMMIT leaves no newly stranded PROCESSING/FAILED command.
+    return this.serializable(async (tx) => {
+      const existing = await tx.fmCommandControlPlaneCommand.findUnique({
+        where: { idempotencyKey: key },
       });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        const raced = await this.prisma.fmCommandControlPlaneCommand.findUnique({
-          where: { idempotencyKey: key },
-        });
-        if (raced?.payloadHash === hash && raced.status === 'COMPLETED' && raced.result) {
-          return { idempotent: true, result: raced.result };
+      if (existing) {
+        if (existing.payloadHash !== hash) {
+          throw new ConflictException('Idempotency-Key reutilizado com payload diferente');
         }
-        throw new ConflictException('Comando concorrente em processamento');
+        if (existing.status === 'COMPLETED' && existing.result) {
+          return { idempotent: true, result: existing.result };
+        }
+        // Historical ambiguous PROCESSING/FAILED rows require reconciliation.
+        throw new ConflictException('Comando FM Command já recebido e não pode ser reexecutado automaticamente');
       }
-      throw error;
-    }
 
-    try {
-      const result = dto.action === 'subscription.plan.transition'
-        ? await this.transitionPlan(dto)
-        : await this.syncStatus(dto);
+      const scopedSubscription = await tx.tenantProductSubscription.findFirst({
+        where: { id: dto.expectedSubscriptionId, gymId: dto.gymId },
+        select: { id: true },
+      });
+      if (!scopedSubscription) throw new NotFoundException('Assinatura IRON não encontrada');
 
-      await this.prisma.fmCommandControlPlaneCommand.update({
-        where: { idempotencyKey: key },
+      await tx.fmCommandControlPlaneCommand.create({
         data: {
-          status: 'COMPLETED',
-          result: result as Prisma.InputJsonValue,
-          processedAt: new Date(),
+          idempotencyKey: key, payloadHash: hash, gymId: dto.gymId,
+          action: dto.action, status: 'PROCESSING', correlationId,
         },
       });
-
-      return { idempotent: false, result };
-    } catch (error) {
-      await this.prisma.fmCommandControlPlaneCommand.update({
+      const result = dto.action === 'subscription.plan.transition'
+        ? await this.transitionPlan(dto, tx)
+        : await this.syncStatus(dto, tx);
+      const persistedResult = JSON.parse(JSON.stringify(result)) as Prisma.InputJsonValue;
+      await tx.fmCommandControlPlaneCommand.update({
         where: { idempotencyKey: key },
-        data: {
-          status: 'FAILED',
-          errorCode: safeErrorCode(error),
-          processedAt: new Date(),
-        },
-      }).catch(() => undefined);
-      throw error;
-    }
+        data: { status: 'COMPLETED', result: persistedResult, processedAt: new Date() },
+      });
+      return { idempotent: false, result: persistedResult };
+    });
   }
 
-  private async transitionPlan(dto: FmCommandSubscriptionCommandDto) {
+  private async serializable<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(operation, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
+      } catch (error) {
+        const retryable = error instanceof Prisma.PrismaClientKnownRequestError &&
+          (error.code === 'P2034' || error.code === 'P2002');
+        if (!retryable) throw error;
+        if (attempt === 3) throw new ServiceUnavailableException('Comando concorrente; tente novamente com a mesma chave');
+      }
+    }
+    throw new ServiceUnavailableException('Comando FM Command indisponível');
+  }
+
+  private validatedPaidThrough(value: string): Date {
+    const date = new Date(value);
+    const now = Date.now();
+    if (!Number.isFinite(date.getTime()) || date.getTime() <= now ||
+        date.getTime() > now + 400 * 24 * 60 * 60 * 1000) {
+      throw new BadRequestException('paidThrough fora do período permitido');
+    }
+    return date;
+  }
+
+  private async transitionPlan(dto: FmCommandSubscriptionCommandDto, tx: Prisma.TransactionClient) {
     if (!dto.planCode || !dto.planVersion || !dto.transitionKind) {
       throw new BadRequestException('Transição de plano exige planCode, planVersion e transitionKind');
     }
@@ -417,104 +400,109 @@ export class FmCommandControlPlaneService {
       throw new BadRequestException('transitionKind diverge do estado comercial');
     }
 
-    return this.lifecycle.transition({
+    const sandbox = legacyIronSubscriptionMutationEnabled();
+    if (!sandbox && (dto.transitionKind === 'DOWNGRADE' || dto.commercialStatus === 'downgrade' ||
+        dto.paidThrough === undefined)) {
+      throw new BadRequestException('Transição comercial exige pagamento confirmado; downgrade não autorizado');
+    }
+    if (dto.paidThrough !== undefined && !['active', 'upgrade', 'renewal'].includes(dto.commercialStatus)) {
+      throw new BadRequestException('paidThrough exige transição comercial paga');
+    }
+    const paidThrough = dto.paidThrough === undefined ? undefined : this.validatedPaidThrough(dto.paidThrough);
+    return this.lifecycle.transitionWithTx(tx, {
       gymId: dto.gymId,
       expectedCurrentSubscriptionId: dto.expectedSubscriptionId,
       planCode: dto.planCode,
       version: dto.planVersion,
       transitionKind: dto.transitionKind,
       reason: 'FM Command: ' + dto.reason,
-    });
+    }, undefined, paidThrough);
     // No synthetic userId: AuditLog.userId is a real User FK. The authenticated
     // FM Command S2S identity is captured by command ledger/correlation + reason,
     // while system-origin domain audits correctly use userId=null.
   }
 
-  private async syncStatus(dto: FmCommandSubscriptionCommandDto) {
+  private async syncStatus(dto: FmCommandSubscriptionCommandDto, tx?: Prisma.TransactionClient): Promise<any> {
+    if (!tx) return this.serializable((client) => this.syncStatus(dto, client));
     if (!dto.entitlementStatus) {
       throw new BadRequestException('Sincronização de status exige entitlementStatus');
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const current = await tx.tenantProductSubscription.findFirst({
-        where: { id: dto.expectedSubscriptionId, gymId: dto.gymId },
-        include: { planVersion: { include: { productPlan: true } } },
-      });
-      if (!current) throw new NotFoundException('Assinatura IRON não encontrada');
+    const current = await tx.tenantProductSubscription.findFirst({
+      where: { id: dto.expectedSubscriptionId, gymId: dto.gymId },
+      include: { planVersion: { include: { productPlan: true } } },
+    });
+    if (!current) throw new NotFoundException('Assinatura IRON não encontrada');
 
-      const target = dto.entitlementStatus as TenantProductSubscriptionStatus;
+    const target = dto.entitlementStatus as TenantProductSubscriptionStatus;
 
-      // Paid periods originate in FM Command's verified invoice, not an untrusted
-      // browser or webhook. Never extend a license on a non-ACTIVE command.
-      let verifiedPaidThrough: Date | null = null;
-      if (dto.paidThrough !== undefined) {
-        if (target !== TenantProductSubscriptionStatus.ACTIVE ||
-            !['active', 'renewal'].includes(dto.commercialStatus)) {
-          throw new BadRequestException('paidThrough so e permitido para pagamento ativo');
-        }
-        const date = new Date(dto.paidThrough);
-        const now = Date.now();
-        if (!Number.isFinite(date.getTime()) ||
-            date.getTime() <= now ||
-            date.getTime() > now + 400 * 24 * 60 * 60 * 1000) {
-          throw new BadRequestException('paidThrough fora do período permitido');
-        }
-        verifiedPaidThrough = date;
+    // Paid periods originate in FM Command's verified invoice, not an untrusted
+    // browser or webhook. Never extend a license on a non-ACTIVE command.
+    let verifiedPaidThrough: Date | null = null;
+    if (dto.paidThrough !== undefined) {
+      if (target !== TenantProductSubscriptionStatus.ACTIVE ||
+          !['active', 'renewal'].includes(dto.commercialStatus)) {
+        throw new BadRequestException('paidThrough so e permitido para pagamento ativo');
       }
-      if (
-        current.status === TenantProductSubscriptionStatus.CANCELED &&
-        target !== TenantProductSubscriptionStatus.CANCELED
-      ) {
-        throw new ConflictException('Assinatura cancelada não pode ser reativada por status.sync');
-      }
+      verifiedPaidThrough = this.validatedPaidThrough(dto.paidThrough);
+    }
+    if (
+      current.status === TenantProductSubscriptionStatus.CANCELED &&
+      target !== TenantProductSubscriptionStatus.CANCELED
+    ) {
+      throw new ConflictException('Assinatura cancelada não pode ser reativada por status.sync');
+    }
 
-      const nextPaidThrough = verifiedPaidThrough &&
-        (!current.effectiveUntil || verifiedPaidThrough > current.effectiveUntil)
-        ? verifiedPaidThrough : null;
-      const statusChanged = current.status !== target;
-      const updated = !statusChanged && !nextPaidThrough
-        ? current
-        : await tx.tenantProductSubscription.update({
-            where: { id: current.id },
-            data: {
-              status: target,
-              ...(target === TenantProductSubscriptionStatus.CANCELED
-                ? { effectiveUntil: current.effectiveUntil ?? new Date() }
-                : nextPaidThrough ? { effectiveUntil: nextPaidThrough } : {}),
-            },
-            include: { planVersion: { include: { productPlan: true } } },
-          });
+    if (target === TenantProductSubscriptionStatus.ACTIVE && !verifiedPaidThrough &&
+        !legacyIronSubscriptionMutationEnabled()) {
+      throw new BadRequestException('Ativação comercial exige vigência paga');
+    }
+    const nextPaidThrough = verifiedPaidThrough &&
+      (!current.effectiveUntil || verifiedPaidThrough > current.effectiveUntil)
+      ? verifiedPaidThrough : null;
+    const statusChanged = current.status !== target;
+    const updated = !statusChanged && !nextPaidThrough
+      ? current
+      : await tx.tenantProductSubscription.update({
+          where: { id: current.id },
+          data: {
+            status: target,
+            ...(target === TenantProductSubscriptionStatus.CANCELED
+              ? { effectiveUntil: current.effectiveUntil ?? new Date() }
+              : nextPaidThrough ? { effectiveUntil: nextPaidThrough } : {}),
+          },
+          include: { planVersion: { include: { productPlan: true } } },
+        });
 
-      await this.audit.record({
-        gymId: dto.gymId,
-        userId: null,
-        action: 'FM_COMMAND_SUBSCRIPTION_STATUS_SYNCED',
-        entity: 'TenantProductSubscription',
-        entityId: updated.id,
-        previous: {
-          status: current.status,
-          commercialStatus: dto.commercialStatus,
-        },
-        next: {
-          status: updated.status,
-          commercialStatus: dto.commercialStatus,
-          paidThrough: dto.paidThrough ?? null,
-          effectiveUntil: updated.effectiveUntil?.toISOString() ?? null,
-          planCode: updated.planVersion.productPlan.code,
-          planVersion: updated.planVersion.version,
-          reason: dto.reason,
-        },
-      }, tx);
-
-      return {
-        changed: statusChanged || Boolean(nextPaidThrough),
-        subscriptionId: updated.id,
-        tenantId: updated.gymId,
-        entitlementStatus: updated.status,
+    await this.audit.record({
+      gymId: dto.gymId,
+      userId: null,
+      action: 'FM_COMMAND_SUBSCRIPTION_STATUS_SYNCED',
+      entity: 'TenantProductSubscription',
+      entityId: updated.id,
+      previous: {
+        status: current.status,
         commercialStatus: dto.commercialStatus,
+      },
+      next: {
+        status: updated.status,
+        commercialStatus: dto.commercialStatus,
+        paidThrough: dto.paidThrough ?? null,
+        effectiveUntil: updated.effectiveUntil?.toISOString() ?? null,
         planCode: updated.planVersion.productPlan.code,
         planVersion: updated.planVersion.version,
-      };
-    });
+        reason: dto.reason,
+      },
+    }, tx);
+
+    return {
+      changed: statusChanged || Boolean(nextPaidThrough),
+      subscriptionId: updated.id,
+      tenantId: updated.gymId,
+      entitlementStatus: updated.status,
+      commercialStatus: dto.commercialStatus,
+      planCode: updated.planVersion.productPlan.code,
+      planVersion: updated.planVersion.version,
+    };
   }
 }
