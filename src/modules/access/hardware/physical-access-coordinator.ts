@@ -84,7 +84,7 @@ export class PhysicalAccessCoordinator {
     if (!device || device.manufacturer !== attempt.manufacturer ||
         device.certificationStatus !== 'PRODUCTION_HOMOLOGATED' || !device.certificationRef ||
         !device.model || !device.firmwareVersion) return false;
-    if (await accessMembershipDenial(this.prisma, attempt.gymId, attempt.studentId)) return false;
+    if (!attempt.studentId || await accessMembershipDenial(this.prisma, attempt.gymId, attempt.studentId)) return false;
 
     const manufacturer = attempt.manufacturer as AccessManufacturer;
     const driver = this.drivers.resolve(manufacturer);
