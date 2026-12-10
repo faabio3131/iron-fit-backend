@@ -11,11 +11,12 @@ import { PhysicalGatewayService } from './hardware/physical-gateway.service';
 import { PhysicalAccessRecoveryService } from './hardware/physical-access-recovery.service';
 import { PhysicalDeviceAdminService } from './hardware/physical-device-admin.service';
 import { PrismaModule } from '../../prisma/prisma.module';
+import { PhysicalAccessTrafficBudget, PhysicalAccessTrafficInterceptor } from './physical-access-traffic.interceptor';
 
 @Module({
   imports: [PrismaModule, AuthModule],
   controllers: [AccessTerminalController, AccessController, PhysicalGatewayController],
-  providers: [AccessTerminalService, AccessService, PhysicalAccessDriverRegistry, PhysicalAccessCoordinator, PhysicalDeviceAdminService, PhysicalAccessRecoveryService, PhysicalGatewayService],
+  providers: [PhysicalAccessTrafficBudget, PhysicalAccessTrafficInterceptor, AccessTerminalService, AccessService, PhysicalAccessDriverRegistry, PhysicalAccessCoordinator, PhysicalDeviceAdminService, PhysicalAccessRecoveryService, PhysicalGatewayService],
   exports: [AccessService, PhysicalAccessCoordinator, PhysicalAccessDriverRegistry, PhysicalAccessRecoveryService],
 })
 export class AccessModule {}

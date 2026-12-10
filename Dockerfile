@@ -11,6 +11,12 @@ RUN npx prisma generate
 COPY tsconfig*.json nest-cli.json ./
 COPY src ./src
 RUN npm run build
+# Retain Prisma CLI for governed migrations, remove build-only dependencies.
+RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund \
+  && test ! -d node_modules/ts-node \
+  && test -x node_modules/.bin/prisma \
+  && node -e "require('@prisma/client');require('bcrypt')" \
+  && rm -f prisma/seed.ts
 
 FROM node:22-bookworm-slim AS runtime
 WORKDIR /app

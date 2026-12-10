@@ -468,7 +468,7 @@ jobs:
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
-          ref: 9b1a6b06024990e76d112fc8218743072f97e4b1
+          ref: c1d23350d616c2104cadbd23fdc5f8d2aa27b67c
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
@@ -634,6 +634,11 @@ jobs:
             node -e "require(\"./dist/src/modules/exercises/visible-exercise-video.js\")"
             test -d /app/dist/src/modules/product-entitlements
             test "$(id -un)" = node
+            test ! -d node_modules/ts-node
+            test ! -f prisma/seed.ts
+            test -x node_modules/.bin/prisma
+            node_modules/.bin/prisma --version
+            node -e "require(\"@prisma/client\");require(\"bcrypt\")"
           '
 
       - name: Build and smoke the exact candidate web image
