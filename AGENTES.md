@@ -210,3 +210,6 @@ Pré-auth genérica sem transação de escrita; gate físico na decisão canôni
 
 ### 10/12/2026 — consentimento LGPD e scanner de trial
 Consentimentos escopados à academia da sessão com ambiguidade recusada, patch parcial e audit serializável. Falha de um trial não bloqueia os demais, preservando sinal de falha e cursor. Regressões no smoke; CI pendente no novo HEAD. Sem deploy e sem nova auditoria independente. CURRENT #243.
+
+### 10/12/2026 — fechamento OAuth pós-auditoria
+Refresh/cleanup restritos ao ambiente, backoff antes de LIMIT, app/expiração e lease revalidados na persistência, sem importação OAuth tenant por CRUD genérico. Regressões dirigidas no smoke; CI pendente. Orphans de cleanup sem binding exigem reconciliação; não inferir ambiente. Sem deploy e sem nova auditoria independente. CURRENT #243.
