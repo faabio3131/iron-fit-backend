@@ -31,8 +31,9 @@ test('O18 self-service consent authority is bound to authenticated user and sess
   assert.match(section, /where: \{ userId, gymId \}/);
   assert.doesNotMatch(section, /studentId: dto|gymId: dto|requestedGymId|activeGymId/);
   assert.match(section, /PRIVACY_SELF_CONSENTS_UPDATED/);
-  assert.match(section, /gymId: previous\.gymId/);
-  assert.match(section, /userId,/);
+  assert.match(section, /where: \{ id: previous\.id, userId, gymId \}/);
+  assert.match(section, /gymId, userId, action: 'PRIVACY_SELF_CONSENTS_UPDATED'/);
+  assert.match(section, /Prisma\.TransactionIsolationLevel\.Serializable/);
 });
 
 test('O18 preserves SUPER_ADMIN-only privacy operations and legal document authority', async () => {
