@@ -54,7 +54,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Repository secret scan
         run: node scripts/secret-scan.mjs
@@ -315,7 +315,7 @@ jobs:
           NODE
 
       - name: Checkout certified IRON app surface
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
@@ -335,7 +335,7 @@ jobs:
 
       # Retain deployed app above and certify the exact proposed #132 app here.
       - name: Checkout exact IRON Web/mobile release candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
@@ -457,7 +457,7 @@ jobs:
           tail -n 100 /tmp/iron-browser-web.log 2>/dev/null || true
 
       - name: Checkout FM Command canonical commercial consumer
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
@@ -470,7 +470,7 @@ jobs:
           node-version: 24
 
       - name: Checkout IRON commercial site candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: faabio3131/site-ironfit-core
           ref: afb00e53feabef0a23b95b3dbc04203356a67b2f
@@ -479,7 +479,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Checkout FM commercial site candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: faabio3131/fm-site-novo
           ref: 54f69298d4bbaf6848dd3f2a89a13c7c814bc750
@@ -683,7 +683,7 @@ jobs:
     env:
       IRON_NFCORE_TEST_DSN: postgresql://postgres:postgres@127.0.0.1:5432/iron_nfcore_ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -692,7 +692,7 @@ jobs:
       - run: npx prisma generate
       - run: npm run build
       - name: Checkout exact NFCore withdrawal candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: faabio3131/nf-core-v001
           ref: e8ded78f3b3c5bd484b8d35b1904f0db7c61f317
