@@ -187,3 +187,6 @@ Reconciliado achado crítico C14: DTO já herda StepUpDto no baseline; gap confi
 ### Delta de consistência S2S (pós-auditoria)
 - Ledger do FM Command, transição/sincronização da assinatura e auditoria na mesma transação SERIALIZABLE; retry limitado para concorrência, sem novas linhas PROCESSING/FAILED órfãs. Linhas históricas ambíguas continuam bloqueadas para reconciliação.
 - Transição paga recebe `paidThrough` no mesmo commit e pode substituir assinatura suspensa sem reativação intermediária; transição/ativação sem pagamento restrita ao sandbox local explícito. O consumidor Command deve ser promovido em composição compatível, após certificação cruzada. Nenhum pagamento ou deploy real.
+
+### 10/12/2026 — composição pós-auditoria em certificação
+- #336 no HEAD anterior teve 4/4 workflows SUCCESS; #175 teve 3/3 pós-merge SUCCESS. O S0 anterior usou pins históricos. As referências do S0 agora apontam para a main integrada do App #175 e para a candidata Command #242, para comprovar a composição efetiva, sem relaxar gates. O novo HEAD exige CI própria; não herda aprovação. Command #242 continua sem gate oficial aprovado. Estado vivo #243. Sem promoção, deploy ou homologação externa.
