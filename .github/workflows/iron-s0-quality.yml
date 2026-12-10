@@ -464,7 +464,7 @@ jobs:
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
-          ref: cf4d035c7b2947f692557339ed4f8de38fc117ba
+          ref: 939f241d8f971d12e492347cd96a9cb5144c107f
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
