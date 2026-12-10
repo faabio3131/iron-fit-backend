@@ -55,7 +55,7 @@ for (const Adapter of [OpenAiCompatibleProviderAdapter, GeminiNativeProviderAdap
     const content = await mobile.contentRecommendations(user, { exerciseIds: [exerciseId], limit: 1 });
     assert.equal(content.recommendations[0].content.contentId, 'canonical');
     const workouts = new AiWorkoutCandidateService(
-      { auditLog: { create: async () => ({}) } }, policy, context, sanitizer, execution, configurations,
+      { $transaction: async (fn,opts) => { assert.equal(opts.isolationLevel,'Serializable'); return fn({auditLog:{create:async()=>({})}}); } }, policy, context, sanitizer, execution, configurations,
       { recordExecution: async trace => { events.traces.push(trace); return { id: 'trace' }; } }, validator,
       { createAiCandidate: async dto => { events.workouts.push(dto); return { id: 'workout', status: 'PENDING_REVIEW' }; } });
     const workout = await workouts.generate({ id: 'trainer' }, 'tenant', { studentId: 'student' });

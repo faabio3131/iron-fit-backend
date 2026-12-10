@@ -87,6 +87,7 @@ export class AiWorkoutCandidateService {
       });
     }
 
+    const configuration = resolution.configuration;
     const response = await this.execution.execute<unknown, WorkoutCandidateOutput>({
       capability: 'WORKOUT_GENERATION',
       prompt: { promptKey: 'workout.candidate_generation', promptVersion: 1 },
@@ -101,20 +102,19 @@ export class AiWorkoutCandidateService {
     });
     const latencyMs = Date.now() - startedAt;
 
-
     if (response.status !== 'SUCCEEDED' || !response.output) {
       await this.persistence.recordExecution({
         tenantId: gymId,
         actorId,
         studentId: dto.studentId,
         capability: 'WORKOUT_GENERATION',
-        providerCode: response.execution?.providerCode ?? resolution.configuration.providerCode,
-        modelCode: response.execution?.modelCode ?? resolution.configuration.modelCode,
+        providerCode: response.execution?.providerCode ?? configuration.providerCode,
+        modelCode: response.execution?.modelCode ?? configuration.modelCode,
         promptKey: 'workout.candidate_generation',
         promptVersion: 1,
         configurationProfileId: response.execution?.profileId ?? resolution.profileId,
-        configurationScope: response.execution?.scope ?? resolution.configuration.scope,
-        configurationVersion: response.execution?.version ?? resolution.configuration.version,
+        configurationScope: response.execution?.scope ?? configuration.scope,
+        configurationVersion: response.execution?.version ?? configuration.version,
         inputHash: this.hash(input),
         flags: response.flags,
         status: response.status,
@@ -142,13 +142,13 @@ export class AiWorkoutCandidateService {
           actorId,
           studentId: dto.studentId,
           capability: 'WORKOUT_GENERATION',
-          providerCode: response.execution?.providerCode ?? resolution.configuration.providerCode,
-          modelCode: response.execution?.modelCode ?? resolution.configuration.modelCode,
+          providerCode: response.execution?.providerCode ?? configuration.providerCode,
+          modelCode: response.execution?.modelCode ?? configuration.modelCode,
           promptKey: 'workout.candidate_generation',
           promptVersion: 1,
           configurationProfileId: response.execution?.profileId ?? resolution.profileId,
-          configurationScope: response.execution?.scope ?? resolution.configuration.scope,
-          configurationVersion: response.execution?.version ?? resolution.configuration.version,
+          configurationScope: response.execution?.scope ?? configuration.scope,
+          configurationVersion: response.execution?.version ?? configuration.version,
           inputHash: this.hash(input),
           outputHash: this.hash(response.output),
           confidence: response.confidence,
@@ -177,13 +177,13 @@ export class AiWorkoutCandidateService {
           actorId,
           studentId: dto.studentId,
           capability: 'WORKOUT_GENERATION',
-          providerCode: response.execution?.providerCode ?? resolution.configuration.providerCode,
-          modelCode: response.execution?.modelCode ?? resolution.configuration.modelCode,
+          providerCode: response.execution?.providerCode ?? configuration.providerCode,
+          modelCode: response.execution?.modelCode ?? configuration.modelCode,
           promptKey: 'workout.candidate_generation',
           promptVersion: 1,
           configurationProfileId: response.execution?.profileId ?? resolution.profileId,
-          configurationScope: response.execution?.scope ?? resolution.configuration.scope,
-          configurationVersion: response.execution?.version ?? resolution.configuration.version,
+          configurationScope: response.execution?.scope ?? configuration.scope,
+          configurationVersion: response.execution?.version ?? configuration.version,
           inputHash: this.hash(input),
           outputHash: this.hash(response.output),
           confidence: response.confidence,
@@ -201,60 +201,60 @@ export class AiWorkoutCandidateService {
       }
 
       return await this.prisma.$transaction(async (tx) => {
-      const trace = await this.persistence.recordExecution({
-        tenantId: gymId,
-        actorId,
-        studentId: dto.studentId,
-        capability: 'WORKOUT_GENERATION',
-        providerCode: response.execution?.providerCode ?? resolution.configuration.providerCode,
-        modelCode: response.execution?.modelCode ?? resolution.configuration.modelCode,
-        promptKey: 'workout.candidate_generation',
-        promptVersion: 1,
-        configurationProfileId: response.execution?.profileId ?? resolution.profileId,
-        configurationScope: response.execution?.scope ?? resolution.configuration.scope,
-        configurationVersion: response.execution?.version ?? resolution.configuration.version,
-        inputHash: this.hash(input),
-        outputHash: this.hash(response.output),
-        confidence: response.confidence,
-        flags: [...response.flags, ...validation.flags],
-        status: 'SUCCEEDED',
-        latencyMs,
-        requestId,
-      }, tx, true);
+        const trace = await this.persistence.recordExecution({
+          tenantId: gymId,
+          actorId,
+          studentId: dto.studentId,
+          capability: 'WORKOUT_GENERATION',
+          providerCode: response.execution?.providerCode ?? configuration.providerCode,
+          modelCode: response.execution?.modelCode ?? configuration.modelCode,
+          promptKey: 'workout.candidate_generation',
+          promptVersion: 1,
+          configurationProfileId: response.execution?.profileId ?? resolution.profileId,
+          configurationScope: response.execution?.scope ?? configuration.scope,
+          configurationVersion: response.execution?.version ?? configuration.version,
+          inputHash: this.hash(input),
+          outputHash: this.hash(response.output),
+          confidence: response.confidence,
+          flags: [...response.flags, ...validation.flags],
+          status: 'SUCCEEDED',
+          latencyMs,
+          requestId,
+        }, tx, true);
 
-      const workout = await this.workouts.createAiCandidate(
-        workoutDto,
-        gymId,
-        actorId,
-        requestId,
-        tx,
-      );
-
-      await tx.auditLog.create({
-        data: {
+        const workout = await this.workouts.createAiCandidate(
+          workoutDto,
           gymId,
-          userId: actorId,
-          action: 'AI_WORKOUT_CANDIDATE_LINKED',
-          entity: 'Workout',
-          entityId: workout.id,
-          next: {
-            workoutId: workout.id,
-            status: workout.status,
-            createdByAI: workout.createdByAI,
-            aiExecutionTraceId: trace.id,
+          actorId,
+          requestId,
+          tx,
+        );
+
+        await tx.auditLog.create({
+          data: {
+            gymId,
+            userId: actorId,
+            action: 'AI_WORKOUT_CANDIDATE_LINKED',
+            entity: 'Workout',
+            entityId: workout.id,
+            next: {
+              workoutId: workout.id,
+              status: workout.status,
+              createdByAI: workout.createdByAI,
+              aiExecutionTraceId: trace.id,
+              requestId,
+            },
+          },
+        });
+
+        return {
+          workout,
+          provenance: {
+            executionTraceId: trace.id,
             requestId,
           },
-        },
-      });
-
-      return {
-        workout,
-        provenance: {
-          executionTraceId: trace.id,
-          requestId,
-        },
-        requiresHumanReview: true,
-      };
+          requiresHumanReview: true,
+        };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
       // A provider result is not a successful domain candidate. The trace,
