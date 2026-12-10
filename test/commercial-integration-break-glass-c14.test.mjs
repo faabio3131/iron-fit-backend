@@ -89,8 +89,10 @@ test('C14 requester cannot approve own break-glass request', async () => {
     {
       integrationBreakGlassGrant: {
         updateMany: async () => ({ count: 0 }),
-        findUnique: async () => grant(),
       },
+      $transaction: async (fn) => fn({
+        integrationBreakGlassGrant: { findUnique: async () => grant() },
+      }),
     },
     { assertStepUp: async () => ({ mfaEnabled: true }) },
     { current: () => 'HOMOLOG' },
@@ -132,12 +134,13 @@ test('C14 distinct approver receives short TTL bounded by requested value', asyn
       findFirst: async () => connection(),
     },
   };
+  prisma.$transaction = async (fn) => fn(prisma);
   const service = new IntegrationBreakGlassService(
     prisma,
     { assertStepUp: async () => ({ mfaEnabled: true }) },
     { current: () => 'HOMOLOG' },
     {},
-    { record: async () => ({}) },
+    { record: async (_input, tx) => assert.equal(tx, prisma) },
     {},
   );
 
@@ -363,4 +366,86 @@ test('C14 code has no generic arbitrary break-glass operation executor', async (
   assert.doesNotMatch(dto, /COMMAND|SHELL|RAW_SECRET|READ_SECRET/);
   assert.match(service, /IntegrationBreakGlassOperation\.PROVIDER_VERIFY/);
   assert.doesNotMatch(service, /eval\(|exec\(|spawn\(/);
+});
+
+test('C01 C14 revocation DTO accepts authenticated step-up fields and rejects missing/unknown fields', async () => {
+  const { ValidationPipe } = require('@nestjs/common');
+  const { IntegrationBreakGlassRevokeDto } = require('../dist/src/modules/integrations/dto/integration-break-glass.dto.js');
+  const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
+  const metadata = { type: 'body', metatype: IntegrationBreakGlassRevokeDto };
+  const dto = { currentPassword: 'ci-password-only', mfaCode: '123456', reason: 'Emergency revoke test' };
+  const valid = await pipe.transform(dto, metadata);
+  assert.equal(valid.currentPassword, dto.currentPassword);
+  assert.equal(valid.mfaCode, dto.mfaCode);
+  await assert.rejects(pipe.transform({ reason: dto.reason }, metadata));
+  await assert.rejects(pipe.transform({ ...dto, secretReference: 'unexpected' }, metadata));
+});
+
+test('C01 C14 revokes approved grant even with disabled/expired secret, scoped and atomic with audit', async () => {
+  const { IntegrationBreakGlassService } = require('../dist/src/modules/integrations/integration-break-glass.service.js');
+  const conn = connection({ status: 'DISABLED', secretRevokedAt: new Date(), secretReference: null,
+    secretExpiresAt: new Date(0) });
+  let committed = grant({ status: 'APPROVED', approvedByUserId: 'admin-b', expiresAt: new Date(Date.now() + 120000) });
+  let auditFails = true, scoped = true, auditCount = 0, stepUpAllowed = true;
+  const prisma = {
+    integrationBreakGlassGrant: { updateMany: async ({ where }) => {
+      assert.equal(where.connection.environment, 'HOMOLOG');
+      return { count: 0 };
+    } },
+    integrationConnection: { findFirst: async () => { throw Error('revocation must not resolve eligible secret'); } },
+    $transaction: async (fn) => {
+      let staged = { ...committed };
+      const tx = {
+        integrationBreakGlassGrant: {
+          findFirst: async ({ where }) => {
+            assert.equal(where.id, committed.id);
+            assert.equal(where.connection.environment, 'HOMOLOG');
+            return scoped ? { ...staged, connection: conn } : null;
+          },
+          updateMany: async ({ where, data }) => {
+            assert.equal(where.connection.environment, 'HOMOLOG');
+            assert.equal(where.id, committed.id);
+            if (!where.status.in.includes(staged.status)) return { count: 0 };
+            staged = { ...staged, ...data };
+            return { count: 1 };
+          },
+          findUniqueOrThrow: async () => staged,
+        },
+      };
+      activeTx = tx;
+      const result = await fn(tx);
+      committed = staged;
+      return result;
+    },
+  };
+  let activeTx;
+  const service = new IntegrationBreakGlassService(prisma, {
+    assertStepUp: async () => {
+      if (!stepUpAllowed) throw Error('step-up denied');
+      return { mfaEnabled: true };
+    },
+  }, { current: () => 'HOMOLOG' }, {}, { record: async (input, tx) => {
+    assert.equal(tx, activeTx);
+    assert.equal(input.action, 'INTEGRATION_BREAK_GLASS_REVOKED');
+    assert.equal(input.gymId, conn.gymId);
+    if (auditFails) throw Error('audit unavailable');
+    auditCount++;
+  } }, { getSecret: async () => { throw Error('never read secret for revocation'); } });
+  const dto = { currentPassword: 'ci-password-only', mfaCode: '123456', reason: 'Emergency revocation' };
+  await assert.rejects(service.revoke(committed.id, 'admin-b', dto), /audit unavailable/);
+  assert.equal(committed.status, 'APPROVED');
+  auditFails = false;
+  stepUpAllowed = false;
+  await assert.rejects(service.revoke(committed.id, 'admin-b', dto), /step-up denied/);
+  stepUpAllowed = true;
+  scoped = false;
+  await assert.rejects(service.revoke(committed.id, 'admin-b', dto), /inexistente/);
+  scoped = true;
+  const result = await service.revoke(committed.id, 'admin-b', dto);
+  assert.equal(result.status, 'REVOKED');
+  assert.equal(committed.status, 'REVOKED');
+  assert.equal(auditCount, 1);
+  await assert.rejects(service.revoke(committed.id, 'admin-b', dto), /não pode mais ser revogado/);
+  assert.equal(auditCount, 1);
+  assert.equal(JSON.stringify(result).includes('secretReference'), false);
 });

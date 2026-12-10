@@ -121,3 +121,7 @@ O único efeito adicional de PROVIDER_VERIFY bem-sucedido é atualizar `lastVeri
 A mecânica pode ser certificada internamente com Vault/probe simulados.
 
 Uso contra OCI/provider real só será evidência física quando C4 e os providers externos estiverem efetivamente homologados.
+
+## Delta pós-auditoria C01 — 10/12/2026
+
+O DTO de revogação já estende StepUpDto no baseline auditado; não remover MFA/step-up. O gap real é exigir conexão elegível para revogar um grant: revogação agora usa exclusivamente identidade e ambiente da conexão, inclusive se a credencial estiver expirada, desativada ou revogada. Request, approve e revoke persistem estado e AuditLog na mesma transação; expiração automática restringe-se ao ambiente ativo. CAS de status preservado. Evidência candidata: regressões C14 de ValidationPipe, escopo, step-up, rollback por falha de auditoria e replay. Resultado dinâmico na issue #243; não equivale a homologação física.
