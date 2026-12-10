@@ -427,3 +427,23 @@ test('approval rejects a capability excluded from launch but enabled by the tria
   });
   await assert.rejects(service.validateDraft('matrix-a'), /provider\.wellhub não e LAUNCH/);
 });
+
+
+test('historical approved policy keeps its exact snapshot hash but exposes canonical #317 authority separately', async () => {
+  const matrix=baseMatrix({status:'APPROVED',policy:basePolicy({
+    upgradePolicy:'IMMEDIATE_PRORATED',downgradePolicy:'NEXT_PERIOD_NO_IMMEDIATE_REFUND'
+  })});
+  const {service,tx}=fakeService({matrix});
+  tx.commercialLaunchMatrix.findFirst=async()=>matrix;
+  const expanded=await service.expandedSnapshot(matrix.id);
+  matrix.snapshotHash=service.hashSnapshot(expanded.snapshot);
+  const before=matrix.snapshotHash;
+  const current=await service.currentApproved();
+  assert.equal(current.snapshotHash,before);
+  assert.equal(current.policy.upgradePolicy,'IMMEDIATE_PRORATED');
+  assert.equal(current.snapshotChangePolicyCurrent,false);
+  assert.equal(current.commercialChangeAuthority.billingAuthority,'FM_COMMAND');
+  assert.equal(current.commercialChangeAuthority.renewalWindowDays,5);
+  assert.equal(current.commercialChangeAuthority.chargeFullPrice,true);
+  assert.equal(matrix.snapshotHash,before);
+});

@@ -193,3 +193,5 @@ Reconciliado achado crítico C14: DTO já herda StepUpDto no baseline; gap confi
 
 ### 10/12/2026 — DELTA comercial e financeiro pós-auditoria (candidata)
 - Regra #317: vocabulário aditivo e DTO/manifesto coerentes; snapshots existentes preservados e identificados como históricos quando divergentes. Trial publicado dedicado sem preço ativo; validação de exclusões inclui trial. Escritas financeiras legadas limitadas ao sandbox descartável/adapter sintético, revalidação dunning e saldo/refund serializáveis. Sem promoção ou dados físicos; CI pendente. Demais achados continuam abertos até prova de encerramento; nova revisão independente somente após fechar integralmente as correções. CURRENT #243.
+
+- Ajuste da primeira CI da candidata #337: smoke falhou exclusivamente por asserção textual histórica do sandbox após centralização do guard; substituída por teste comportamental de runtime/DB local e negativos. Adicionados testes de dunning, saldo de refund e hash de snapshot legado. S0 fixa o novo delta do Command #242. Gate anterior não é herdado; reteste obrigatório.

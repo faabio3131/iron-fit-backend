@@ -154,3 +154,61 @@ test('legacy financial writes are rejected before DB or provider access outside 
     for (const key of keys) original[key] === undefined ? delete process.env[key] : process.env[key] = original[key];
   }
 });
+
+
+async function withDisposableBilling(fn) {
+  const keys = ['NODE_ENV','IRON_RUNTIME_ENV','DATABASE_URL','SAAS_BILLING_SANDBOX_ENABLED'];
+  const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  Object.assign(process.env, {NODE_ENV:'test',IRON_RUNTIME_ENV:'DEV',
+    DATABASE_URL:'postgresql://fixture@127.0.0.1/iron_ci',SAAS_BILLING_SANDBOX_ENABLED:'true'});
+  try { return await fn(); }
+  finally { for (const key of keys) original[key] === undefined ? delete process.env[key] : process.env[key] = original[key]; }
+}
+test('dunning rechecks invoice settlement, deadline and suspended agreement within the transaction', () => withDisposableBilling(async () => {
+  const { SaasBillingService } = require('../dist/src/modules/saas-billing/saas-billing.service.js');
+  const dueAt=new Date(Date.now()-864000000);
+  const agreement={id:'agreement',status:'ACTIVE',gymId:'gym',tenantProductSubscriptionId:'sub'};
+  const fixtures=[
+    {id:'paid',status:'PAID',dueAt,agreement},
+    {id:'future',status:'OPEN',dueAt:new Date(Date.now()+864000000),agreement},
+    {id:'suspended',status:'OPEN',dueAt,agreement:{...agreement,status:'SUSPENDED'}},
+    {id:'overdue',status:'OPEN',dueAt,agreement},
+  ];
+  const writes=[],audits=[];
+  const tx={saasInvoice:{findUnique:async({where})=>fixtures.find(x=>x.id===where.id)},
+    saasBillingAgreement:{update:async(args)=>writes.push(args)},
+    tenantProductSubscription:{updateMany:async(args)=>writes.push(args)}};
+  const prisma={saasInvoice:{findMany:async()=>fixtures.map(x=>({id:x.id}))},
+    $transaction:async(fn,opts)=>{assert.equal(opts.isolationLevel,'Serializable');return fn(tx)}};
+  const svc=new SaasBillingService(prisma,{}, {currentApproved:async()=>({policy:{invoiceDueDays:0,dunningGraceDays:7}})}, {record:async(...args)=>audits.push(args)}, {}, {});
+  const result=await svc.runDunning({});
+  assert.equal(result.suspended,1);
+  assert.equal(result.pastDue,0);
+  assert.equal(writes.length,2);
+  assert.equal(audits.length,1);
+  assert.equal(audits[0][0].next.invoiceId,'overdue');
+}));
+test('sandbox refund rejects stale replay and reserves pending amounts within serializable transaction', () => withDisposableBilling(async () => {
+  const { SaasBillingService } = require('../dist/src/modules/saas-billing/saas-billing.service.js');
+  const { InternalSandboxBillingAdapter } = require('../dist/src/modules/saas-billing/adapters/internal-sandbox-billing.adapter.js');
+  const config={get:key=>key==='SAAS_BILLING_PROVIDER'?'INTERNAL_SANDBOX':key==='SAAS_BILLING_SANDBOX_SECRET'?'synthetic-refund-fixture-'.repeat(2):process.env[key]};
+  const sandbox=new InternalSandboxBillingAdapter(config);
+  let transactions=0, invoiceReads=0, refundWrites=0;
+  let replay=null;
+  const invoice={id:'inv',gymId:'gym',currency:'BRL',status:'PAID',payments:[{id:'pay',status:'SUCCEEDED',amountMinor:100,currency:'BRL',providerPaymentRef:'fixture'}],
+    refunds:[{paymentId:'pay',amountMinor:80,status:'PENDING'}],agreement:{}};
+  const tx={saasRefund:{findUnique:async()=>replay,create:async({data})=>{refundWrites++;return data}},
+    saasInvoice:{findUnique:async()=>{invoiceReads++;return invoice},update:async()=>{}},saasPayment:{update:async()=>{}}};
+  const prisma={$transaction:async(fn,opts)=>{transactions++;assert.equal(opts.isolationLevel,'Serializable');return fn(tx)}};
+  const svc=new SaasBillingService(prisma,config,{}, {record:async()=>{}},{},sandbox);
+  const request={invoiceId:'inv',requestId:'r1',amountMinor:21,reason:'fixture'};
+  await assert.rejects(svc.refund(request), /Refund excede/);
+  assert.equal(transactions,1);assert.equal(invoiceReads,1);assert.equal(refundWrites,0);
+  replay={invoiceId:'inv',requestId:'r1',amountMinor:20,reason:'fixture'};
+  await assert.rejects(svc.refund(request), /reutilizado com dados diferentes/);
+  assert.equal(invoiceReads,1);assert.equal(refundWrites,0);
+  assert.equal((await svc.refund({...request,amountMinor:20})).idempotent,true);
+  replay=null;
+  const success=await svc.refund({...request,requestId:'r2',amountMinor:20});
+  assert.equal(success.idempotent,false);assert.equal(success.status,'SUCCEEDED');assert.equal(refundWrites,1);
+}));
