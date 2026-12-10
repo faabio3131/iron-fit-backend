@@ -107,3 +107,6 @@ Essas responsabilidades permanecem nos blocos canônicos posteriores.
 - testes adversariais cobrindo aprovação, recusas, cross-tenant, confirmação, reprovação e exaustão;
 - npm audit high, Prisma generate, lint/typecheck, build e regressão verdes;
 - diff restrito ao AGG6.
+
+### Delta pós-auditoria 10/12/2026
+A negação explícita INELIGIBLE posterior ou de timestamp igual à evidência elegível invalida o fallback provisório mesmo diante de UNKNOWN transitório. Decisão negativa e auditoria permanecem na transação serializável.

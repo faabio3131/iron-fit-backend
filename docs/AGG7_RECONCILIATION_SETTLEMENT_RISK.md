@@ -103,3 +103,6 @@ AGG7 não implementa:
 - testes adversariais de tenant, identidade, duplicidade, divergência, missing facts e reconciliação completa;
 - npm audit high, Prisma generate, lint/typecheck, build e regressão verdes;
 - diff restrito ao AGG7.
+
+### Delta pós-auditoria 10/12/2026
+A vinculação física exige janela autorizada [authorizedAt, expiresAt), sem tolerância implícita nem associação de entrada anterior. Identidade e escopo continuam obrigatórios.

@@ -198,3 +198,6 @@ Reconciliado achado crítico C14: DTO já herda StepUpDto no baseline; gap confi
 
 ### 10/12/2026 — DELTA de integridade de domínios
 CN7 alinha CHECK aos modos canônicos; CN6 preserva publicação certificada no commit também em mutações do conteúdo/versão; vínculo fiscal ativo externo único, mutation/audit atômicos. Regressões PostgreSQL descartáveis obrigatórias no S0, sem skips. Migration substitui CHECK sem perda de dados e recusa legado inconsistente; inventário físico e aprovação da promoção permanecem gates. Sem deploy; CURRENT #243.
+
+### 10/12/2026 — AGG6/7 e AI0 pós-auditoria
+- Provisional: recusa evidência INELIGIBLE igual/posterior à elegibilidade. Reconciliação exige evento dentro da janela autorizada. AI fallback limitado ao par/versão aprovados; perfil indisponível antes de execução; trace SUCCEEDED, candidato e audit atômicos, compensação quota quando não há commit. Regressões dirigidas, CI pendente. Sem nova auditoria independente até fechar todos os deltas. CURRENT #243.

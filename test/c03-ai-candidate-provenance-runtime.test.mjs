@@ -9,10 +9,20 @@ const identity = { id: 'professional-1', activeGymId: 'gym-1' };
 const request = { studentId: 'student-1', requestId: 'req-c03-1', instructions: 'Treino de resistência' };
 const exerciseId = 'e9ce9011-b8d3-4bde-a926-3c030e2500b7';
 
-function harness(output) {
+function harness(output, options = {}) {
   const events = { traces: [], workouts: [], audits: [], providerCalls: 0, quotaRefunds: [] };
   const service = new AiWorkoutCandidateService(
-    { auditLog: { create: async ({ data }) => { events.audits.push(data); } } },
+    { aiExecutionTrace:{findUnique:async()=>events.traces.find(t=>t.status==='SUCCEEDED')??null},
+      $transaction:async(fn,opts)=>{
+        assert.equal(opts.isolationLevel,'Serializable');
+        const before={traces:events.traces.length,workouts:events.workouts.length,audits:events.audits.length};
+        try {return await fn({auditLog:{create:async({data})=>{
+          if(options.failAudit)throw new Error('audit unavailable');
+          events.audits.push(data);
+        }}});}
+        catch(e){events.traces.length=before.traces;events.workouts.length=before.workouts;events.audits.length=before.audits;throw e;}
+      }
+    },
     { assertAllowed: async () => undefined },
     { buildWorkoutGenerationContext: async () => ({ studentId: request.studentId }) },
     { sanitize: (value) => value },
@@ -23,7 +33,7 @@ function harness(output) {
       events.quotaRefunds.push({ tenantId, requestId });
     } },
     { resolve: async () => ({
-      available: true,
+      available: !options.unavailable,
       profileId: 'profile-1',
       configuration: {
         providerCode: 'NULL_TEST',
@@ -43,6 +53,7 @@ function harness(output) {
       flags: [],
     }) },
     { createAiCandidate: async (dto) => {
+      if(options.failWorkout)throw new Error('workout unavailable');
       events.workouts.push(dto);
       return { id: 'workout-1', status: 'PENDING_REVIEW', createdByAI: true };
     } },
@@ -91,4 +102,20 @@ test('C03: valid candidate is normalized before SUCCESS and remains pending huma
   assert.equal(result.requiresHumanReview, true);
   assert.equal(events.quotaRefunds.length, 0);
   assert.equal(events.audits[0].next.aiExecutionTraceId, 'trace-1');
+});
+
+test('unavailable governed profile never reserves provider execution', async()=>{
+  const {service,events}=harness({}, {unavailable:true});
+  await assert.rejects(service.generate(identity,'gym-1',request),e=>e.getStatus()===503);
+  assert.equal(events.providerCalls,0);
+});
+test('failed candidate or link audit rolls back successful trace and refunds exact request quota',async()=>{
+  for(const options of [{failWorkout:true},{failAudit:true}]){
+    const {service,events}=harness({sessions:[{name:'Treino',exercises:[{exerciseId,sets:3,reps:'12'}]}]},options);
+    await assert.rejects(service.generate(identity,'gym-1',request),/unavailable/);
+    assert.deepEqual(events.traces,[]);
+    assert.deepEqual(events.workouts,[]);
+    assert.deepEqual(events.audits,[]);
+    assert.deepEqual(events.quotaRefunds,[{tenantId:'gym-1',requestId:request.requestId}]);
+  }
 });

@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateWorkoutDto } from '../workouts/dto/create-workout.dto';
 import { WorkoutsService } from '../workouts/workouts.service';
@@ -78,6 +79,14 @@ export class AiWorkoutCandidateService {
     });
     const startedAt = Date.now();
     const resolution = await this.configurations.resolve(gymId, 'WORKOUT_GENERATION');
+    if (!resolution.available || !resolution.configuration) {
+      throw new ServiceUnavailableException({
+        code: 'AI_WORKOUT_GENERATION_UNAVAILABLE',
+        failureCategory: 'CONFIGURATION_UNAVAILABLE',
+        flags: resolution.flags,
+      });
+    }
+
     const response = await this.execution.execute<unknown, WorkoutCandidateOutput>({
       capability: 'WORKOUT_GENERATION',
       prompt: { promptKey: 'workout.candidate_generation', promptVersion: 1 },
@@ -92,13 +101,6 @@ export class AiWorkoutCandidateService {
     });
     const latencyMs = Date.now() - startedAt;
 
-    if (!resolution.available || !resolution.configuration) {
-      throw new ServiceUnavailableException({
-        code: 'AI_WORKOUT_GENERATION_UNAVAILABLE',
-        failureCategory: 'CONFIGURATION_UNAVAILABLE',
-        flags: resolution.flags,
-      });
-    }
 
     if (response.status !== 'SUCCEEDED' || !response.output) {
       await this.persistence.recordExecution({
@@ -127,50 +129,79 @@ export class AiWorkoutCandidateService {
       });
     }
 
-    const validation = await this.outputValidator.validateAdvisoryOutput(
-      gymId,
-      actorId,
-      response.output,
-      false,
-    );
-    if (!validation.valid || !validation.output) {
-      await this.persistence.recordExecution({
-        tenantId: gymId,
-        actorId,
-        studentId: dto.studentId,
-        capability: 'WORKOUT_GENERATION',
-        providerCode: response.execution?.providerCode ?? resolution.configuration.providerCode,
-        modelCode: response.execution?.modelCode ?? resolution.configuration.modelCode,
-        promptKey: 'workout.candidate_generation',
-        promptVersion: 1,
-        configurationProfileId: response.execution?.profileId ?? resolution.profileId,
-        configurationScope: response.execution?.scope ?? resolution.configuration.scope,
-        configurationVersion: response.execution?.version ?? resolution.configuration.version,
-        inputHash: this.hash(input),
-        outputHash: this.hash(response.output),
-        confidence: response.confidence,
-        flags: [...response.flags, ...validation.flags],
-        status: 'REJECTED',
-        failureCategory: validation.failureCategory ?? 'INVALID_RESPONSE',
-        latencyMs,
-        requestId,
-      });
-      await this.execution.releaseRejectedWorkout(gymId, requestId, response.quotaPeriodStart);
-      throw new BadGatewayException({
-        code: 'AI_WORKOUT_GENERATION_INVALID_RESPONSE',
-        failureCategory: validation.failureCategory ?? 'INVALID_RESPONSE',
-        flags: validation.flags,
-      });
-    }
-
-    // Validate the structured domain candidate before recording a successful AI trace.
-    // A model response can pass advisory checks but still contain unusable sessions.
-    let workoutDto: CreateWorkoutDto;
     try {
-      workoutDto = this.normalizeCandidate(dto, validation.output as WorkoutCandidateOutput);
-    } catch (error) {
-      if (!(error instanceof BadGatewayException)) throw error;
-      await this.persistence.recordExecution({
+      const validation = await this.outputValidator.validateAdvisoryOutput(
+        gymId,
+        actorId,
+        response.output,
+        false,
+      );
+      if (!validation.valid || !validation.output) {
+        await this.persistence.recordExecution({
+          tenantId: gymId,
+          actorId,
+          studentId: dto.studentId,
+          capability: 'WORKOUT_GENERATION',
+          providerCode: response.execution?.providerCode ?? resolution.configuration.providerCode,
+          modelCode: response.execution?.modelCode ?? resolution.configuration.modelCode,
+          promptKey: 'workout.candidate_generation',
+          promptVersion: 1,
+          configurationProfileId: response.execution?.profileId ?? resolution.profileId,
+          configurationScope: response.execution?.scope ?? resolution.configuration.scope,
+          configurationVersion: response.execution?.version ?? resolution.configuration.version,
+          inputHash: this.hash(input),
+          outputHash: this.hash(response.output),
+          confidence: response.confidence,
+          flags: [...response.flags, ...validation.flags],
+          status: 'REJECTED',
+          failureCategory: validation.failureCategory ?? 'INVALID_RESPONSE',
+          latencyMs,
+          requestId,
+        });
+        throw new BadGatewayException({
+          code: 'AI_WORKOUT_GENERATION_INVALID_RESPONSE',
+          failureCategory: validation.failureCategory ?? 'INVALID_RESPONSE',
+          flags: validation.flags,
+        });
+      }
+
+      // Validate the structured domain candidate before recording a successful AI trace.
+      // A model response can pass advisory checks but still contain unusable sessions.
+      let workoutDto: CreateWorkoutDto;
+      try {
+        workoutDto = this.normalizeCandidate(dto, validation.output as WorkoutCandidateOutput);
+      } catch (error) {
+        if (!(error instanceof BadGatewayException)) throw error;
+        await this.persistence.recordExecution({
+          tenantId: gymId,
+          actorId,
+          studentId: dto.studentId,
+          capability: 'WORKOUT_GENERATION',
+          providerCode: response.execution?.providerCode ?? resolution.configuration.providerCode,
+          modelCode: response.execution?.modelCode ?? resolution.configuration.modelCode,
+          promptKey: 'workout.candidate_generation',
+          promptVersion: 1,
+          configurationProfileId: response.execution?.profileId ?? resolution.profileId,
+          configurationScope: response.execution?.scope ?? resolution.configuration.scope,
+          configurationVersion: response.execution?.version ?? resolution.configuration.version,
+          inputHash: this.hash(input),
+          outputHash: this.hash(response.output),
+          confidence: response.confidence,
+          flags: [...response.flags, ...validation.flags],
+          status: 'REJECTED',
+          failureCategory: 'INVALID_RESPONSE',
+          latencyMs,
+          requestId,
+        });
+        throw new BadGatewayException({
+          code: 'AI_WORKOUT_GENERATION_INVALID_RESPONSE',
+          failureCategory: 'INVALID_RESPONSE',
+          flags: validation.flags,
+        });
+      }
+
+      return await this.prisma.$transaction(async (tx) => {
+      const trace = await this.persistence.recordExecution({
         tenantId: gymId,
         actorId,
         studentId: dto.studentId,
@@ -186,72 +217,57 @@ export class AiWorkoutCandidateService {
         outputHash: this.hash(response.output),
         confidence: response.confidence,
         flags: [...response.flags, ...validation.flags],
-        status: 'REJECTED',
-        failureCategory: 'INVALID_RESPONSE',
+        status: 'SUCCEEDED',
         latencyMs,
         requestId,
-      });
-      await this.execution.releaseRejectedWorkout(gymId, requestId, response.quotaPeriodStart);
-      throw new BadGatewayException({
-        code: 'AI_WORKOUT_GENERATION_INVALID_RESPONSE',
-        failureCategory: 'INVALID_RESPONSE',
-        flags: validation.flags,
-      });
-    }
+      }, tx, true);
 
-    const trace = await this.persistence.recordExecution({
-      tenantId: gymId,
-      actorId,
-      studentId: dto.studentId,
-      capability: 'WORKOUT_GENERATION',
-      providerCode: response.execution?.providerCode ?? resolution.configuration.providerCode,
-      modelCode: response.execution?.modelCode ?? resolution.configuration.modelCode,
-      promptKey: 'workout.candidate_generation',
-      promptVersion: 1,
-      configurationProfileId: response.execution?.profileId ?? resolution.profileId,
-      configurationScope: response.execution?.scope ?? resolution.configuration.scope,
-      configurationVersion: response.execution?.version ?? resolution.configuration.version,
-      inputHash: this.hash(input),
-      outputHash: this.hash(response.output),
-      confidence: response.confidence,
-      flags: [...response.flags, ...validation.flags],
-      status: 'SUCCEEDED',
-      latencyMs,
-      requestId,
-    });
-
-    const workout = await this.workouts.createAiCandidate(
-      workoutDto,
-      gymId,
-      actorId,
-      requestId,
-    );
-
-    await this.prisma.auditLog.create({
-      data: {
+      const workout = await this.workouts.createAiCandidate(
+        workoutDto,
         gymId,
-        userId: actorId,
-        action: 'AI_WORKOUT_CANDIDATE_LINKED',
-        entity: 'Workout',
-        entityId: workout.id,
-        next: {
-          workoutId: workout.id,
-          status: workout.status,
-          createdByAI: workout.createdByAI,
-          aiExecutionTraceId: trace.id,
+        actorId,
+        requestId,
+        tx,
+      );
+
+      await tx.auditLog.create({
+        data: {
+          gymId,
+          userId: actorId,
+          action: 'AI_WORKOUT_CANDIDATE_LINKED',
+          entity: 'Workout',
+          entityId: workout.id,
+          next: {
+            workoutId: workout.id,
+            status: workout.status,
+            createdByAI: workout.createdByAI,
+            aiExecutionTraceId: trace.id,
+            requestId,
+          },
+        },
+      });
+
+      return {
+        workout,
+        provenance: {
+          executionTraceId: trace.id,
           requestId,
         },
-      },
-    });
-
-    return {
-      workout,
-      provenance: {
-        executionTraceId: trace.id,
-        requestId,
-      },
-      requiresHumanReview: true,
-    };
+        requiresHumanReview: true,
+      };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      // A provider result is not a successful domain candidate. The trace,
+      // workout and link audit must commit together. After an ambiguous
+      // COMMIT acknowledgement, never refund quota for a committed candidate.
+      const committed = await this.prisma.aiExecutionTrace.findUnique({
+        where: { requestId }, select: { gymId: true, status: true },
+      });
+      if (!committed || committed.status !== 'SUCCEEDED' || committed.gymId !== gymId) {
+        await this.execution.releaseRejectedWorkout(gymId, requestId, response.quotaPeriodStart);
+      }
+      throw error;
+    }
   }
 
   private normalizeCandidate(

@@ -204,6 +204,9 @@ export class AggregatorReconciliationService {
             select: {
               id: true,
               status: true,
+              requestedAt: true,
+              authorizedAt: true,
+              expiresAt: true,
               member: { select: { studentId: true } },
             },
           });
@@ -242,6 +245,16 @@ export class AggregatorReconciliationService {
             throw new ConflictException(
               'Identidade do evento físico não corresponde ao membro aggregator',
             );
+          }
+
+          // Only an actual entry within the visit's authorization window can
+          // substantiate this reconciliation. Never reuse unrelated old scans.
+          if (!visit.authorizedAt || !visit.expiresAt ||
+              visit.authorizedAt < visit.requestedAt ||
+              visit.expiresAt <= visit.authorizedAt ||
+              accessEvent.occurredAt < visit.authorizedAt ||
+              accessEvent.occurredAt >= visit.expiresAt) {
+            throw new ConflictException('Evento físico fora da janela da autorização aggregator');
           }
 
           const existingByVisit =
