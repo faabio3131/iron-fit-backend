@@ -638,7 +638,7 @@ export class FiscalReconciliationCancellationService {
       }
       if (query.status === 'cancelled') {
         const cancelledAt = new Date();
-        return this.finishCancellation(row, leaseOwner, {
+        return await this.finishCancellation(row, leaseOwner, {
           status: FiscalHandoffStatus.CANCELLED,
           cancelledAt,
           providerProtocolReference: query.protocolReference ?? row.providerProtocolReference,

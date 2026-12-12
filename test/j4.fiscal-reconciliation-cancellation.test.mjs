@@ -235,6 +235,7 @@ function cancellationFixture({
   queryStatus = 'cancelled',
   cancellationError = null,
   resolveError = null,
+  auditError = null,
   onPost = null,
 } = {}) {
   let row =
@@ -362,6 +363,7 @@ function cancellationFixture({
     http,
     {
       record: async (record) => {
+        if(auditError) throw auditError;
         audits.push(record);
       },
     },
@@ -582,4 +584,14 @@ test('J4 direct cancellation reserves a lease before provider I/O, excluding the
   assert.equal(result.status,'CANCELLATION_PENDING');
   assert.equal(fx.posts.length,1);
   assert.equal(fx.getRow().dispatchLeaseOwner,null);
+});
+
+test('J4 audit failure rolls back cancellation and reschedules without a false success',async()=>{
+  const fx=cancellationFixture({initialRow:pendingCancellation(),auditError:new Error('audit unavailable')});
+  assert.deepEqual(await fx.service.resumeCancellations(),{scanned:1,cancelled:0});
+  assert.equal(fx.getRow().status,'CANCELLATION_PENDING');
+  assert.equal(fx.getRow().cancelledAt,null);
+  assert.equal(fx.getRow().dispatchLeaseOwner,null);
+  assert.ok(fx.getRow().nextAttemptAt instanceof Date);
+  assert.equal(fx.audits.length,0);
 });
