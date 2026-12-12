@@ -1,5 +1,5 @@
 import { CallHandler, ExecutionContext, HttpException, HttpStatus, Injectable, NestInterceptor } from '@nestjs/common';
-import { normalizeRequestSource } from '../../common/security/request-source';
+import { physicalRequestRateKey } from '../../common/security/request-source';
 import { performance } from 'node:perf_hooks';
 import { defer, finalize, Observable } from 'rxjs';
 
@@ -15,7 +15,7 @@ export const PHYSICAL_ACCESS_BUDGET = Object.freeze({
 
 type Bucket = { tokens: number; updatedAt: number; touchedAt: number; active: number };
 
-export const physicalAccessSource = normalizeRequestSource;
+export const physicalAccessSource = physicalRequestRateKey;
 
 @Injectable()
 export class PhysicalAccessTrafficBudget {

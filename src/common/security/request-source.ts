@@ -21,3 +21,18 @@ export function normalizeRequestSource(ip: unknown): string {
   return canonical;
 }
 
+
+/** Admission grouping only: IPv4/mapped IPv4 stay canonical; IPv6 hosts share
+ * the first 64 bits. Do not use this key for device identity or authorization. */
+export function physicalRequestRateKey(ip: unknown): string {
+  const canonical = normalizeRequestSource(ip);
+  if (!canonical.includes(':')) return canonical;
+  const [left, right] = canonical.split('::');
+  const head = left ? left.split(':') : [];
+  const tail = right ? right.split(':') : [];
+  const expanded = right === undefined ? head : [
+    ...head, ...Array<string>(8 - head.length - tail.length).fill('0'), ...tail,
+  ];
+  if (expanded.length !== 8) return 'unknown';
+  return expanded.slice(0, 4).map((part) => parseInt(part, 16).toString(16)).join(':') + '::/64';
+}

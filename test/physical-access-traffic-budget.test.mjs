@@ -36,28 +36,28 @@ test('admission limits rate, per-IP/global concurrency, and restores capacity wi
 });
 test('spoofed addresses share unknown bucket; bounded map recycles only replenished inactive buckets', () => {
   assert.equal(physicalAccessSource('::ffff:c000:201'), '192.0.2.1');
-  assert.equal(physicalAccessSource('2001:0db8:0000:0000:0000:0000:0000:0001'), '2001:db8::1');
+  assert.equal(physicalAccessSource('2001:0db8:0000:0000:0000:0000:0000:0001'), '2001:db8:0:0::/64');
   assert.equal(physicalAccessSource('not-an-ip'), 'unknown');
   assert.equal(physicalAccessSource('fe80::1%eth0'), 'unknown');
   const b = new PhysicalAccessTrafficBudget();
   for (let i = 0; i < policy.maxIpBuckets; i++) {
-    const release=b.tryEnter('2001:db8::'+(i+1).toString(16), i*13);
+    const release=b.tryEnter('2001:db8:'+(i+1).toString(16)+'::1', i*13);
     assert.equal(typeof release, 'function'); release();
   }
   const end=policy.maxIpBuckets*13+100;
-  const throttled='2001:db8::'+policy.maxIpBuckets.toString(16);
+  const throttled='2001:db8:'+policy.maxIpBuckets.toString(16)+'::1';
   for(let i=0;i<policy.ipBurst;i++) {
     const release=b.tryEnter(throttled,end);
     assert.equal(typeof release,'function');release();
   }
   assert.equal(b.tryEnter(throttled,end),null);
-  const held=b.tryEnter('2001:db8::2',end);
+  const held=b.tryEnter('2001:db8:2::1',end);
   assert.equal(typeof held,'function');
-  const fresh=b.tryEnter('2001:db8:1::1',end);
+  const fresh=b.tryEnter('2001:db8:ffff::1',end);
   assert.equal(typeof fresh,'function');fresh();
   // Recycling must not erase the active slot or reset the depleted bucket.
   assert.equal(b.sources.size,policy.maxIpBuckets);
-  assert.equal(b.sources.get('2001:db8::2').active,1);
+  assert.equal(b.sources.get('2001:db8:2:0::/64').active,1);
   assert.equal(b.tryEnter(throttled,end),null);
   held();
   const recovered=b.tryEnter(throttled,end+policy.idleMs+policy.sweepMs);
@@ -90,4 +90,16 @@ test('device DTOs bound attacker-controlled values without rejecting canonical f
     assert.ok(validateSync(Object.assign(new ScanDto(),input,{[key]:value})).some(error=>error.property===key));
   }
   assert.ok(validateSync(Object.assign(new GatewayPassageDto(),input,{authorizationId:'a',vendorEventId:'x',occurredAt:new Date().toISOString(),outcome:'CONFIRMED',signature:'a'.repeat(65)})).some(error=>error.property==='signature'));
+});
+
+
+test('D-01 IPv6 /64 rotating hosts share one rate bucket; distinct prefixes retain capacity',()=>{
+  const b=new PhysicalAccessTrafficBudget();
+  for(let i=1;i<=policy.ipBurst;i++){
+    const release=b.tryEnter('2001:db8:abcd:1::'+i.toString(16),10);
+    assert.equal(typeof release,'function');release();
+  }
+  assert.equal(b.tryEnter('2001:db8:abcd:1:ffff::abcd',10),null);
+  const other=b.tryEnter('2001:db8:abcd:2::1',10);assert.equal(typeof other,'function');other();
+  assert.equal(physicalAccessSource('::ffff:c000:201'),'192.0.2.1');
 });

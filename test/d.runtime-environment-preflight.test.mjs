@@ -76,6 +76,7 @@ test('D PROD refuses non-production node mode, disabled Vault and billing sandbo
   const validProd = base({
     NODE_ENV: 'production',
     IRON_RUNTIME_ENV: 'PROD',
+    TRUST_PROXY_HOPS: '1',
     IRON_BUILD_SHA: '0123456789abcdef',
     WEB_APP_URL: 'https://app.iron.example',
     CORS_ORIGINS: 'https://app.iron.example',
@@ -86,6 +87,10 @@ test('D PROD refuses non-production node mode, disabled Vault and billing sandbo
   });
 
   assert.doesNotThrow(() => assertRuntimeStartupConfiguration(validProd));
+  for (const hops of [undefined, '', '  ', '-1', '1.5', '0x1', '1e0', '11', 'true']) {
+    assert.throws(() => assertRuntimeStartupConfiguration({ ...validProd, TRUST_PROXY_HOPS: hops }), /TRUST_PROXY_HOPS/);
+  }
+  assert.doesNotThrow(() => assertRuntimeStartupConfiguration({ ...validProd, TRUST_PROXY_HOPS: '0' }));
   assert.throws(
     () => assertRuntimeStartupConfiguration({
       ...validProd,
