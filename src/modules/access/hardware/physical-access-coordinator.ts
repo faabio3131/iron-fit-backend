@@ -5,6 +5,7 @@ import { AccessService } from '../access.service';
 import {
   AccessManufacturer,
   PhysicalAccessDriverRegistry,
+  PhysicalAccessDriver,
   PhysicalDirection,
   PhysicalPassageEvent,
 } from './physical-access-driver';
@@ -87,9 +88,16 @@ export class PhysicalAccessCoordinator {
     if (!attempt.studentId || await accessMembershipDenial(this.prisma, attempt.gymId, attempt.studentId)) return false;
 
     const manufacturer = attempt.manufacturer as AccessManufacturer;
-    const driver = this.drivers.resolve(manufacturer);
-    if (!driver.supportsDevice({deviceId:device.id,gymId:device.gymId,manufacturer,
-      model:device.model,protocolVersion:device.firmwareVersion})) return false;
+    let driver: PhysicalAccessDriver;
+    try {
+      driver = this.drivers.resolve(manufacturer);
+      if (!driver.supportsDevice({deviceId:device.id,gymId:device.gymId,manufacturer,
+        model:device.model,protocolVersion:device.firmwareVersion})) return false;
+    } catch {
+      // No reservation or physical command when the connector disappeared
+      // after authorization or its eligibility check is unavailable.
+      return false;
+    }
     // Reserve once in PostgreSQL BEFORE any external command. A lost ACK is
     // uncertain, never an invitation to send a second unlock command.
     const reserved = await this.prisma.physicalAccessAttempt.updateMany({
@@ -145,14 +153,18 @@ export class PhysicalAccessCoordinator {
     });
     if (!device || device.manufacturer !== attempt.manufacturer) return false;
     const manufacturer = attempt.manufacturer as AccessManufacturer;
-    const verified = await this.drivers.resolve(manufacturer).verifyPassage({
-      deviceId: device.id,
-      gymId: device.gymId,
-      manufacturer,
-      model: device.model || '',
-      protocolVersion: device.firmwareVersion ?? undefined,
-    }, event);
-    if (!verified) return false;
+    try {
+      const verified = await this.drivers.resolve(manufacturer).verifyPassage({
+        deviceId: device.id,
+        gymId: device.gymId,
+        manufacturer,
+        model: device.model || '',
+        protocolVersion: device.firmwareVersion ?? undefined,
+      }, event);
+      if (!verified) return false;
+    } catch {
+      return false;
+    }
 
     const result = await this.prisma.physicalAccessAttempt.updateMany({
       where: { id: attempt.id, gymId: attempt.gymId, state: 'COMMAND_ACCEPTED' },

@@ -61,8 +61,24 @@ export class PhysicalAccessTrafficBudget {
     const key = physicalAccessSource(ip);
     let source = this.sources.get(key);
     if (!source) {
-      // Do not evict live or throttled entries on arbitrary new IPs.
-      if (this.sources.size >= policy.maxIpBuckets) return null;
+      // Only recycle an inactive bucket whose full burst has already
+      // replenished. Its removal cannot reset an exhausted rate limit or
+      // erase a live concurrency slot. Idle retention alone would allow
+      // rotating addresses to monopolize the whole bounded map.
+      if (this.sources.size >= policy.maxIpBuckets) {
+        let reusable: string | undefined;
+        let oldest = Infinity;
+        for (const [candidate, entry] of this.sources) {
+          if (entry.active !== 0 || entry.touchedAt >= oldest) continue;
+          const replenished = entry.tokens +
+            Math.max(0, now - entry.updatedAt) * policy.ipPerSecond / 1000;
+          if (replenished < policy.ipBurst) continue;
+          reusable = candidate;
+          oldest = entry.touchedAt;
+        }
+        if (reusable === undefined) return null;
+        this.sources.delete(reusable);
+      }
       source = { tokens: policy.ipBurst, updatedAt: now, touchedAt: now, active: 0 };
       this.sources.set(key, source);
     }

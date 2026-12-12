@@ -200,3 +200,22 @@ test('physical release rechecks certification and membership after authorization
     assert.equal(h.getAttempt().state,'AUTHORIZED');
   }
 });
+
+test('driver unavailable after authorization or ACK cannot reserve or confirm passage', async () => {
+  const h = buildHarness();
+  const decision = await h.coordinator.decide(scan);
+  assert.equal(decision.allowed,true);
+  const registry = h.coordinator['drivers'];
+  const resolve = registry.resolve.bind(registry);
+  registry.resolve = () => { throw new Error('driver unavailable'); };
+  assert.equal(await h.coordinator.release(decision.authorizationId),false);
+  assert.equal(h.getAttempt().state,'AUTHORIZED');
+  registry.resolve = resolve;
+  assert.equal(await h.coordinator.release(decision.authorizationId),true);
+  registry.resolve = () => { throw new Error('driver unavailable'); };
+  assert.equal(await h.coordinator.confirmPassage({
+    authorizationId:decision.authorizationId, deviceId:'device-a',
+    vendorEventId:'verified-1',occurredAt:new Date(),outcome:'CONFIRMED',
+  }),false);
+  assert.equal(h.getAttempt().state,'COMMAND_ACCEPTED');
+});

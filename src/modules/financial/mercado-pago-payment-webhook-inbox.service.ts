@@ -1,3 +1,4 @@
+import { ProviderResponseTooLarge, readProviderResponse } from '../../common/security/provider-http-boundary';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
@@ -138,9 +139,10 @@ export class MercadoPagoPaymentWebhookInboxService {
           },
         );
         if (!response.ok) throw new ServiceUnavailableException('MP_PAYMENT_LOOKUP_FAILED');
-        const raw = await response.text();
-        if (Buffer.byteLength(raw, 'utf8') > 65_536) {
-          throw new BadRequestException('MP_PAYMENT_RESPONSE_TOO_LARGE');
+        let raw: string;
+        try { raw = await readProviderResponse(response, 65_536); } catch (error) {
+          if (error instanceof ProviderResponseTooLarge) throw new BadRequestException('MP_PAYMENT_RESPONSE_TOO_LARGE');
+          throw error;
         }
         const parsed: unknown = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {

@@ -34,7 +34,7 @@ test('admission limits rate, per-IP/global concurrency, and restores capacity wi
   assert.equal(burst.tryEnter('192.0.2.2', 10), null);
   assert.equal(typeof burst.tryEnter('192.0.2.2', 60), 'function');
 });
-test('spoofed addresses share unknown bucket and IPv6 is canonical; map refuses churn without eviction', () => {
+test('spoofed addresses share unknown bucket; bounded map recycles only replenished inactive buckets', () => {
   assert.equal(physicalAccessSource('::ffff:c000:201'), '192.0.2.1');
   assert.equal(physicalAccessSource('2001:0db8:0000:0000:0000:0000:0000:0001'), '2001:db8::1');
   assert.equal(physicalAccessSource('not-an-ip'), 'unknown');
@@ -44,9 +44,24 @@ test('spoofed addresses share unknown bucket and IPv6 is canonical; map refuses 
     const release=b.tryEnter('2001:db8::'+(i+1).toString(16), i*13);
     assert.equal(typeof release, 'function'); release();
   }
-  const end=policy.maxIpBuckets*13;
-  assert.equal(b.tryEnter('2001:db8:1::1',end),null);
-  assert.equal(typeof b.tryEnter('2001:db8:1::1',end+policy.idleMs+policy.sweepMs),'function');
+  const end=policy.maxIpBuckets*13+100;
+  const throttled='2001:db8::'+policy.maxIpBuckets.toString(16);
+  for(let i=0;i<policy.ipBurst;i++) {
+    const release=b.tryEnter(throttled,end);
+    assert.equal(typeof release,'function');release();
+  }
+  assert.equal(b.tryEnter(throttled,end),null);
+  const held=b.tryEnter('2001:db8::2',end);
+  assert.equal(typeof held,'function');
+  const fresh=b.tryEnter('2001:db8:1::1',end);
+  assert.equal(typeof fresh,'function');fresh();
+  // Recycling must not erase the active slot or reset the depleted bucket.
+  assert.equal(b.sources.size,policy.maxIpBuckets);
+  assert.equal(b.sources.get('2001:db8::2').active,1);
+  assert.equal(b.tryEnter(throttled,end),null);
+  held();
+  const recovered=b.tryEnter(throttled,end+policy.idleMs+policy.sweepMs);
+  assert.equal(typeof recovered,'function');recovered();
 });
 test('interceptor rejects before handler, releases on error/completion and never trusts forwarding headers', async () => {
   const budget=new PhysicalAccessTrafficBudget(), interceptor=new PhysicalAccessTrafficInterceptor(budget);
