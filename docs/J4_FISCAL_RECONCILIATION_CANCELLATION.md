@@ -88,3 +88,6 @@ Gate J still requires external evidence for:
 7. real cancellation and subsequent query confirmation;
 8. provider/municipality reconciliation evidence;
 9. production approval where applicable.
+
+### Recertificação de concorrência (11/12/2026)
+A solicitação e a retomada do cancelamento reservam o lease existente por CAS em estado e academia. Resultados de lease perdido não modificam o documento nem geram auditoria de sucesso. Confirmação/rejeição e auditoria são persistidas na mesma transação. Rejeição após retomada preserva RECONCILED quando há evidência de reconciliação; erro de configuração mantém pendência e libera somente o lease do executor. A consulta precede eventual novo envio com a mesma chave idempotente. Regressões concorrentes e de stale owner exigem CI verde; permanece BLOCKED_EXTERNAL para homologação física.

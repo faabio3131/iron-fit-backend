@@ -3,9 +3,9 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { FiscalHandoffStatus } from '@prisma/client';
+import { FiscalHandoffStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { AuditService } from '../../common/audit/audit.service';
+import { AuditService, AuditRecordInput } from '../../common/audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuthSecurityService } from '../auth/auth-security.service';
 import { CancelFiscalHandoffDto } from './dto/cancel-fiscal-handoff.dto';
@@ -400,6 +400,58 @@ export class FiscalReconciliationCancellationService {
     };
   }
 
+  private cancellationLeaseWhere(row: any, leaseOwner: string) {
+    return {
+      id: row.id,
+      gymId: row.gymId,
+      status: FiscalHandoffStatus.CANCELLATION_PENDING,
+      dispatchLeaseOwner: leaseOwner,
+      dispatchLeaseUntil: { gt: new Date() },
+    };
+  }
+
+  private async renewCancellationLease(row: any, leaseOwner: string) {
+    const renewed = await this.prisma.fiscalHandoff.updateMany({
+      where: this.cancellationLeaseWhere(row, leaseOwner),
+      data: { dispatchLeaseUntil: new Date(Date.now() + J4_LEASE_MS) },
+    });
+    return renewed.count === 1;
+  }
+
+  private async finishCancellation(
+    row: any,
+    leaseOwner: string,
+    data: Prisma.FiscalHandoffUpdateManyMutationInput,
+    record?: AuditRecordInput,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.fiscalHandoff.updateMany({
+        where: this.cancellationLeaseWhere(row, leaseOwner),
+        data: { ...data, dispatchLeaseOwner: null, dispatchLeaseUntil: null },
+      });
+      if (updated.count !== 1) return false;
+      if (record) await this.audit.record(record, tx);
+      return true;
+    });
+  }
+
+  private async retryCancellation(row: any, leaseOwner: string, error: unknown) {
+    // An expired owner may release only its own token; a reclaimed lease
+    // or terminal state is never overwritten by a late provider response.
+    await this.prisma.fiscalHandoff.updateMany({
+      where: {
+        id: row.id, gymId: row.gymId,
+        status: FiscalHandoffStatus.CANCELLATION_PENDING,
+        dispatchLeaseOwner: leaseOwner,
+      },
+      data: {
+        nextAttemptAt: new Date(Date.now() + CANCELLATION_QUERY_RETRY_MS),
+        lastErrorCode: safeErrorCode(error),
+        dispatchLeaseOwner: null, dispatchLeaseUntil: null,
+      },
+    });
+  }
+
   async requestCancellation(
     handoffId: string,
     gymId: string,
@@ -466,6 +518,7 @@ export class FiscalReconciliationCancellationService {
       gymId,
     );
     const correlationId = randomUUID();
+    const leaseOwner = randomUUID();
 
     const reserved =
       await this.prisma.fiscalHandoff.updateMany({
@@ -473,6 +526,11 @@ export class FiscalReconciliationCancellationService {
           id: row.id,
           gymId,
           status: previousStatus,
+          updatedAt: row.updatedAt,
+          OR: [
+            { dispatchLeaseUntil: null },
+            { dispatchLeaseUntil: { lte: new Date() } },
+          ],
         },
         data: {
           status:
@@ -481,6 +539,8 @@ export class FiscalReconciliationCancellationService {
           cancellationJustification: justification,
           lastAttemptAt: new Date(),
           lastErrorCode: null,
+          dispatchLeaseOwner: leaseOwner,
+          dispatchLeaseUntil: new Date(Date.now() + J4_LEASE_MS),
         },
       });
     if (reserved.count !== 1) {
@@ -518,46 +578,26 @@ export class FiscalReconciliationCancellationService {
             Date.now() + CANCELLATION_QUERY_RETRY_MS,
           );
 
-      await this.prisma.fiscalHandoff.updateMany({
-        where: {
-          id: row.id,
-          status:
-            FiscalHandoffStatus.CANCELLATION_PENDING,
-        },
-        data: {
-          status: rejected
-            ? previousStatus
-            : FiscalHandoffStatus.CANCELLATION_PENDING,
-          cancellationRequestId: result.requestId,
-          cancellationProtocolReference:
-            result.eventProtocolReference,
-          cancellationRejectionCode:
-            result.rejectionCode,
-          cancellationRejectionMessage:
-            result.rejectionMessage,
-          nextAttemptAt,
-          lastErrorCode: rejected
-            ? 'FISCAL_CANCELLATION_REJECTED'
-            : null,
-        },
-      });
-
-      await this.audit.record({
-        gymId,
-        userId,
-        action: rejected
-          ? 'FISCAL_CANCELLATION_REJECTED'
-          : 'FISCAL_CANCELLATION_REQUESTED',
-        entity: 'FiscalHandoff',
-        entityId: row.id,
+      const committed = await this.finishCancellation(row, leaseOwner, {
+        status: rejected ? previousStatus : FiscalHandoffStatus.CANCELLATION_PENDING,
+        cancellationRequestId: result.requestId,
+        cancellationProtocolReference: result.eventProtocolReference,
+        cancellationRejectionCode: result.rejectionCode,
+        cancellationRejectionMessage: result.rejectionMessage,
+        nextAttemptAt,
+        lastErrorCode: rejected ? 'FISCAL_CANCELLATION_REJECTED' : null,
+      }, {
+        gymId, userId,
+        action: rejected ? 'FISCAL_CANCELLATION_REJECTED' : 'FISCAL_CANCELLATION_REQUESTED',
+        entity: 'FiscalHandoff', entityId: row.id,
         next: {
           requestId: result.requestId,
           status: result.status,
-          eventProtocolReference:
-            result.eventProtocolReference,
+          eventProtocolReference: result.eventProtocolReference,
           rejectionCode: result.rejectionCode,
         },
       });
+      if (!committed) throw new ConflictException('Lease fiscal perdido durante cancelamento');
 
       return {
         id: row.id,
@@ -568,215 +608,134 @@ export class FiscalReconciliationCancellationService {
         idempotent: false,
       };
     } catch (error) {
-      await this.prisma.fiscalHandoff.updateMany({
-        where: {
-          id: row.id,
-          status:
-            FiscalHandoffStatus.CANCELLATION_PENDING,
-        },
-        data: {
-          nextAttemptAt: new Date(
-            Date.now() + CANCELLATION_QUERY_RETRY_MS,
-          ),
-          lastErrorCode: safeErrorCode(error),
-        },
-      });
+      await this.retryCancellation(row, leaseOwner, error);
       throw new ServiceUnavailableException(
         'Cancelamento fiscal ficou pendente de confirmação',
       );
     }
   }
 
-  private async resumeCancellation(row: any) {
-    if (!row.providerAccessKey) {
-      await this.prisma.fiscalHandoff.updateMany({
-        where: { id: row.id },
-        data: {
+  private async resumeCancellation(row: any, leaseOwner: string) {
+    try {
+      if (!row.providerAccessKey) {
+        await this.finishCancellation(row, leaseOwner, {
           status: FiscalHandoffStatus.FAILED,
           nextAttemptAt: null,
-          lastErrorCode:
-            'FISCAL_CANCELLATION_ACCESS_KEY_MISSING',
-        },
-      });
-      return false;
-    }
-
-    const resolved = await this.dispatch.resolveBridgeContext(
-      row.gymId,
-    );
-    const correlationId = randomUUID();
-
-    try {
-      const queryPayload = await this.http.post(
-        '/v1/queries',
-        { access_key: row.providerAccessKey },
-        resolved.context,
-        correlationId,
-      );
-      const query = this.http.parseQuery(queryPayload);
-
-      if (query.accessKey !== row.providerAccessKey) {
-        throw new FiscalBridgeTransportError(
-          'FISCAL_QUERY_ACCESS_KEY_MISMATCH',
-          false,
-        );
-      }
-
-      if (query.status === 'cancelled') {
-        const cancelledAt = new Date();
-        await this.prisma.fiscalHandoff.updateMany({
-          where: {
-            id: row.id,
-            status:
-              FiscalHandoffStatus.CANCELLATION_PENDING,
-          },
-          data: {
-            status: FiscalHandoffStatus.CANCELLED,
-            cancelledAt,
-            providerProtocolReference:
-              query.protocolReference ??
-              row.providerProtocolReference,
-            nextAttemptAt: null,
-            lastErrorCode: null,
-          },
-        });
-        await this.audit.record({
-          gymId: row.gymId,
-          action: 'FISCAL_DOCUMENT_CANCELLED',
-          entity: 'FiscalHandoff',
-          entityId: row.id,
-          next: {
-            cancelledAt,
-            accessKey: '[REDACTED]',
-          },
-        });
-        return true;
-      }
-
-      if (query.status === 'not_found') {
-        await this.prisma.fiscalHandoff.updateMany({
-          where: { id: row.id },
-          data: {
-            status: FiscalHandoffStatus.FAILED,
-            nextAttemptAt: null,
-            lastErrorCode:
-              'FISCAL_CANCELLATION_DOCUMENT_NOT_FOUND',
-          },
+          lastErrorCode: 'FISCAL_CANCELLATION_ACCESS_KEY_MISSING',
         });
         return false;
       }
-
-      if (
-        query.status === 'authorized' &&
-        row.cancellationJustification &&
-        row.providerProtocolReference
-      ) {
+      const resolved = await this.dispatch.resolveBridgeContext(row.gymId);
+      if (!await this.renewCancellationLease(row, leaseOwner)) return false;
+      const correlationId = randomUUID();
+      const queryPayload = await this.http.post(
+        '/v1/queries', { access_key: row.providerAccessKey },
+        resolved.context, correlationId,
+      );
+      const query = this.http.parseQuery(queryPayload);
+      if (query.accessKey !== row.providerAccessKey) {
+        throw new FiscalBridgeTransportError('FISCAL_QUERY_ACCESS_KEY_MISMATCH', false);
+      }
+      if (query.status === 'cancelled') {
+        const cancelledAt = new Date();
+        return this.finishCancellation(row, leaseOwner, {
+          status: FiscalHandoffStatus.CANCELLED,
+          cancelledAt,
+          providerProtocolReference: query.protocolReference ?? row.providerProtocolReference,
+          nextAttemptAt: null, lastErrorCode: null,
+        }, {
+          gymId: row.gymId, action: 'FISCAL_DOCUMENT_CANCELLED',
+          entity: 'FiscalHandoff', entityId: row.id,
+          next: { cancelledAt, accessKey: '[REDACTED]' },
+        });
+      }
+      if (query.status === 'not_found') {
+        await this.finishCancellation(row, leaseOwner, {
+          status: FiscalHandoffStatus.FAILED, nextAttemptAt: null,
+          lastErrorCode: 'FISCAL_CANCELLATION_DOCUMENT_NOT_FOUND',
+        });
+        return false;
+      }
+      if (query.status === 'authorized' &&
+          row.cancellationJustification && row.providerProtocolReference) {
+        // The query and cancellation are separate network operations. Renew
+        // the same fenced lease before making another external request.
+        if (!await this.renewCancellationLease(row, leaseOwner)) return false;
         const cancellationPayload = await this.http.post(
           '/v1/cancellations',
           {
             access_key: row.providerAccessKey,
-            authorization_protocol:
-              row.providerProtocolReference,
+            authorization_protocol: row.providerProtocolReference,
             justification: row.cancellationJustification,
           },
-          resolved.context,
-          correlationId,
-          row.idempotencyKey + ':cancel',
+          resolved.context, correlationId, row.idempotencyKey + ':cancel',
         );
-        const cancellation =
-          this.http.parseCancellation(
-            cancellationPayload,
-          );
-
-        if (
-          cancellation.accessKey !==
-          row.providerAccessKey
-        ) {
-          throw new FiscalBridgeTransportError(
-            'FISCAL_CANCELLATION_ACCESS_KEY_MISMATCH',
-            true,
-          );
+        const cancellation = this.http.parseCancellation(cancellationPayload);
+        if (cancellation.accessKey !== row.providerAccessKey) {
+          throw new FiscalBridgeTransportError('FISCAL_CANCELLATION_ACCESS_KEY_MISMATCH', true);
         }
-
-        if (cancellation.status === 'rejected') {
-          await this.prisma.fiscalHandoff.updateMany({
-            where: { id: row.id },
-            data: {
-              status: FiscalHandoffStatus.AUTHORIZED,
-              cancellationRequestId:
-                cancellation.requestId,
-              cancellationProtocolReference:
-                cancellation.eventProtocolReference,
-              cancellationRejectionCode:
-                cancellation.rejectionCode,
-              cancellationRejectionMessage:
-                cancellation.rejectionMessage,
-              nextAttemptAt: null,
-              lastErrorCode:
-                'FISCAL_CANCELLATION_REJECTED',
-            },
-          });
-          return false;
-        }
+        const rejected = cancellation.status === 'rejected';
+        await this.finishCancellation(row, leaseOwner, {
+          // Reconciliation evidence is immutable history. A rejected
+          // cancellation restores the reconciled state when it existed.
+          status: rejected
+            ? (row.reconciledAt ? FiscalHandoffStatus.RECONCILED : FiscalHandoffStatus.AUTHORIZED)
+            : FiscalHandoffStatus.CANCELLATION_PENDING,
+          cancellationRequestId: cancellation.requestId,
+          cancellationProtocolReference: cancellation.eventProtocolReference,
+          cancellationRejectionCode: cancellation.rejectionCode,
+          cancellationRejectionMessage: cancellation.rejectionMessage,
+          nextAttemptAt: rejected ? null : new Date(Date.now() + CANCELLATION_QUERY_RETRY_MS),
+          lastErrorCode: rejected ? 'FISCAL_CANCELLATION_REJECTED' : null,
+        }, {
+          gymId: row.gymId,
+          action: rejected ? 'FISCAL_CANCELLATION_REJECTED' : 'FISCAL_CANCELLATION_REQUESTED',
+          entity: 'FiscalHandoff', entityId: row.id,
+          next: { requestId: cancellation.requestId, status: cancellation.status,
+            eventProtocolReference: cancellation.eventProtocolReference,
+            rejectionCode: cancellation.rejectionCode },
+        });
+        return false;
       }
-
-      await this.prisma.fiscalHandoff.updateMany({
-        where: {
-          id: row.id,
-          status:
-            FiscalHandoffStatus.CANCELLATION_PENDING,
-        },
-        data: {
-          nextAttemptAt: new Date(
-            Date.now() + CANCELLATION_QUERY_RETRY_MS,
-          ),
-          lastErrorCode: null,
-        },
+      await this.finishCancellation(row, leaseOwner, {
+        nextAttemptAt: new Date(Date.now() + CANCELLATION_QUERY_RETRY_MS),
+        lastErrorCode: null,
       });
       return false;
     } catch (error) {
-      await this.prisma.fiscalHandoff.updateMany({
-        where: {
-          id: row.id,
-          status:
-            FiscalHandoffStatus.CANCELLATION_PENDING,
-        },
-        data: {
-          nextAttemptAt: new Date(
-            Date.now() + CANCELLATION_QUERY_RETRY_MS,
-          ),
-          lastErrorCode: safeErrorCode(error),
-        },
-      });
+      await this.retryCancellation(row, leaseOwner, error);
       return false;
     }
   }
 
   async resumeCancellations(limit = J4_BATCH_SIZE) {
-    const now = new Date();
+    const due = (at: Date): Prisma.FiscalHandoffWhereInput => ({
+      status: FiscalHandoffStatus.CANCELLATION_PENDING,
+      AND: [
+        { OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: at } }] },
+        { OR: [{ dispatchLeaseUntil: null }, { dispatchLeaseUntil: { lte: at } }] },
+      ],
+    });
     const rows = await this.prisma.fiscalHandoff.findMany({
-      where: {
-        status:
-          FiscalHandoffStatus.CANCELLATION_PENDING,
-        OR: [
-          { nextAttemptAt: null },
-          { nextAttemptAt: { lte: now } },
-        ],
-      },
+      where: due(new Date()),
       orderBy: { updatedAt: 'asc' },
       take: Math.min(Math.max(limit, 1), 100),
     });
-
     let cancelled = 0;
     for (const row of rows) {
-      if (await this.resumeCancellation(row)) {
-        cancelled += 1;
-      }
+      const leaseOwner = randomUUID();
+      const claimed = await this.prisma.fiscalHandoff.updateMany({
+        where: { ...due(new Date()), id: row.id, gymId: row.gymId, updatedAt: row.updatedAt },
+        data: {
+          dispatchLeaseOwner: leaseOwner,
+          dispatchLeaseUntil: new Date(Date.now() + J4_LEASE_MS),
+          lastAttemptAt: new Date(),
+          attemptCount: { increment: 1 },
+        },
+      });
+      if (claimed.count !== 1) continue;
+      if (await this.resumeCancellation(row, leaseOwner)) cancelled += 1;
     }
-
-    return {
-      scanned: rows.length,
-      cancelled,
-    };
+    return { scanned: rows.length, cancelled };
   }
 }
