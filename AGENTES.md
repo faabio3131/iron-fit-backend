@@ -240,3 +240,7 @@ Refresh/cleanup restritos ao ambiente, backoff antes de LIMIT, app/expiração e
 - Proteção de ingresso HTTP antes do parser/JWT/DB: limite global e por IP normalizado, limite adicional para auth/onboarding, mapas limitados, sem confiar em headers brutos. Rate limit persistente de identidade e concorrência física preservados. Processo local; controles distribuídos/edge ainda exigem evidência operacional.
 - Egress Evolution/OAuth: TLS com DNS verificado no socket real, sem redirects, sem pooled socket, sem IP local/reservado, respostas limitadas durante leitura. OAuth Meta/Google vinculado aos endpoints oficiais. Callback Evolution exige URL completa autorizada por IRON_EVOLUTION_ALLOWED_WEBHOOK_URL, caminho canônico e origem FM. Configuração externa deve ser conferida antes de habilitar/reconfigurar instâncias; sem chamada live. Stripe/Resend limitam leitura em streaming. StudentsController bloqueia tenant ausente antes do serviço (que já validava).
 - Regressões comportamentais de URL/DNS, streaming, callback, middleware, tenant. CI do novo HEAD obrigatória. Sem merge/deploy.
+
+
+### Residual D-02 — 12/12/2026
+- Avaliações clínicas: leitura por aluno e por ID com a mesma autoridade de equipe clínica da criação (SUPER_ADMIN/OWNER/MANAGER/TRAINER); RECEPTION não lê avaliações sensíveis. Autoatendimento do aluno não alterado. Testes executam RolesGuard real com metadata dos três handlers. Coordenar UI Web/Mobile antes de integrar; nenhum deploy. CI e revisão independente pendentes nesta candidata.
