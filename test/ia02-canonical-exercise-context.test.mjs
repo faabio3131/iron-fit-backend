@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const {AiContextBuilderService}=require('../dist/src/modules/ai/context/ai-context-builder.service.js');
+const {AiSanitizerService}=require('../dist/src/modules/ai/security/ai-sanitizer.service.js');
+
+test('IA-02 builds a bounded canonical catalog and tenant-scoped equipment after student authorization',async()=>{
+  const exerciseId='e9ce9011-b8d3-4bde-a926-3c030e2500b7';
+  const equipmentId='2cd3fd14-b832-4c53-90a9-e46ea9e46af2';
+  let studentFound=true,calls=0;
+  const builder=new AiContextBuilderService({
+    student:{findFirst:async q=>{
+      assert.deepEqual(q.where,{id:'student-a',gymId:'gym-a',status:'ACTIVE'});
+      return studentFound?{id:'student-a',goal:'Força',level:'Iniciante',consentHealth:false,workouts:[],assessments:[{id:'a',weight:77}]}:null;
+    }},
+    exercise:{findMany:async q=>{
+      calls++;assert.equal(q.take,50);
+      assert.deepEqual(q.select,{id:true,name:true,muscleGroup:true,movement:true,level:true});
+      return [{id:exerciseId,name:'Agachamento',muscleGroup:'Pernas',movement:'Agachar',level:'Iniciante'}];
+    }},
+    equipment:{findMany:async q=>{
+      calls++;assert.equal(q.take,50);
+      assert.deepEqual(q.where,{gymId:'gym-a',active:true,operationalStatus:'OPERATIONAL',catalogItem:{active:true}});
+      return [{id:equipmentId,name:'Barra',catalogItemId:'catalog-a'}];
+    }},
+  },new AiSanitizerService(),{});
+  const req={gymId:'gym-a',studentId:'student-a',purpose:'workout_candidate_generation',includeHealthData:true};
+  const output=await builder.buildWorkoutGenerationContext(req);
+  assert.deepEqual(output.exercises,[{exerciseId,name:'Agachamento',muscleGroup:'Pernas',movement:'Agachar',level:'Iniciante'}]);
+  assert.equal(output.equipment[0].id,equipmentId);
+  assert.equal(output.health,undefined);
+  assert.equal(calls,2);
+  studentFound=false;
+  await assert.rejects(builder.buildWorkoutGenerationContext(req),e=>e.getStatus()===404);
+  assert.equal(calls,2);
+});

@@ -77,6 +77,15 @@ export class AiWorkoutCandidateService {
       instructions: dto.instructions,
       context,
     });
+    // Validate against the actual sanitized payload, not an unbounded catalog
+    // or user-supplied IDs. The canonical domain still revalidates existence,
+    // tenant equipment ownership, operational status and compatibility in the TX.
+    const supplied = (input as { context?: { exercises?: unknown; equipment?: unknown } })?.context;
+    const exerciseIds = this.suppliedIds(supplied?.exercises, 'exerciseId');
+    const equipmentIds = this.suppliedIds(supplied?.equipment, 'id');
+    if (!exerciseIds.size) {
+      throw new ServiceUnavailableException({ code: 'AI_WORKOUT_CATALOG_UNAVAILABLE' });
+    }
     const startedAt = Date.now();
     const resolution = await this.configurations.resolve(gymId, 'WORKOUT_GENERATION');
     if (!resolution.available || !resolution.configuration) {
@@ -170,6 +179,14 @@ export class AiWorkoutCandidateService {
       let workoutDto: CreateWorkoutDto;
       try {
         workoutDto = this.normalizeCandidate(dto, validation.output as WorkoutCandidateOutput);
+        for (const session of workoutDto.sessions) {
+          for (const exercise of session.exercises) {
+            if (!exerciseIds.has(exercise.exerciseId) ||
+                (exercise.equipmentId && !equipmentIds.has(exercise.equipmentId))) {
+              throw new BadGatewayException('Resposta AI referencia item fora do catálogo fornecido');
+            }
+          }
+        }
       } catch (error) {
         if (!(error instanceof BadGatewayException)) throw error;
         await this.persistence.recordExecution({
@@ -280,6 +297,17 @@ export class AiWorkoutCandidateService {
         if (attempt >= 3 || !(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2034') throw error;
       }
     }
+  }
+
+  private suppliedIds(rows: unknown, field: string): Set<string> {
+    const ids = new Set<string>();
+    if (!Array.isArray(rows)) return ids;
+    for (const row of rows.slice(0, 50)) {
+      const value = row && typeof row === 'object' ? row[field] : null;
+      if (typeof value === 'string' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) ids.add(value);
+    }
+    return ids;
   }
 
   private normalizeCandidate(

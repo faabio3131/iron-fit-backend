@@ -29,6 +29,11 @@ for (const Adapter of [OpenAiCompatibleProviderAdapter, GeminiNativeProviderAdap
         CONTENT_RECOMMENDATION: { recommendations: [{ exerciseId, reason: 'Compatível com o contexto.' }] },
         WORKOUT_GENERATION: { sessions: [{ name: 'Treino A', exercises: [{ exerciseId, sets: 3, reps: '12' }] }] },
       };
+      if (modelInput.capability === 'WORKOUT_GENERATION') {
+        assert.equal(modelInput.input.context.exercises[0].exerciseId, exerciseId);
+        outputs.WORKOUT_GENERATION.sessions[0].exercises[0].exerciseId =
+          modelInput.input.context.exercises[0].exerciseId;
+      }
       const text = JSON.stringify(outputs[modelInput.capability]);
       return { status: 200, body: JSON.stringify(Adapter === OpenAiCompatibleProviderAdapter ? { choices: [{ message: { content: text } }] } : { candidates: [{ content: { parts: [{ text }] } }] }) };
     } });

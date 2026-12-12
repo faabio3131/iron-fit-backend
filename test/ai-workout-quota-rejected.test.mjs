@@ -93,7 +93,7 @@ test('both rejected workout branches pass original provider reservation period t
    const service=new AiWorkoutCandidateService(
      {aiExecutionTrace:{findUnique:async()=>null}},
      {assertAllowed:async()=>{}},
-     {buildWorkoutGenerationContext:async()=>({})},
+     {buildWorkoutGenerationContext:async()=>({exercises:[{exerciseId:'e9ce9011-b8d3-4bde-a926-3c030e2500b7'}]})},
      {sanitize:value=>value},
      provider,
      {resolve:async()=>({available:true,configuration:{
