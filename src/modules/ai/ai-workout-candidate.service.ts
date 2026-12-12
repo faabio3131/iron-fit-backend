@@ -179,7 +179,9 @@ export class AiWorkoutCandidateService {
       let workoutDto: CreateWorkoutDto;
       try {
         workoutDto = this.normalizeCandidate(dto, validation.output as WorkoutCandidateOutput);
+        if (!workoutDto.sessions?.length) throw new BadGatewayException('Candidato sem sessões');
         for (const session of workoutDto.sessions) {
+          if (!session.exercises?.length) throw new BadGatewayException('Candidato sem exercícios');
           for (const exercise of session.exercises) {
             if (!exerciseIds.has(exercise.exerciseId) ||
                 (exercise.equipmentId && !equipmentIds.has(exercise.equipmentId))) {
