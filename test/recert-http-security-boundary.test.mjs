@@ -77,7 +77,7 @@ test('ingress global and map bounds cannot be bypassed by rotating IPs',()=>{
 test('students controller never invokes a service without an explicit active tenant',()=>{
   const svc=new Proxy({}, {get:()=>()=>assert.fail('service reached without tenant')});
   const c=new StudentsController(svc);
-  for(const user of [{id:'admin',roles:['SUPER_ADMIN']},{id:'admin',activeGymId:'',gymId:'fallback'},{}]){
+  for(const user of [{id:'admin',roles:['SUPER_ADMIN']},{id:'admin',activeGymId:'',gymId:'fallback'},{},null,undefined]){
     for(const call of [()=>c.findAll(user),()=>c.findOne('a',user),()=>c.create({},user),
       ()=>c.getWorkoutExecutions('a',user),()=>c.reissueAccessInvite('a',user),()=>c.updateConsents('a',{},user)])
       assert.throws(call,error=>error.getStatus()===403);
@@ -97,4 +97,13 @@ test('Stripe, Resend and OAuth stop oversized chunked responses before buffering
     const oauth=new IntegrationOAuthHttpTransport();oauth.sendProvider=async()=>stream();
     await assert.rejects(oauth.postForm('https://oauth2.googleapis.com/token',{}),/limite seguro/);
   }finally{globalThis.fetch=old;}
+});
+
+test('students controller scopes service calls by authenticated active gym, never DTO gym',()=>{
+  const calls=[];
+  const c=new StudentsController({create:(...args)=>calls.push(args),findAll:(...args)=>calls.push(args)});
+  const user={id:'owner',activeGymId:'active',gymId:'original',roles:['OWNER']};
+  const dto={gymId:'other'};
+  c.create(dto,user);c.findAll(user);
+  assert.deepEqual(calls,[[dto,'active','owner'],['active',true]]);
 });

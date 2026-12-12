@@ -14,7 +14,8 @@ export class StudentsController {
   constructor(private studentsService: StudentsService) {}
 
   private requireGym(user: any): string {
-    const gymId = user?.activeGymId ?? user?.gymId;
+    if (!user) throw new ForbiddenException('Tenant ativo obrigatório');
+    const gymId = user.activeGymId ?? user.gymId;
     if (typeof gymId !== 'string' || !gymId.trim()) throw new ForbiddenException('Tenant ativo obrigatório');
     return gymId;
   }

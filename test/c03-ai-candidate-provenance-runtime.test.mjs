@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const { Prisma } = require('@prisma/client');
 const { AiWorkoutCandidateService } = require('../dist/src/modules/ai/ai-workout-candidate.service.js');
 
 const identity = { id: 'professional-1', activeGymId: 'gym-1' };
@@ -10,16 +11,20 @@ const request = { studentId: 'student-1', requestId: 'req-c03-1', instructions: 
 const exerciseId = 'e9ce9011-b8d3-4bde-a926-3c030e2500b7';
 
 function harness(output, options = {}) {
-  const events = { traces: [], workouts: [], audits: [], providerCalls: 0, quotaRefunds: [] };
+  const events = { traces: [], workouts: [], audits: [], providerCalls: 0, transactionAttempts: 0, quotaRefunds: [] };
   const service = new AiWorkoutCandidateService(
     { aiExecutionTrace:{findUnique:async()=>events.traces.find(t=>t.status==='SUCCEEDED')??null},
       $transaction:async(fn,opts)=>{
         assert.equal(opts.isolationLevel,'Serializable');
+        events.transactionAttempts++;
         const before={traces:events.traces.length,workouts:events.workouts.length,audits:events.audits.length};
-        try {return await fn({auditLog:{create:async({data})=>{
+        try {const result=await fn({auditLog:{create:async({data})=>{
           if(options.failAudit)throw new Error('audit unavailable');
           events.audits.push(data);
-        }}});}
+        }}});
+          if(events.transactionAttempts<=(options.serializationFailures??0))throw new Prisma.PrismaClientKnownRequestError('write conflict',{code:'P2034',clientVersion:'test'});
+          return result;
+        }
         catch(e){events.traces.length=before.traces;events.workouts.length=before.workouts;events.audits.length=before.audits;throw e;}
       }
     },
@@ -118,4 +123,26 @@ test('failed candidate or link audit rolls back successful trace and refunds exa
     assert.deepEqual(events.audits,[]);
     assert.deepEqual(events.quotaRefunds,[{tenantId:'gym-1',requestId:request.requestId}]);
   }
+});
+
+test('C03: known serializable rollback retries only the atomic write, not AI execution',async()=>{
+  const {service,events}=harness({sessions:[{name:'Treino',exercises:[{exerciseId}]}]},{serializationFailures:1});
+  const result=await service.generate(identity,'gym-1',request);
+  assert.equal(result.requiresHumanReview,true);
+  assert.equal(events.transactionAttempts,2);
+  assert.equal(events.providerCalls,1);
+  assert.equal(events.traces.length,1);
+  assert.equal(events.workouts.length,1);
+  assert.equal(events.audits.length,1);
+  assert.equal(events.quotaRefunds.length,0);
+});
+test('C03: exhausted P2034 retries leave no candidate and release the exact request once',async()=>{
+  const {service,events}=harness({sessions:[{name:'Treino',exercises:[{exerciseId}]}]},{serializationFailures:3});
+  await assert.rejects(service.generate(identity,'gym-1',request),e=>e.code==='P2034');
+  assert.equal(events.transactionAttempts,3);
+  assert.equal(events.providerCalls,1);
+  assert.deepEqual(events.traces,[]);
+  assert.deepEqual(events.workouts,[]);
+  assert.deepEqual(events.audits,[]);
+  assert.deepEqual(events.quotaRefunds,[{tenantId:'gym-1',requestId:request.requestId}]);
 });

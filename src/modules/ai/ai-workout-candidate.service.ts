@@ -200,7 +200,7 @@ export class AiWorkoutCandidateService {
         });
       }
 
-      return await this.prisma.$transaction(async (tx) => {
+      return await this.serializableCandidate(async (tx) => {
         const trace = await this.persistence.recordExecution({
           tenantId: gymId,
           actorId,
@@ -255,7 +255,7 @@ export class AiWorkoutCandidateService {
           },
           requiresHumanReview: true,
         };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      });
     } catch (error) {
       // A provider result is not a successful domain candidate. The trace,
       // workout and link audit must commit together. After an ambiguous
@@ -267,6 +267,18 @@ export class AiWorkoutCandidateService {
         await this.execution.releaseRejectedWorkout(gymId, requestId, response.quotaPeriodStart);
       }
       throw error;
+    }
+  }
+
+  // P2034 is a known rollback, not an ambiguous COMMIT acknowledgement.
+  // Retry only the local atomic write, never the provider or the quota reservation.
+  private async serializableCandidate<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      } catch (error) {
+        if (attempt >= 3 || !(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2034') throw error;
+      }
     }
   }
 
