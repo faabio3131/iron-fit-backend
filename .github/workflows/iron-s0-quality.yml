@@ -209,6 +209,10 @@ jobs:
 
       - name: PostgreSQL domain invariants after migration
         run: node --test test/post-audit-domain-invariants.e2e.mjs
+      - name: AI quota stale reservation recovery and concurrent fencing (disposable PostgreSQL)
+        env:
+          IRON_AI_QUOTA_RECOVERY_CERTIFICATION: 'true'
+        run: node --test test/ia01-quota-recovery.e2e.mjs
 
       - name: Seed deterministic Block 6 prerequisites
         env:

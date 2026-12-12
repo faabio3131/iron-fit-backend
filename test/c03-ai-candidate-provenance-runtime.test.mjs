@@ -39,6 +39,9 @@ function harness(output, options = {}) {
       events.providerCalls++;
       events.providerInput = input.input;
       return { status: 'SUCCEEDED', output, flags: [], confidence: 0.95 };
+    }, fenceWorkoutCandidate: async (_tenantId, _requestId, _period, tx) => {
+      assert.ok(tx.auditLog);
+      if(options.expiredQuota)throw new Error('quota expired');
     }, releaseRejectedWorkout: async (tenantId, requestId) => {
       events.quotaRefunds.push({ tenantId, requestId });
     } },
@@ -167,4 +170,12 @@ test('IA-02: empty canonical catalog never invokes or reserves a provider',async
   const {service,events}=harness({}, {emptyCatalog:true});
   await assert.rejects(service.generate(identity,'gym-1',request),e=>e.getStatus()===503&&e.getResponse().code==='AI_WORKOUT_CATALOG_UNAVAILABLE');
   assert.equal(events.providerCalls,0);
+});
+
+test('IA-01: an expired or recovered quota cannot commit a successful candidate',async()=>{
+  const {service,events}=harness({sessions:[{name:'Treino',exercises:[{exerciseId}]}]},{expiredQuota:true});
+  await assert.rejects(service.generate(identity,'gym-1',request),/quota expired/);
+  assert.deepEqual(events.workouts,[]);
+  assert.deepEqual(events.traces,[]);
+  assert.deepEqual(events.audits,[]);
 });

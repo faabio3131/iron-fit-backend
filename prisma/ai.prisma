@@ -149,6 +149,8 @@ model AiMonthlyConsumption {
 
   @@unique([tenantId, group, periodStart, requestId])
   @@index([tenantId, group, periodStart, state])
+  @@index([state, createdAt])
+  @@index([group, state, finishedAt])
 }
 
 

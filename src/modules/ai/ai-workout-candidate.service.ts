@@ -220,6 +220,7 @@ export class AiWorkoutCandidateService {
       }
 
       return await this.serializableCandidate(async (tx) => {
+        await this.execution.fenceWorkoutCandidate(gymId, requestId, response.quotaPeriodStart, tx);
         const trace = await this.persistence.recordExecution({
           tenantId: gymId,
           actorId,

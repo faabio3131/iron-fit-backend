@@ -244,3 +244,7 @@ Refresh/cleanup restritos ao ambiente, backoff antes de LIMIT, app/expiração e
 
 ### 12/12/2026 — Residual IA-02 (parecer 03/05/09)
 Geração de candidato usa catálogo FM canônico (Exercise global), amostra determinística limitada a 50 e equipamentos operacionais do tenant autorizado. Contexto passa pelo sanitizador; IDs são aceitos somente se presentes no payload efetivamente enviado, e WorkoutsService mantém revalidação transacional canônica e revisão humana. Catálogo vazio falha antes de reservar quota. Testes dos dois adapters usam ID fornecido no payload, negativas UUID válido fora da amostra/equipamento, tenant e consentimento. Sem alteração de schema, credencial, regra de aprovação ou provider live. Candidata residual separada da #337 certificada; CI e parecer independente do delta obrigatórios.
+
+
+### 12/12/2026 — Residual IA-01 (sobre IA-02)
+Reserva comercial tem expiração de 30 min (maior que limite de execução configurável), finalização exige CAS efetivo; candidato exige fence da reserva exata dentro da mesma transação do trace/workout/audit. Recuperação periódica com SERIALIZABLE, FOR UPDATE SKIP LOCKED, lote 100, retry P2034, audit atômico; preserva trace de sucesso vinculado ao tenant/request/tempo, para advisory preserva sucesso durável do ledger. Não reenvia IA nem altera grants/pagamentos. Migration aditiva apenas de índices. Regressão PG real em S0 guardada pelo sandbox certificado; testes negativos para conclusão tardia. Sem deploy ou homologação externa; revisão e CI da candidata próprias.
