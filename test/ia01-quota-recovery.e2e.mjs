@@ -24,12 +24,16 @@ async function trace(r,tenantId=r.tenantId){
     modelCode:'fixture',promptKey:'workout.candidate_generation',promptVersion:1,configurationVersion:1,
     inputHash:'a'.repeat(64),status:'SUCCEEDED',latencyMs:1,requestId:r.requestId,createdAt:recent}});
 }
+test.before(async()=>{
+  await db.gym.createMany({data:[{id:tenant,name:'Quota recovery fixture',slug:tenant},{id:other,name:'Quota foreign fixture',slug:other}]});
+});
 test.after(async()=>{
   try{
     await db.auditLog.deleteMany({where:{entity:'AiMonthlyConsumption',entityId:{in:ids},gymId:{in:[tenant,other]}}});
     await db.aiExecutionTrace.deleteMany({where:{requestId:{in:requestIds},gymId:{in:[tenant,other]}}});
     await db.aiProviderAttempt.deleteMany({where:{requestId:{in:requestIds},tenantId:{in:[tenant,other]}}});
     await db.aiMonthlyConsumption.deleteMany({where:{id:{in:ids},tenantId:{in:[tenant,other]}}});
+    await db.gym.deleteMany({where:{id:{in:[tenant,other]}}});
   }finally{await db.$disconnect();}
 });
 test('IA-01 real PG: parallel recovery, stale no-candidate refund, committed preservation, advisory success and late fences',async()=>{
