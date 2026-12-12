@@ -11,6 +11,11 @@ const FEATURE_KEY: Record<QuotaGroup, string> = {
   ADVISORY: 'ai.advisory_monthly_max',
 };
 const MAX_RETRIES = 4;
+// Maximum configured provider work is <12 minutes (3 routes, 2 attempts each).
+// Expiry is a fence, not a promise that a provider has stopped. Late results
+// must still acquire the exact reservation before they can be delivered.
+export const AI_QUOTA_RECOVERY_GRACE_MS = 30 * 60_000;
+const RECOVERY_BATCH = 100;
 // Bounded compatibility for the two immutable launch plan versions.
 // Neither missing quota capability definitions nor legacy contracts imply unlimited AI.
 const LEGACY_V1_MONTHLY_ALLOWANCE: Readonly<Record<string, Readonly<Record<QuotaGroup, number>>>> = Object.freeze({
@@ -147,10 +152,99 @@ export class AiMonthlyQuotaService {
   }
 
   async finalize(tenantId: string, capability: AiCapability, requestId: string, periodStart: Date, success: boolean) {
-    await this.prisma.aiMonthlyConsumption.updateMany({
-      where: { tenantId, group: quotaGroupFor(capability), requestId, periodStart, state: 'RESERVED' },
-      data: { state: success ? 'CONSUMED' : 'RELEASED', finishedAt: new Date() },
+    const now = new Date();
+    const result = await this.prisma.aiMonthlyConsumption.updateMany({
+      where: { tenantId, group: quotaGroupFor(capability), requestId, periodStart, state: 'RESERVED',
+        createdAt: { gt: new Date(now.getTime() - AI_QUOTA_RECOVERY_GRACE_MS) } },
+      data: { state: success ? 'CONSUMED' : 'RELEASED', finishedAt: now },
     });
+    if (result.count !== 1) throw new ConflictException('Reserva de quota AI expirada ou já encerrada');
+  }
+
+  /** Acquire the commercial consumption row inside the candidate/trace/audit
+   * transaction. A reaper or another transaction that released it wins.
+   * Never persist a candidate without a surviving exact reservation. */
+  async fenceWorkoutCandidate(tenantId: string, requestId: string, periodStart: Date | undefined,
+    tx: Prisma.TransactionClient) {
+    if (!tenantId?.trim() || !requestId?.trim() || !(periodStart instanceof Date) ||
+        !Number.isFinite(periodStart.getTime())) throw new ConflictException('Identidade da reserva de quota AI inválida');
+    const now = new Date();
+    const claim = await tx.aiMonthlyConsumption.updateMany({
+      where: { tenantId, group: 'WORKOUT', requestId, periodStart, state: 'CONSUMED',
+        finishedAt: { gt: new Date(now.getTime() - AI_QUOTA_RECOVERY_GRACE_MS) } },
+      data: { finishedAt: now },
+    });
+    if (claim.count !== 1) throw new ConflictException('Reserva de treino AI não está disponível');
+  }
+
+  /** Reconcile only aged commercial quota rows, not grants or provider spend.
+   * Row locks and the candidate fence make recovery safe across replicas.
+   * Successful committed workout traces are never refunded. Historical
+   * request IDs are matched to the same tenant and reservation time. */
+  async reconcileStaleReservations(now = new Date()) {
+    const cutoff = new Date(now.getTime() - AI_QUOTA_RECOVERY_GRACE_MS);
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        return await this.prisma.$transaction(async tx => {
+          const rows = await tx.$queryRaw<Array<{
+            id:string; tenantId:string; group:string; requestId:string; state:string;
+            createdAt:Date; periodStart:Date;
+          }>>(Prisma.sql`
+            SELECT c."id", c."tenantId", c."group", c."requestId", c."state", c."createdAt", c."periodStart"
+            FROM "AiMonthlyConsumption" c
+            WHERE c."group" IN ('WORKOUT','ADVISORY')
+              AND ((c."state"='RESERVED' AND c."createdAt" <= ${cutoff})
+                OR (c."group"='WORKOUT' AND c."state"='CONSUMED'
+                  AND COALESCE(c."finishedAt",c."createdAt") <= ${cutoff}
+                  AND NOT EXISTS (
+                    SELECT 1 FROM "AiExecutionTrace" t
+                    WHERE t."requestId"=c."requestId" AND t."gymId"=c."tenantId"
+                      AND t."capability"='WORKOUT_GENERATION' AND t."status"='SUCCEEDED'
+                      AND t."createdAt">=c."createdAt"
+                  )))
+            ORDER BY c."createdAt", c."id"
+            LIMIT ${RECOVERY_BATCH}
+            FOR UPDATE OF c SKIP LOCKED
+          `);
+          let released = 0, consumed = 0;
+          for (const row of rows) {
+            const successful = row.group === 'WORKOUT'
+              ? await tx.aiExecutionTrace.findFirst({ where: {
+                  gymId: row.tenantId, requestId: row.requestId, capability: 'WORKOUT_GENERATION',
+                  status: 'SUCCEEDED', createdAt: { gte: row.createdAt },
+                }, select: { id: true } })
+              : await tx.aiProviderAttempt.findFirst({ where: {
+                  tenantId: row.tenantId, requestId: row.requestId, status: 'SUCCEEDED',
+                  createdAt: { gte: row.createdAt }, completedAt: { not: null },
+                }, select: { id: true } });
+            // Advisory units count a durably completed provider execution;
+            // workout units count only the domain transaction's successful trace.
+            const state = successful ? 'CONSUMED' : 'RELEASED';
+            if (row.state === state) continue;
+            const changed = await tx.aiMonthlyConsumption.updateMany({
+              where: { id: row.id, tenantId: row.tenantId, group: row.group,
+                requestId: row.requestId, periodStart: row.periodStart, state: row.state },
+              data: { state, finishedAt: now },
+            });
+            if (changed.count !== 1) throw new ConflictException('Concorrência na recuperação de quota AI');
+            await this.audit.record({
+              gymId: row.tenantId, userId: null, action: 'AI_QUOTA_RESERVATION_RECONCILED',
+              entity: 'AiMonthlyConsumption', entityId: row.id,
+              previous: { state: row.state },
+              next: { state, group: row.group, requestId: row.requestId,
+                periodStart: row.periodStart.toISOString(), reason: successful ? 'DURABLE_SUCCESS' : 'STALE_WITHOUT_SUCCESS' },
+            }, tx);
+            if (state === 'RELEASED') released++; else consumed++;
+          }
+          return { scanned: rows.length, released, consumed };
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30_000 });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2034' && attempt < MAX_RETRIES - 1) continue;
+        throw error;
+      }
+    }
+    throw new ConflictException('Concorrência na recuperação de quota AI');
   }
 
   /** Release only the exact monthly reservation that produced the rejected candidate. */

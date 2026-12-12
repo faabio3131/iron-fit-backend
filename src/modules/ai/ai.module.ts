@@ -1,5 +1,6 @@
 import { AiAttemptLedgerService } from './runtime/ai-attempt-ledger.service';
 import { AiMonthlyQuotaService } from './runtime/ai-monthly-quota.service';
+import { AiQuotaRecoveryService } from './runtime/ai-quota-recovery.service';
 import { AiHttpTransport } from './providers/ai-http-transport';
 import { Module, OnModuleInit } from '@nestjs/common';
 import { OpenAiCompatibleProviderAdapter, GeminiNativeProviderAdapter } from './providers/external-ai-provider.adapters';
@@ -45,6 +46,7 @@ import { AiOutputValidatorService } from './validation/ai-output-validator.servi
     AiHttpTransport,
     AiAttemptLedgerService,
     AiMonthlyQuotaService,
+    AiQuotaRecoveryService,
     AuditService,
     AiPersistenceService,
     AiSanitizerService,

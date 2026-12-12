@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { AiExternalConfigurationContract, AiNormalizedRequest, AiNormalizedResponse, AiProviderRuntimeContext } from '../contracts/ai-contract';
 import { AiConfigurationResolverService } from '../configuration/ai-configuration-resolver.service';
@@ -36,7 +37,7 @@ export class AiProviderExecutionService {
     let success = false;
     try {
       const response = await this.executeWithReservedQuota<TInput, TOutput>(request);
-      success = response.status === 'SUCCEEDED';
+      success = response.status === 'SUCCEEDED' && Boolean(response.output);
       return { ...response, quotaPeriodStart: reservation.periodStart };
     } finally {
       // Failure and timeout release commercial quota; provider-attempt cost remains auditable.
@@ -119,6 +120,11 @@ export class AiProviderExecutionService {
       if (primary.fallbackBehavior === 'FAIL_CLOSED') break;
     }
     return result;
+  }
+
+  async fenceWorkoutCandidate(tenantId: string, requestId: string, periodStart: Date | undefined,
+    tx: Prisma.TransactionClient) {
+    await this.monthlyQuota.fenceWorkoutCandidate(tenantId, requestId, periodStart, tx);
   }
 
   /** Provider SUCCEEDED alone does not bill a rejected workout-sheet candidate. */
