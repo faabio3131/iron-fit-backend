@@ -1,3 +1,4 @@
+import { GlobalCatalogMutationGuard } from './global-catalog-mutation.guard';
 import {
   Body,
   Controller,
@@ -25,11 +26,13 @@ export class ProductCapabilitiesController {
   }
 
   @Post()
+  @UseGuards(GlobalCatalogMutationGuard)
   create(@Body() dto: CreateProductCapabilityDto, @CurrentUser() user: any) {
     return this.service.create(dto, user.id);
   }
 
   @Post(':featureKey/retire')
+  @UseGuards(GlobalCatalogMutationGuard)
   retire(@Param('featureKey') featureKey: string, @CurrentUser() user: any) {
     return this.service.retire(featureKey, user.id);
   }
