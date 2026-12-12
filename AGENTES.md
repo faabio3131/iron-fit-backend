@@ -234,3 +234,9 @@ Refresh/cleanup restritos ao ambiente, backoff antes de LIMIT, app/expiração e
 - App #176: 709f9c01acedbc081fc5e78e592ed61476ab4bf3 (isolamento de geração de sessão, refresh, logout e persistência concorrente).
 - Command #242: 04b6e1ddd2a05bbebd051872e8ca29ae0154d7c7 (binding Asaas por referência canônica; quarentena de ACK remoto sem commit local em renovação/reativação Vende; sandbox histórico restrito a banco descartável e tenant/produto configurados).
 - S0 fixa exatamente ambos os HEADs; fixture histórico recebe flag explícita e não certifica a regra #317. As CIs verdes anteriores são evidência de seus SHAs, não do novo conjunto. Auditoria de 34 blocos preservada; consolidação independente anterior expirou INCOMPLETE. Não declarar certificação ou merge antes dos gates. CURRENT #243; sem deploy.
+
+
+### 12/12/2026 — FINAL-L1-01 segurança HTTP e isolamento
+- Proteção de ingresso HTTP antes do parser/JWT/DB: limite global e por IP normalizado, limite adicional para auth/onboarding, mapas limitados, sem confiar em headers brutos. Rate limit persistente de identidade e concorrência física preservados. Processo local; controles distribuídos/edge ainda exigem evidência operacional.
+- Egress Evolution/OAuth: TLS com DNS verificado no socket real, sem redirects, sem pooled socket, sem IP local/reservado, respostas limitadas durante leitura. OAuth Meta/Google vinculado aos endpoints oficiais. Callback Evolution exige URL completa autorizada por IRON_EVOLUTION_ALLOWED_WEBHOOK_URL, caminho canônico e origem FM. Configuração externa deve ser conferida antes de habilitar/reconfigurar instâncias; sem chamada live. Stripe/Resend limitam leitura em streaming. StudentsController bloqueia tenant ausente antes do serviço (que já validava).
+- Regressões comportamentais de URL/DNS, streaming, callback, middleware, tenant. CI do novo HEAD obrigatória. Sem merge/deploy.

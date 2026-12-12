@@ -386,7 +386,9 @@ test('I6 Evolution adapter reuses the canonical queue with tenant-scoped instanc
     });
   };
   try {
-    const result = await new EvolutionWhatsAppCommunicationAdapter().dispatch({
+    const adapter = new EvolutionWhatsAppCommunicationAdapter();
+    adapter.sendProvider = globalThis.fetch;
+    const result = await adapter.dispatch({
       dispatchKey: 'dispatch-evolution-a',
       recipient: '+55 (11) 99999-9999',
       title: null,

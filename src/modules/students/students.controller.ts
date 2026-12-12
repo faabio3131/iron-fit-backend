@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { StudentsService } from './students.service';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { AcceptStudentInviteDto } from './dto/accept-student-invite.dto';
@@ -13,6 +13,12 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 export class StudentsController {
   constructor(private studentsService: StudentsService) {}
 
+  private requireGym(user: any): string {
+    const gymId = user?.activeGymId ?? user?.gymId;
+    if (typeof gymId !== 'string' || !gymId.trim()) throw new ForbiddenException('Tenant ativo obrigatório');
+    return gymId;
+  }
+
   private canReadCpf(user: any) {
     return Array.isArray(user.roles) && user.roles.some((role: string) => ['OWNER', 'MANAGER', 'RECEPTION'].includes(role));
   }
@@ -22,7 +28,7 @@ export class StudentsController {
   create(@Body() dto: CreateStudentDto, @CurrentUser() user: any) {
     return this.studentsService.create(
       dto,
-      user.activeGymId ?? user.gymId,
+      this.requireGym(user),
       user.id,
     );
   }
@@ -30,7 +36,7 @@ export class StudentsController {
   @Get()
   @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION', 'TRAINER')
   findAll(@CurrentUser() user: any) {
-    return this.studentsService.findAll(user.activeGymId ?? user.gymId, this.canReadCpf(user));
+    return this.studentsService.findAll(this.requireGym(user), this.canReadCpf(user));
   }
 
   @Get(':id')
@@ -38,7 +44,7 @@ export class StudentsController {
   findOne(@Param('id') id: string, @CurrentUser() user: any) {
     return this.studentsService.findOne(
       id,
-      user.activeGymId ?? user.gymId,
+      this.requireGym(user),
       this.canReadCpf(user),
     );
   }
@@ -48,14 +54,14 @@ export class StudentsController {
   @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER')
   getWorkoutExecutions(@Param('id') id: string, @CurrentUser() user: any) {
     return this.studentsService.getWorkoutExecutions(
-      id, user.activeGymId ?? user.gymId,
+      id, this.requireGym(user),
     );
   }
 
   @Post(':id/access-invite')
   @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')
   reissueAccessInvite(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.studentsService.reissueAccessInvite(id, user.activeGymId ?? user.gymId, user.id);
+    return this.studentsService.reissueAccessInvite(id, this.requireGym(user), user.id);
   }
 
   @Patch(':id/consents')
@@ -68,7 +74,7 @@ export class StudentsController {
     return this.studentsService.updateConsents(
       id,
       dto,
-      user.activeGymId ?? user.gymId,
+      this.requireGym(user),
       user.id,
     );
   }

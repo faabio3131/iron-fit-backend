@@ -38,7 +38,7 @@ function fixture() {
     updatedAt: new Date(now),
     publicConfiguration: {
       clientId: 'meta-client-id',
-      authorizationEndpoint: 'https://oauth.example.com/authorize',
+      authorizationEndpoint: 'https://www.facebook.com/v23.0/dialog/oauth',
       redirectUris: ['https://iron.example.com/api/v1/integrations/oauth/meta/callback'],
       capabilityScopes: {
         'meta.facebook': ['facebook.scope'],

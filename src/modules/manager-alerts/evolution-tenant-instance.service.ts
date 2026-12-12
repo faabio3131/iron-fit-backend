@@ -7,7 +7,7 @@ import {
 } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { ProviderResponseTooLarge, readProviderResponse, requireEvolutionProviderUrl, requireHttpsProviderUrl } from '../../common/security/provider-http-boundary';
+import { fetchPublicProvider, ProviderResponseTooLarge, readProviderResponse, requireEvolutionProviderUrl, requireEvolutionWebhookUrl } from '../../common/security/provider-http-boundary';
 import { PrismaService } from '../../prisma/prisma.service';
 import { IntegrationRuntimeEnvironmentService } from '../integrations/runtime-environment.service';
 import { IntegrationSecretResolverService } from '../integrations/secrets/integration-secret-resolver.service';
@@ -26,6 +26,7 @@ function hasCapability(raw: unknown, capability: string) {
 
 @Injectable()
 export class EvolutionTenantInstanceService {
+  protected readonly sendProvider = fetchPublicProvider;
   constructor(
     private readonly prisma: PrismaService,
     private readonly runtime: IntegrationRuntimeEnvironmentService,
@@ -205,13 +206,13 @@ export class EvolutionTenantInstanceService {
       const requestBody = body && path === 'instance/create'
         ? { ...body, webhook: this.webhookConfiguration(connection.publicConfiguration, webhookBearer(credential.reveal(), connection.id, String(body.instanceName))) }
         : body;
-      const response = await fetch(endpoint, {
+      const response = await this.sendProvider(endpoint, {
         method,
         headers: { apikey: credential.reveal(), accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
         body: requestBody ? JSON.stringify(requestBody) : undefined,
         redirect: 'error',
         signal: controller.signal,
-      });
+      }, RESPONSE_LIMIT);
       const raw = await readProviderResponse(response, RESPONSE_LIMIT);
       let payload: Record<string, unknown> = {};
       try { payload = raw ? JSON.parse(raw) : {}; } catch { throw new BadGatewayException('Resposta inválida da Evolution'); }
@@ -238,7 +239,7 @@ export class EvolutionTenantInstanceService {
       : null;
     if (typeof raw !== 'string') throw new BadGatewayException('webhookUrl global da Evolution ausente');
     let url: URL;
-    try { url = requireHttpsProviderUrl(raw); }
+    try { url = requireEvolutionWebhookUrl(raw); }
     catch { throw new BadGatewayException('webhookUrl global da Evolution inválida'); }
     return {
       url: url.toString(),

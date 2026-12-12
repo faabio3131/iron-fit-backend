@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ProviderResponseTooLarge, readProviderResponse, requireEvolutionProviderUrl, requireHttpsProviderUrl } from '../../common/security/provider-http-boundary';
+import { fetchPublicProvider, ProviderResponseTooLarge, readProviderResponse, requireEvolutionProviderUrl, requireHttpsProviderUrl } from '../../common/security/provider-http-boundary';
 import { IntegrationSecretValue } from '../integrations/secrets/integration-secret-vault.port';
 
 const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024;
@@ -185,6 +185,7 @@ export class MetaWhatsAppCommunicationAdapter
 export class EvolutionWhatsAppCommunicationAdapter
   implements ExternalCommunicationAdapter
 {
+  protected readonly sendProvider = fetchPublicProvider;
   readonly providerCode = 'evolution';
   readonly channel = 'WHATSAPP';
 
@@ -204,7 +205,7 @@ export class EvolutionWhatsAppCommunicationAdapter
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), DISPATCH_TIMEOUT_MS);
     try {
-      const response = await fetch(endpoint, {
+      const response = await this.sendProvider(endpoint, {
         method: 'POST',
         headers: {
           apikey: input.credential.reveal(),
@@ -215,7 +216,7 @@ export class EvolutionWhatsAppCommunicationAdapter
         body: JSON.stringify({ number: recipient, text: body }),
         redirect: 'error',
         signal: controller.signal,
-      });
+      }, MAX_PROVIDER_RESPONSE_BYTES);
       const raw = await readProviderResponse(response, MAX_PROVIDER_RESPONSE_BYTES);
       let payload: Record<string, unknown> = {};
       if (raw.trim()) {
