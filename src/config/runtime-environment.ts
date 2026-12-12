@@ -103,6 +103,7 @@ export function assertRuntimeStartupConfiguration(
   }
 
   if (identity.runtimeEnvironment === 'PROD') {
+    resolveTrustProxyHops(env);
     if (
       !['OCI', 'LOCAL_ENCRYPTED'].includes(
         env.INTEGRATION_SECRET_VAULT_BACKEND?.trim().toUpperCase() ?? '',
@@ -167,4 +168,16 @@ export function assertRuntimeCryptoKeys(
 ): void {
   assert32ByteKey(env, 'MFA_ENCRYPTION_KEY');
   assert32ByteKey(env, 'AUTH_ACTION_TOKEN_ENCRYPTION_KEY');
+}
+
+/** Require an explicit topology choice in PROD before application creation.
+ * 0 remains valid for a directly reached backend. Correct hop topology and
+ * prevention of bypassing the configured proxy are infrastructure gates. */
+export function resolveTrustProxyHops(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.TRUST_PROXY_HOPS;
+  if (raw === undefined && resolveIronRuntimeEnvironment(env) !== 'PROD') return 0;
+  if (typeof raw !== 'string' || !/^(?:[0-9]|10)$/.test(raw.trim())) {
+    throw new Error('TRUST_PROXY_HOPS deve ser explicitamente configurado como inteiro entre 0 e 10 em PROD');
+  }
+  return Number(raw.trim());
 }
