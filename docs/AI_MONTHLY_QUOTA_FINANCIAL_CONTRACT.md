@@ -63,3 +63,6 @@ e `FMCC_IRON_CREDITS_CHECKOUT_TOKEN` secreto (mínimo de 32 caracteres) estivere
 O operador só deve habilitar após a homologação do FM Command/Cakto; o próprio FM Command
 continua validando a oferta real, a assinatura paga e `FMCC_IRON_COMMERCIAL_SALES_ENABLED`.
 Ausência de qualquer elemento resulta em `creditPurchaseStatus=NOT_CONFIGURED` e POST indisponível.
+
+## Continuidade de ciclo e concorrência (10/12/2026)
+A âncora mensal de consumo é a primeira assinatura histórica da academia; mudança de plano, adaptador ou recorrência não reinicia cota. Compatibilidade: consumo legado ainda vigente ou registrado no ciclo corrente continua contabilizado; créditos legados mantêm sua expiração original, sem rollover. Reserva e concessão novas leem entitlement, período, consumo e créditos dentro da mesma transação SERIALIZABLE. Reenvio de grant já registrado é idempotente mesmo após inativação, sem nova concessão. Sem alterar competência financeira do Command.

@@ -76,11 +76,12 @@ export class WorkoutsService {
     userGymId?: string,
     actorUserId?: string,
     options: WorkoutCreateOptions = {},
+    outerTx?: Prisma.TransactionClient,
   ) {
     const gymId = this.requireGymId(userGymId);
     if (!dto.studentId?.trim()) throw new BadRequestException('Aluno obrigatório');
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const create = async (tx: Prisma.TransactionClient) => {
         const student = await tx.student.findFirst({
           where: {
             id: dto.studentId,
@@ -281,7 +282,9 @@ export class WorkoutsService {
         }, tx);
 
         return visibleWorkout(workout);
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      };
+      return outerTx ? await create(outerTx) : await this.prisma.$transaction(create,
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2034') throw new ConflictException('Treino em conflito com outra operação; tente novamente');
@@ -295,6 +298,7 @@ export class WorkoutsService {
     userGymId: string,
     actorUserId: string,
     provenanceRequestId: string,
+    outerTx?: Prisma.TransactionClient,
   ) {
     if (!provenanceRequestId?.trim()) {
       throw new BadRequestException('Candidato AI exige requestId de proveniência');
@@ -303,7 +307,7 @@ export class WorkoutsService {
       createdByAI: true,
       status: 'PENDING_REVIEW',
       provenanceRequestId,
-    });
+    }, outerTx);
   }
 
   async findAllByStudent(studentId: string, userGymId?: string) {

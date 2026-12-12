@@ -107,3 +107,7 @@ A migração só estará totalmente concluída quando o FM Command possuir jorna
 - entitlement outbox/control-plane.
 
 Até lá, o IRON permanece fail-closed para novas mutações locais de billing FM→academia.
+
+## Fronteira de serviço — regra #317
+
+As operações financeiras legadas são limitadas no próprio service ao sandbox local descartável explícito e ao adapter determinístico INTERNAL_SANDBOX. Leitura histórica e materialização administrativa do catálogo permanecem separadas. Nenhuma operação local substitui o Command. Refund sintético verifica replay, saldo reservado e pagamento único dentro da transação serializável; dunning revalida elegibilidade do invoice e acordo na transação. Não implica homologação de provider.

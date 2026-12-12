@@ -139,7 +139,8 @@ test('AGG6 approves provisional state only for transient provider failure with r
     },
     aggregatorEligibilityCheck: {
       findFirst: async ({ where }) =>
-        where.status === 'ELIGIBLE' ? priorEligible : latestUnknown,
+        where.status === 'ELIGIBLE' ? priorEligible :
+          where.status === 'INELIGIBLE' ? null : latestUnknown,
     },
     aggregatorProvisionalDecision: {
       create: async ({ data }) => ({
@@ -362,4 +363,31 @@ test('AGG6 remains provider-neutral and outside physical AccessEvent and settlem
   assert.equal(service.includes('TransactionIsolationLevel.Serializable'), true);
   assert.equal(controller.includes("@Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION')"), true);
   assert.equal(controller.includes('gymId)'), false);
+});
+
+test('AGG6 never grants provisional access over a newer or equal-timestamp INELIGIBLE observation', async () => {
+  const now = Date.now();
+  const priorEligible = { id:'eligible', verifiedAt:new Date(now-60000), validUntil:new Date(now-30000) };
+  for (const revokedAt of [now-60000, now-45000]) {
+    let updates=0;
+    const tx={
+      aggregatorVisitAuthorization:{findFirst:async()=>deniedAuthorization(),update:async()=>{updates++;}},
+      aggregatorEligibilityCheck:{findFirst:async({where})=>{
+        if(where.status==='ELIGIBLE') return priorEligible;
+        if(where.status==='INELIGIBLE'){
+          assert.equal(where.memberId,'member-a');
+          assert.equal(where.verifiedAt.gte,priorEligible.verifiedAt);
+          return {id:'revoked',verifiedAt:new Date(revokedAt)};
+        }
+        return {id:'unknown',status:'UNKNOWN',reasonCode:'TOTALPASS_TRANSPORT_UNAVAILABLE',verifiedAt:new Date(now-1000)};
+      }},
+      aggregatorProvisionalDecision:{create:async({data})=>({id:'denied',...data})}
+    };
+    const {service,audits}=makeService(tx);
+    const result=await service.requestProvisionalAccess('visit-a','gym-a','operator-a');
+    assert.equal(result.status,'DENIED');
+    assert.equal(result.reason,'PROVISIONAL_ELIGIBILITY_REVOKED');
+    assert.equal(updates,0);
+    assert.equal(audits[0].action,'AGGREGATOR_PROVISIONAL_ACCESS_DENIED');
+  }
 });

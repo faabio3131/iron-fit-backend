@@ -32,3 +32,6 @@ A migration é aditiva e inclui FKs para Gym/User/Student, checks de scope, HTTP
 - Context Builder/Policy/Output Validator (G3);
 - endpoints mobile (G5);
 - workout candidate (G6).
+
+### Delta pós-auditoria 10/12/2026
+O trace verifica o par exato provedor/modelo primário ou fallback autorizado no perfil e versão, sem ampliar escopo. A criação de candidato usa transação externa e não permite replay de trace.

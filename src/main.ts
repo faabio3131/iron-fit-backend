@@ -1,3 +1,4 @@
+import { createHttpAdmissionMiddleware } from './common/security/http-admission';
 import { ForbiddenException, Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -49,6 +50,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
   app.setGlobalPrefix('api/v1');
   app.use(helmet());
+  app.use(createHttpAdmissionMiddleware());
   app.useBodyParser('json', { limit: '1mb' });
   app.useBodyParser('urlencoded', { limit: '256kb', extended: true });
 

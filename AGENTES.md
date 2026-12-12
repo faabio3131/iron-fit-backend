@@ -190,3 +190,53 @@ Reconciliado achado crítico C14: DTO já herda StepUpDto no baseline; gap confi
 
 ### 10/12/2026 — composição pós-auditoria em certificação
 - #336 no HEAD anterior teve 4/4 workflows SUCCESS; #175 teve 3/3 pós-merge SUCCESS. O S0 anterior usou pins históricos. As referências do S0 agora apontam para a main integrada do App #175 e para a candidata Command #242, para comprovar a composição efetiva, sem relaxar gates. O novo HEAD exige CI própria; não herda aprovação. Command #242 continua sem gate oficial aprovado. Estado vivo #243. Sem promoção, deploy ou homologação externa.
+
+### 10/12/2026 — DELTA comercial e financeiro pós-auditoria (candidata)
+- Regra #317: vocabulário aditivo e DTO/manifesto coerentes; snapshots existentes preservados e identificados como históricos quando divergentes. Trial publicado dedicado sem preço ativo; validação de exclusões inclui trial. Escritas financeiras legadas limitadas ao sandbox descartável/adapter sintético, revalidação dunning e saldo/refund serializáveis. Sem promoção ou dados físicos; CI pendente. Demais achados continuam abertos até prova de encerramento; nova revisão independente somente após fechar integralmente as correções. CURRENT #243.
+
+- Ajuste da primeira CI da candidata #337: smoke falhou exclusivamente por asserção textual histórica do sandbox após centralização do guard; substituída por teste comportamental de runtime/DB local e negativos. Adicionados testes de dunning, saldo de refund e hash de snapshot legado. S0 fixa o novo delta do Command #242. Gate anterior não é herdado; reteste obrigatório.
+
+### 10/12/2026 — DELTA de integridade de domínios
+CN7 alinha CHECK aos modos canônicos; CN6 preserva publicação certificada no commit também em mutações do conteúdo/versão; vínculo fiscal ativo externo único, mutation/audit atômicos. Regressões PostgreSQL descartáveis obrigatórias no S0, sem skips. Migration substitui CHECK sem perda de dados e recusa legado inconsistente; inventário físico e aprovação da promoção permanecem gates. Sem deploy; CURRENT #243.
+
+### 10/12/2026 — AGG6/7 e AI0 pós-auditoria
+- Provisional: recusa evidência INELIGIBLE igual/posterior à elegibilidade. Reconciliação exige evento dentro da janela autorizada. AI fallback limitado ao par/versão aprovados; perfil indisponível antes de execução; trace SUCCEEDED, candidato e audit atômicos, compensação quota quando não há commit. Regressões dirigidas, CI pendente. Sem nova auditoria independente até fechar todos os deltas. CURRENT #243.
+- Reteste AI0: fechamento de tipo no callback transacional (const configuração já validada) e adaptação dos fixtures antigos à transação externa; sem alterar asserções de segurança. CI anterior falhou TS18048, reteste integral obrigatório.
+
+### 10/12/2026 — acesso físico, delta pós-auditoria
+Pré-auth genérica sem transação de escrita; gate físico na decisão canônica, nonce/evento/audit/attempt atômicos, revogação de certificação e membership revalidadas no release. Regressões no service real com transporte sintético. Não implica homologação de catraca. CI pendente; rate limit na borda e demais achados devem ser reconciliados. CURRENT #243.
+
+- Delta quota IA (10/12/2026): âncora mensal estável na primeira assinatura; preservação de reservas/consumos legados e créditos até expiração original; leitura da autoridade e reserva/grant na mesma transação SERIALIZABLE; replay de grant existente antes de validar nova concessão. Regressões adicionadas. CI do novo HEAD obrigatória; sem recertificação independente nem deploy.
+
+### 10/12/2026 — consentimento LGPD e scanner de trial
+Consentimentos escopados à academia da sessão com ambiguidade recusada, patch parcial e audit serializável. Falha de um trial não bloqueia os demais, preservando sinal de falha e cursor. Regressões no smoke; CI pendente no novo HEAD. Sem deploy e sem nova auditoria independente. CURRENT #243.
+
+### 10/12/2026 — fechamento OAuth pós-auditoria
+Refresh/cleanup restritos ao ambiente, backoff antes de LIMIT, app/expiração e lease revalidados na persistência, sem importação OAuth tenant por CRUD genérico. Regressões dirigidas no smoke; CI pendente. Orphans de cleanup sem binding exigem reconciliação; não inferir ambiente. Sem deploy e sem nova auditoria independente. CURRENT #243.
+
+- CI do delta OAuth 047f2351: lint recusou whitespace em teste; saneado sem alterar comportamento, S0 fixa novo Command #242 com migration 0029. Reteste integral obrigatório.
+
+- 10/12/2026 — P/Q FINAL-L1-01 I6: corrigida duplicação potencial pós-timeout/ACK inválido/falha local; SENT+audit transacional, quarentena sem retry, regressões simuladas. CI e homologação física são gates distintos; sem merge/deploy e sem nova auditoria independente neste lote.
+
+- 10/12/2026 — P/Q: Backend 543bd1e 4/4 e Command 8a369af 6/6 certificados em CI. Novo delta protege fixtures B6/C11/AI MP em banco descartável autorizado; auditoria semanal exige evidência npm íntegra e bloqueia HIGH/CRITICAL. S0 fixa Command 9b1a6b06024990e76d112fc8218743072f97e4b1. Testes e CI do novo HEAD obrigatórios; sem merge/deploy ou nova auditoria independente.
+
+- 10/12/2026 — P/Q FINAL-L1-01: rate/concurrency guard de seis rotas públicas de dispositivo, DTOs limitados, regressão HTTP burst; imagem somente deps runtime (Prisma CLI explicitamente runtime, npm lock reconciliado sem troca de versão), sem seed/ts-node; deploy marker estrito e sem execução shell, checkout limpo, lock compartilhado com publicação, migrator local, imagens rollback retidas. S0 fixa Command c1d23350d616c2104cadbd23fdc5f8d2aa27b67c (migration 0030). CI do novo HEAD obrigatória; teste físico de proxy/capacidade/backup não substituído; sem merge/promoção/deploy.
+
+- 10/12/2026 — Q hardening: scoped IPv6 inválido cai no bucket desconhecido (não 500); imagem remove seed compilado além do fonte; testes shell executam parser de marcador, contenção do lock e recusa de checkout sujo. S0 fixa Command 5a6cbd20c4b8ee28355b7ac6539dcedf2bf59157 (regressão C04 alinhada à FK 0030). Sem alteração de produção; reteste integral.
+- 10/12/2026 — Reconciliação cruzada: S0 fixa Command a607df655d6489d517bfc7138b6aa05a6edd1062 (#242), um commit à frente de 5a6cbd20c4b8ee28355b7ac6539dcedf2bf59157; delta exclusivo no teste PostgreSQL C06 de rejeição de gateway incompatível pela FK 0030. Nenhuma alteração de código produtivo neste ajuste. CI do novo HEAD e certificação cruzada pendentes; sem merge, promoção ou deploy.
+
+- 11/12/2026 — recertificação integral, delta pós-auditoria: admissão física recicla somente buckets inativos já totalmente reabastecidos (sem reset de rate limit/concorrência), e indisponibilidade de driver após autorização/ACK falha fechado sem comando ou passagem fictícia. Mercado Pago lê respostas com limite de streaming, verifica cada tentativa sob o mesmo merchant, ignora apenas rejeição definitiva sem estorno e preserva ambiguidade de múltiplos candidatos relevantes. Regressões comportamentais de churn, driver indisponível, tentativa rejeitada seguida de pagamento, estorno, múltiplas liquidações, binding e tamanho. S0 fixa Command ff1c1d49f7f52976a3d40f61025a0f8fae127a2d. Gates CI e revisão independente do novo delta pendentes; sem homologação externa, merge ou deploy. CURRENT #243.
+
+- 11/12/2026 — J4 recertificação: lease CAS compartilhado por cancelamento inicial e retomada, fence por owner/validade/tenant/estado, auditoria atômica, restauração RECONCILED após rejeição e tratamento da configuração dentro do retry. Regressões de concorrência, resposta atrasada, perda de lease e recuperação; nenhum cancelamento real. CI do novo HEAD e revisão independente pendentes; CURRENT #243, sem merge/deploy.
+
+
+### 11/12/2026 — FINAL-L1-01 recertificação, delta compartilhado
+- App #176: 709f9c01acedbc081fc5e78e592ed61476ab4bf3 (isolamento de geração de sessão, refresh, logout e persistência concorrente).
+- Command #242: 04b6e1ddd2a05bbebd051872e8ca29ae0154d7c7 (binding Asaas por referência canônica; quarentena de ACK remoto sem commit local em renovação/reativação Vende; sandbox histórico restrito a banco descartável e tenant/produto configurados).
+- S0 fixa exatamente ambos os HEADs; fixture histórico recebe flag explícita e não certifica a regra #317. As CIs verdes anteriores são evidência de seus SHAs, não do novo conjunto. Auditoria de 34 blocos preservada; consolidação independente anterior expirou INCOMPLETE. Não declarar certificação ou merge antes dos gates. CURRENT #243; sem deploy.
+
+
+### 12/12/2026 — FINAL-L1-01 segurança HTTP e isolamento
+- Proteção de ingresso HTTP antes do parser/JWT/DB: limite global e por IP normalizado, limite adicional para auth/onboarding, mapas limitados, sem confiar em headers brutos. Rate limit persistente de identidade e concorrência física preservados. Processo local; controles distribuídos/edge ainda exigem evidência operacional.
+- Egress Evolution/OAuth: TLS com DNS verificado no socket real, sem redirects, sem pooled socket, sem IP local/reservado, respostas limitadas durante leitura. OAuth Meta/Google vinculado aos endpoints oficiais. Callback Evolution exige URL completa autorizada por IRON_EVOLUTION_ALLOWED_WEBHOOK_URL, caminho canônico e origem FM. Configuração externa deve ser conferida antes de habilitar/reconfigurar instâncias; sem chamada live. Stripe/Resend limitam leitura em streaming. StudentsController bloqueia tenant ausente antes do serviço (que já validava).
+- Regressões comportamentais de URL/DNS, streaming, callback, middleware, tenant. CI do novo HEAD obrigatória. Sem merge/deploy.

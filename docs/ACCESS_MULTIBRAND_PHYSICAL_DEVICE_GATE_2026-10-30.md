@@ -115,3 +115,9 @@ The internal integration fabric, API and local agent source exist. Official
 Topdata/Henry/DIMEP native SDK bindings/binaries, exact model tests,
 partner credentials and physical E2E evidence are external prerequisites.
 No real brand is declared production homologated or enabled.
+
+### Delta pós-auditoria 10/12/2026
+Scan físico autentica dispositivo antes do caminho de escrita, revalida dentro da transação serializável e aplica homologação/driver antes de gravar a decisão. Nonce, AccessEvent, audit e PhysicalAccessAttempt são atômicos. Falha física produz DENIED, não ALLOWED. Release verifica certificação/membership novamente. Dispositivo desconhecido/inativo/token inválido tem resposta indistinguível e sem escrita pré-autenticação. Sem prova de hardware real; homologação externa separada.
+
+### 10/12/2026 — controle de sobrecarga Q
+As seis rotas públicas de dispositivo compartilham um interceptor de admissão por processo, antes de qualquer chamada ao service/DB: capacidade global e por IP, concorrência, buckets limitados e expiração. Origem vem do limite trust proxy configurado, nunca de header bruto ou ID alegado. 429 com Retry-After; validação dos campos limita QR/token/nonce/assinatura. O throttle não altera nonce, autorização, homologação ou decisão física. Orçamento por réplica, sujeito a homologação de capacidade/proxy no ambiente físico; não confundir proteção de aplicação com mitigação volumétrica no provedor. Testes de concorrência e HTTP adversarial no S0.

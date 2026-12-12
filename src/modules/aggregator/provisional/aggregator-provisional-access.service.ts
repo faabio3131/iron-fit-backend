@@ -390,6 +390,28 @@ export class AggregatorProvisionalAccessService {
             });
           }
 
+          // A transient transport failure cannot override a newer explicit denial.
+          // Equal verification timestamps are ambiguous and fail closed as well.
+          const revoked = await tx.aggregatorEligibilityCheck.findFirst({
+            where: {
+              memberId: authorization.memberId,
+              status: AggregatorEligibilityStatus.INELIGIBLE,
+              verifiedAt: { gte: priorEligible.verifiedAt },
+            },
+            select: { id: true },
+          });
+          if (revoked) {
+            return this.recordDeniedDecision(tx, {
+              visitAuthorizationId: authorization.id,
+              gymId: tenantId,
+              actorUserId: operatorId,
+              policyVersion: policy.version,
+              reason: 'PROVISIONAL_ELIGIBILITY_REVOKED',
+              metadata: { ...policyMetadata, priorEligibleCheckId: priorEligible.id,
+                revokedCheckId: revoked.id, latestUnknownCheckId: latestEligibility.id },
+            });
+          }
+
           const expiresAt = new Date(
             now.getTime() + policy.maxDurationMinutes * 60_000,
           );

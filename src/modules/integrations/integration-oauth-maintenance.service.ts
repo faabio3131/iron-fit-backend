@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   IntegrationConnectionStatus,
+  IntegrationEnvironment,
   IntegrationScope,
   IntegrationSecretCleanupStatus,
 } from '@prisma/client';
@@ -14,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { newIntegrationSecretReference } from './contracts/integration-contract';
+import { IntegrationRuntimeEnvironmentService } from './runtime-environment.service';
 import {
   IntegrationOAuthProviderAdapterRegistry,
   parseOAuthAppPublicConfiguration,
@@ -79,6 +81,7 @@ export class IntegrationOAuthMaintenanceService
     private readonly audit: AuditService,
     @Inject(INTEGRATION_SECRET_VAULT)
     private readonly vault: IntegrationSecretVaultPort,
+    private readonly runtime: IntegrationRuntimeEnvironmentService,
   ) {}
 
   onModuleInit() {
@@ -149,11 +152,13 @@ export class IntegrationOAuthMaintenanceService
   }
 
   async refreshDue(limit = REFRESH_BATCH_SIZE) {
+    const environment = this.runtime.current() as IntegrationEnvironment;
     const now = new Date();
     const threshold = new Date(now.getTime() + REFRESH_AHEAD_MS);
     const rows = await this.prisma.integrationConnection.findMany({
       where: {
         scope: IntegrationScope.TENANT,
+        environment,
         authModel: 'OAUTH2',
         oauthRefreshCapable: true,
         secretRevokedAt: null,
@@ -176,6 +181,12 @@ export class IntegrationOAuthMaintenanceService
               { oauthRefreshRetryAt: { lte: now } },
             ],
           },
+          {
+            OR: [
+              { oauthRefreshLeaseUntil: null },
+              { oauthRefreshLeaseUntil: { lt: now } },
+            ],
+          },
         ],
       },
       orderBy: [{ oauthAccessExpiresAt: 'asc' }, { updatedAt: 'asc' }],
@@ -191,6 +202,7 @@ export class IntegrationOAuthMaintenanceService
   }
 
   async refreshOne(connectionId: string) {
+    const environment = this.runtime.current() as IntegrationEnvironment;
     const now = new Date();
     const threshold = new Date(now.getTime() + REFRESH_AHEAD_MS);
     const leaseOwner = randomUUID();
@@ -200,6 +212,7 @@ export class IntegrationOAuthMaintenanceService
       where: {
         id: connectionId,
         scope: IntegrationScope.TENANT,
+        environment,
         authModel: 'OAUTH2',
         oauthRefreshCapable: true,
         secretRevokedAt: null,
@@ -245,6 +258,10 @@ export class IntegrationOAuthMaintenanceService
     });
     if (
       !connection ||
+      connection.environment !== environment ||
+      connection.scope !== IntegrationScope.TENANT ||
+      (connection.status !== IntegrationConnectionStatus.ACTIVE && connection.status !== IntegrationConnectionStatus.DEGRADED) ||
+      connection.secretRevokedAt ||
       connection.oauthRefreshLeaseOwner !== leaseOwner ||
       !connection.secretReference ||
       !connection.secretVersion
@@ -274,7 +291,8 @@ export class IntegrationOAuthMaintenanceService
         this.vault.getSecret(connection.secretReference),
         this.loadBoundApp(connection),
       ]);
-      if (tenantSecret.version !== connection.secretVersion) {
+      if (tenantSecret.version !== connection.secretVersion ||
+          (tenantSecret.expiresAt && tenantSecret.expiresAt <= new Date())) {
         throw new ServiceUnavailableException(
           'Versão física do OAuth tenant diverge do estado canonico',
         );
@@ -290,8 +308,12 @@ export class IntegrationOAuthMaintenanceService
         );
       }
 
+      if (app.secretExpiresAt && app.secretExpiresAt <= new Date()) {
+        throw new ServiceUnavailableException('OAuth App global expirado');
+      }
       const appSecret = await this.vault.getSecret(app.secretReference!);
-      if (appSecret.version !== app.secretVersion) {
+      if (appSecret.version !== app.secretVersion ||
+          (appSecret.expiresAt && appSecret.expiresAt <= new Date())) {
         throw new ServiceUnavailableException(
           'Versão física do OAuth App diverge do estado canonico',
         );
@@ -324,10 +346,28 @@ export class IntegrationOAuthMaintenanceService
 
       await this.prisma.$transaction(
         async (tx) => {
+          const checkedAt = new Date();
+          const currentApp = await tx.integrationConnection.findFirst({
+            where: {
+              id: app.id, environment, scope: IntegrationScope.GLOBAL, gymId: null,
+              providerCode: connection.providerCode, authModel: 'OAUTH2',
+              status: IntegrationConnectionStatus.ACTIVE, secretRevokedAt: null,
+              secretReference: app.secretReference, secretVersion: app.secretVersion,
+              OR: [{ secretExpiresAt: null }, { secretExpiresAt: { gt: checkedAt } }],
+            },
+            select: { id: true },
+          });
+          if (!currentApp || (appSecret.expiresAt && appSecret.expiresAt <= checkedAt)) {
+            throw new ServiceUnavailableException('OAuth App mudou ou expirou durante refresh');
+          }
           const changed = await tx.integrationConnection.updateMany({
             where: {
               id: connection.id,
               scope: IntegrationScope.TENANT,
+              environment,
+              oauthAppConnectionId: app.id,
+              status: { in: [IntegrationConnectionStatus.ACTIVE, IntegrationConnectionStatus.DEGRADED] },
+              oauthRefreshLeaseUntil: { gt: checkedAt },
               secretReference: connection.secretReference,
               secretVersion: connection.secretVersion,
               secretRevokedAt: null,
@@ -431,6 +471,9 @@ export class IntegrationOAuthMaintenanceService
     const changed = await this.prisma.integrationConnection.updateMany({
       where: {
         id: connectionId,
+        environment: this.runtime.current() as IntegrationEnvironment,
+        scope: IntegrationScope.TENANT,
+        status: { in: [IntegrationConnectionStatus.ACTIVE, IntegrationConnectionStatus.DEGRADED] },
         oauthRefreshLeaseOwner: leaseOwner,
         secretRevokedAt: null,
       },
@@ -472,9 +515,19 @@ export class IntegrationOAuthMaintenanceService
   }
 
   async processPendingOAuthCleanup(limit = REFRESH_BATCH_SIZE) {
+    const environment = this.runtime.current() as IntegrationEnvironment;
+    const now = Date.now();
+    // Filter the durable backoff before LIMIT, not after it.
+    const due = (attempts: { lte?: number; equals?: number; gte?: number }, count: number) => ({
+      attempts,
+      lastAttemptAt: { lte: new Date(now - refreshBackoffMs(count)) },
+    });
     const tasks = await this.prisma.integrationSecretCleanupTask.findMany({
       where: {
         status: IntegrationSecretCleanupStatus.PENDING,
+        connection: { is: { environment } },
+        OR: [due({ lte: 1 }, 1), due({ equals: 2 }, 2), due({ equals: 3 }, 3),
+          due({ equals: 4 }, 4), due({ gte: 5 }, 5)],
         reason: {
           in: [
             OAUTH_PROVIDER_REVOKE_PENDING,
@@ -482,7 +535,7 @@ export class IntegrationOAuthMaintenanceService
           ],
         },
       },
-      orderBy: { lastAttemptAt: 'asc' },
+      orderBy: [{ lastAttemptAt: 'asc' }, { id: 'asc' }],
       take: Math.min(Math.max(limit, 1), 100),
     });
 
@@ -501,6 +554,10 @@ export class IntegrationOAuthMaintenanceService
         })
       : null;
 
+    // Missing ownership cannot be inferred from an opaque Vault reference.
+    if (!connection || connection.environment !== this.runtime.current()) {
+      return { cleanupTaskId: task.id, completed: false, reason: 'OUTSIDE_RUNTIME_OR_UNBOUND' };
+    }
     let providerRevoked = task.reason !== OAUTH_PROVIDER_REVOKE_PENDING;
 
     try {

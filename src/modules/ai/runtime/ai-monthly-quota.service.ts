@@ -52,15 +52,13 @@ export class AiMonthlyQuotaService {
     private readonly audit: AuditService,
   ) {}
 
-  async usage(tenantId: string, capability: AiCapability) {
+  async usage(tenantId: string, capability: AiCapability, db: Prisma.TransactionClient = this.prisma, now = new Date()) {
     const group = quotaGroupFor(capability);
-    const now = new Date();
-    const subscription = await this.prisma.tenantProductSubscription.findFirst({
+    const subscription = await db.tenantProductSubscription.findFirst({
       where: { gymId: tenantId, status: TenantProductSubscriptionStatus.ACTIVE,
         effectiveFrom: { lte: now }, OR: [{ effectiveUntil: null }, { effectiveUntil: { gt: now } }] },
       orderBy: { effectiveFrom: 'desc' },
       include: {
-        saasBillingAgreement: { select: { currentPeriodStart: true, currentPeriodEnd: true } },
         planVersion: { select: { version: true, productPlan: { select: { code: true } } } },
       },
     });
@@ -73,34 +71,37 @@ export class AiMonthlyQuotaService {
       // effective *existing* AI feature must still be granted by the canonical
       // resolver, including tenant-level narrowing and subscription status.
       const gateKey = group === 'WORKOUT' ? 'ai.workout_generation' : 'ai.content_recommendation';
-      const feature = await this.entitlements.resolveFeature(tenantId, gateKey);
+      const feature = await this.entitlements.resolveFeature(tenantId, gateKey, db);
       if (feature.value === true && feature.plan?.code === currentCode &&
           feature.plan.version === 1) includedAllowance = legacy[group];
     } else {
-      const resolution = await this.entitlements.resolveFeature(tenantId, FEATURE_KEY[group]);
+      const resolution = await this.entitlements.resolveFeature(tenantId, FEATURE_KEY[group], db);
       includedAllowance = typeof resolution.value === 'number' && Number.isSafeInteger(resolution.value)
         ? Math.max(0, resolution.value) : 0;
     }
-    const billing = subscription.saasBillingAgreement;
-    // Never reset consumption simply because a plan transition creates a new subscription row.
-    const firstSubscription = await this.prisma.tenantProductSubscription.findFirst({
+    // The tenant's original subscription anniversary remains stable when the
+    // paid plan, recurrence or billing adapter changes. A plan upgrade must
+    // not create a second monthly allowance.
+    const firstSubscription = await db.tenantProductSubscription.findFirst({
       where: { gymId: tenantId, effectiveFrom: { lte: now } },
       orderBy: { effectiveFrom: 'asc' },
       select: { effectiveFrom: true },
     });
-    // A YEARLY subscription has a yearly paidThrough window, but AI allowance is MONTHLY.
-    const billingActive = billing?.currentPeriodStart && billing.currentPeriodEnd
-      && billing.currentPeriodStart <= now && now < billing.currentPeriodEnd;
-    const cycle = monthlyCycle(
-      billingActive ? billing!.currentPeriodStart! : firstSubscription?.effectiveFrom ?? subscription.effectiveFrom,
-      now,
-    );
+    const cycle = monthlyCycle(firstSubscription?.effectiveFrom ?? subscription.effectiveFrom, now);
+    // Compatibility for records written under the old billing anchor: count
+    // active reservations and any consumption recorded in this canonical
+    // cycle. Preserve unexpired purchased units without extending their expiry.
+    const consumptionWindow: Prisma.AiMonthlyConsumptionWhereInput = {
+      OR: [{ periodStart: cycle.start },
+        { periodStart: { lte: now }, periodEnd: { gt: now } },
+        { createdAt: { gte: cycle.start, lt: cycle.end } }],
+    };
     const [used, purchased] = await Promise.all([
-      this.prisma.aiMonthlyConsumption.count({
-        where: { tenantId, group, periodStart: cycle.start, state: { in: ['RESERVED', 'CONSUMED'] } },
+      db.aiMonthlyConsumption.count({
+        where: { tenantId, group, ...consumptionWindow, state: { in: ['RESERVED', 'CONSUMED'] } },
       }),
-      this.prisma.aiCreditGrant.aggregate({
-        where: { tenantId, group, periodStart: cycle.start, periodEnd: cycle.end, revokedAt: null },
+      db.aiCreditGrant.aggregate({
+        where: { tenantId, group, periodStart: { lte: now }, periodEnd: { gt: now }, revokedAt: null },
         _sum: { units: true },
       }),
     ]);
@@ -114,22 +115,23 @@ export class AiMonthlyQuotaService {
   /** Serializable check-and-reserve: one commercial unit per logical request, not per provider retry. */
   async reserve(tenantId: string, capability: AiCapability, requestId: string) {
     if (!tenantId || !requestId || requestId.length > 160) return { allowed: false, code: 'AI_QUOTA_CONTEXT_INVALID' };
-    const snapshot = await this.usage(tenantId, capability);
-    if (!snapshot.periodStart || !snapshot.periodEnd || snapshot.allowance <= 0) {
-      return { allowed: false, code: 'AI_MONTHLY_QUOTA_UNAVAILABLE' };
-    }
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       try {
         return await this.prisma.$transaction(async (tx) => {
-          const identity = { tenantId, group: snapshot.group, periodStart: snapshot.periodStart!, requestId };
-          const previous = await tx.aiMonthlyConsumption.findUnique({
-            where: { tenantId_group_periodStart_requestId: identity },
+          const now = new Date();
+          const snapshot = await this.usage(tenantId, capability, tx, now);
+          if (!snapshot.periodStart || !snapshot.periodEnd || snapshot.allowance <= 0)
+            return { allowed: false, code: 'AI_MONTHLY_QUOTA_UNAVAILABLE' };
+          const identity = { tenantId, group: snapshot.group, periodStart: snapshot.periodStart, requestId };
+          const previous = await tx.aiMonthlyConsumption.findFirst({
+            where: { tenantId, group: snapshot.group, requestId, OR: [
+              { periodStart: snapshot.periodStart },
+              { periodStart: { lte: now }, periodEnd: { gt: now } },
+              { createdAt: { gte: snapshot.periodStart, lt: snapshot.periodEnd } },
+            ] },
           });
           if (previous) return { allowed: false, code: 'AI_QUOTA_REQUEST_REPLAY' };
-          const count = await tx.aiMonthlyConsumption.count({
-            where: { tenantId, group: snapshot.group, periodStart: snapshot.periodStart!, state: { in: ['RESERVED', 'CONSUMED'] } },
-          });
-          if (count >= snapshot.allowance) return { allowed: false, code: 'AI_MONTHLY_QUOTA_EXHAUSTED' };
+          if (snapshot.used >= snapshot.allowance) return { allowed: false, code: 'AI_MONTHLY_QUOTA_EXHAUSTED' };
           await tx.aiMonthlyConsumption.create({ data: {
             ...identity, periodEnd: snapshot.periodEnd!, state: 'RESERVED',
           } });
@@ -175,9 +177,6 @@ export class AiMonthlyQuotaService {
       || !input.tenantId?.trim()) {
       throw new BadRequestException('Pacote IA ou comprovação financeira inválida');
     }
-    const snapshot = await this.usage(input.tenantId, 'WORKOUT_GENERATION');
-    if (!snapshot.periodStart || !snapshot.periodEnd)
-      throw new BadRequestException('Academia sem assinatura ativa para créditos de IA');
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       try {
         return await this.prisma.$transaction(async (tx) => {
@@ -195,6 +194,9 @@ export class AiMonthlyQuotaService {
               throw new ConflictException('Referência financeira de IA já utilizada');
             return { idempotent: true, grantId: existing.id, units: existing.units };
           }
+          const snapshot = await this.usage(input.tenantId, 'WORKOUT_GENERATION', tx);
+          if (!snapshot.periodStart || !snapshot.periodEnd)
+            throw new BadRequestException('Academia sem assinatura ativa para créditos de IA');
           // Never accept settled money and then refuse the matching finite credit pack.
           // Commercial abuse/spend caps must be enforced BEFORE checkout by FM Command.
           const created = await tx.aiCreditGrant.create({ data: {

@@ -14,8 +14,8 @@ if [ ! -d "$ROOT" ]; then
 fi
 
 printf '\n== DEPLOY MARKER (read-only equivalent of deploy.sh status) ==\n'
-# DO NOT run deploy.sh status if .deployed is absent: deploy.sh itself writes
-# that file on the initial call, even in "status" mode.
+# Read the marker only. The governed deploy script no longer bootstraps a
+# deployment identity from checkout HEAD, including in status mode.
 if [ -f "$ROOT/.deployed" ]; then
   grep -E '^(BACKEND_SHA|APP_SHA)=[0-9a-f]{40}$' "$ROOT/.deployed" || true
 else

@@ -118,6 +118,8 @@ jobs:
         run: node scripts/ai-mp-db-certify.mjs
 
       - name: C11 seed DB-only secret-reference DR canary
+        env:
+          IRON_C11_DB_CERTIFY: 'true'
         run: node scripts/c11-dr-seed.mjs
 
       - name: Manager alerts committed sources and PostgreSQL isolation certification
@@ -205,7 +207,12 @@ jobs:
       - name: Smoke regression tests
         run: npm run test:smoke
 
+      - name: PostgreSQL domain invariants after migration
+        run: node --test test/post-audit-domain-invariants.e2e.mjs
+
       - name: Seed deterministic Block 6 prerequisites
+        env:
+          IRON_B6_DB_CERTIFY: 'true'
         run: node scripts/b6-e2e-seed.mjs
 
       - name: Materialize and validate canonical IRON V1 launch draft
@@ -319,7 +326,7 @@ jobs:
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: 3ed2ae9126b4b60c7f8f7197ed4d60f019aff07c
+          ref: 709f9c01acedbc081fc5e78e592ed61476ab4bf3
           path: iron-fit-app
 
       - name: Install certified IRON app dependencies
@@ -339,7 +346,7 @@ jobs:
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: 3ed2ae9126b4b60c7f8f7197ed4d60f019aff07c
+          ref: 709f9c01acedbc081fc5e78e592ed61476ab4bf3
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
@@ -461,7 +468,7 @@ jobs:
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
-          ref: 22a5395286903ed79c5b78d5293cae8615e02b17
+          ref: 53657604f21c5ee9ef3e0ef02817ec3d0aced513
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
@@ -627,6 +634,13 @@ jobs:
             node -e "require(\"./dist/src/modules/exercises/visible-exercise-video.js\")"
             test -d /app/dist/src/modules/product-entitlements
             test "$(id -un)" = node
+            test ! -d node_modules/ts-node
+            test ! -f prisma/seed.ts
+            test ! -f dist/prisma/seed.js
+            test ! -f dist/prisma/seed.js.map
+            test -x node_modules/.bin/prisma
+            node_modules/.bin/prisma --version
+            node -e "require(\"@prisma/client\");require(\"bcrypt\")"
           '
 
       - name: Build and smoke the exact candidate web image

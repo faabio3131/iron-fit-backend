@@ -6,6 +6,7 @@
 cd /opt/fm/ironfit || exit 1
 set -u
 set -o pipefail
+umask 077
 BACK_REF=${BACKEND_REF:-production}
 APP_REF=${APP_REF:-production}
 STATE=/opt/fm/ironfit/.deployed
@@ -14,15 +15,24 @@ log(){ echo "$(date -u +%FT%TZ) $*"; }
 . /opt/fm/ironfit/deploy-lib.sh || exit 2
 FAILED=/opt/fm/ironfit/.failed-sha
 
-[ -f "$STATE" ] || { echo "BACKEND_SHA=$(git -C src/backend rev-parse HEAD)" > "$STATE"; echo "APP_SHA=$(git -C src/app rev-parse HEAD)" >> "$STATE"; }
-# shellcheck disable=SC1090
-. "$STATE"
-if [ "$MODE" = status ]; then echo "backend=$BACKEND_SHA"; echo "app=$APP_SHA"; exit 0; fi
-# Serialize scheduled and operator deployments. Never run two migration/backup windows.
+case "$MODE" in run|--check|status) ;; *) log "modo invalido"; exit 2;; esac
+# A checkout is not evidence of what is deployed. Never bootstrap the marker
+# from git HEAD or execute shell text from a state file.
+read_deployed_state(){
+  [ -f "$STATE" ] && [ ! -L "$STATE" ] || return 1
+  [ "$(wc -l < "$STATE")" -eq 2 ] || return 1
+  BACKEND_SHA=$(sed -n 's/^BACKEND_SHA=\([0-9a-f]\{40\}\)$/\1/p' "$STATE")
+  APP_SHA=$(sed -n 's/^APP_SHA=\([0-9a-f]\{40\}\)$/\1/p' "$STATE")
+  [[ "$BACKEND_SHA" =~ ^[0-9a-f]{40}$ && "$APP_SHA" =~ ^[0-9a-f]{40}$ ]]
+}
+if [ "$MODE" = status ]; then
+  read_deployed_state || { log "marcador certificado ausente ou invalido"; exit 2; }
+  echo "backend=$BACKEND_SHA"; echo "app=$APP_SHA"; exit 0
+fi
+# Serialize scheduled and operator deployments, including governed plan apply.
 exec 9>.deploy.lock || exit 2
 flock -n 9 || { log "deploy concorrente; nada alterado"; exit 2; }
-# Re-read the state under the same lock.
-. "$STATE" || exit 2
+read_deployed_state || { log "marcador certificado ausente ou invalido"; exit 2; }
 
 resolve(){ # $1=dir $2=ref -> imprime SHA da ref remota ou vazio
   git -C "$1" ls-remote origin "refs/heads/$2" "$2" 2>/dev/null | head -1 | cut -f1
@@ -31,7 +41,7 @@ case "$BACK_REF" in refs/*) BR_FETCH=$BACK_REF;; *) BR_FETCH=refs/heads/$BACK_RE
 case "$APP_REF"  in refs/*) AR_FETCH=$APP_REF;;  *) AR_FETCH=refs/heads/$APP_REF;;  esac
 NB=$(git -C src/backend ls-remote origin "$BR_FETCH" | head -1 | cut -f1)
 NA=$(git -C src/app ls-remote origin "$AR_FETCH" | head -1 | cut -f1)
-[ -n "$NB" ] && [ -n "$NA" ] || { log "origem indisponivel"; exit 2; }
+[[ "$NB" =~ ^[0-9a-f]{40}$ && "$NA" =~ ^[0-9a-f]{40}$ ]] || { log "origem indisponivel ou SHA invalido"; exit 2; }
 [ ! -f .recovery-required ] || { log "recuperacao manual pendente"; exit 6; }
 [ "$(cat "$FAILED" 2>/dev/null)" != "$NB:$NA" ] || { log "release bloqueada"; exit 4; }
 CHB=0; CHA=0
@@ -68,6 +78,8 @@ for pair in "backend:$NB" "app:$NA"; do
   dir="src/${pair%%:*}"; target="${pair#*:}"
   git -C "$dir" checkout -q --detach "$target" || exit 2
   [ "$(git -C "$dir" rev-parse HEAD)" = "$target" ] || exit 2
+  DIRTY=$(git -C "$dir" status --porcelain --untracked-files=all) || exit 2
+  [ -z "$DIRTY" ] || { log "checkout $dir possui arquivos locais; build recusado"; exit 2; }
 done
 OLDENV=$(mktemp) || exit 2
 cp -p .env "$OLDENV" || exit 2
@@ -130,7 +142,7 @@ if [ $CHB = 1 ]; then
   # Mark the potentially destructive boundary BEFORE calling the migrator.
   MIGRATED=1
   log "migrations"
-  MOUT=$(docker compose run --rm --no-deps -T api npx prisma migrate deploy < /dev/null 2>&1); MRC=$?
+  MOUT=$(docker compose run --rm --no-deps -T api node_modules/.bin/prisma migrate deploy < /dev/null 2>&1); MRC=$?
   echo "$MOUT" | tail -n 4
   [ "$MRC" = 0 ] || rollback "migrations falharam"
 fi
@@ -152,5 +164,5 @@ echo "$RUNTIME" | grep -Fq "\"buildSha\":\"$NB\"" || rollback "API buildSha nao 
 STATE_TMP=$(mktemp "${STATE}.XXXXXX") || recovery_failed "estado temporario"
 printf 'BACKEND_SHA=%s\nAPP_SHA=%s\n' "$NB" "$NA" > "$STATE_TMP" && mv -f "$STATE_TMP" "$STATE" || recovery_failed "estado final"
 rm -f "$FAILED" .recovery-required "$OLDENV" || recovery_failed "limpeza do estado final"
-docker image prune -f >/dev/null 2>&1 || log "limpeza de imagens pendente"
+# Keep rollback/forensic images; image garbage collection is a separate operator action.
 log "== DEPLOY OK backend=${NB:0:7} app=${NA:0:7}"

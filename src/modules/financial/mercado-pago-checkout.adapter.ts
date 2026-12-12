@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { TenantPaymentProviderAdapterRegistry, TenantPaymentCheckoutInput, TenantPaymentCheckoutResult, TenantPaymentVerificationInput, TenantPaymentVerificationResult } from './tenant-payment-provider-adapter';
 import { ServiceUnavailableException } from '@nestjs/common';
+import { ProviderResponseTooLarge, readProviderResponse } from '../../common/security/provider-http-boundary';
 
 @Injectable()
 export class MercadoPagoCheckoutAdapter implements OnModuleInit {
@@ -11,7 +12,8 @@ export class MercadoPagoCheckoutAdapter implements OnModuleInit {
   async verifyCheckout(input: TenantPaymentVerificationInput): Promise<TenantPaymentVerificationResult> {
     // A Checkout Pro preference is not a payment. Look up the actual payment
     // under the same tenant merchant token and confirm the full amount.
-    if (!input.chargeId || input.currency !== 'BRL') {
+    if (!input.chargeId || input.currency !== 'BRL' ||
+        !Number.isSafeInteger(input.amount) || input.amount <= 0) {
       throw new ServiceUnavailableException('PAYMENT_VERIFICATION_INVALID');
     }
     const controller = new AbortController();
@@ -20,9 +22,16 @@ export class MercadoPagoCheckoutAdapter implements OnModuleInit {
     const read = async (url: string) => {
       const response = await fetch(url, { method: 'GET', headers, redirect: 'error', signal: controller.signal });
       if (!response.ok) throw new ServiceUnavailableException('PAYMENT_VERIFICATION_HTTP_' + response.status);
-      const raw = await response.text();
-      if (Buffer.byteLength(raw, 'utf8') > 65536) throw new ServiceUnavailableException('PAYMENT_VERIFICATION_TOO_LARGE');
-      try { return JSON.parse(raw) as Record<string, any>; } catch {
+      let raw: string;
+      try { raw = await readProviderResponse(response, 65536); } catch (error) {
+        if (error instanceof ProviderResponseTooLarge) throw new ServiceUnavailableException('PAYMENT_VERIFICATION_TOO_LARGE');
+        throw error;
+      }
+      try {
+        const data: unknown = JSON.parse(raw);
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('invalid response');
+        return data as Record<string, any>;
+      } catch {
         throw new ServiceUnavailableException('PAYMENT_VERIFICATION_INVALID_RESPONSE');
       }
     };
@@ -33,51 +42,62 @@ export class MercadoPagoCheckoutAdapter implements OnModuleInit {
       search.searchParams.set('criteria', 'desc');
       search.searchParams.set('limit', '50');
       const result = await read(search.toString());
-      if (!Array.isArray(result?.results) || (typeof result.paging?.total === 'number' && result.paging.total > 50)) {
+      if (!Array.isArray(result?.results) || result.results.length > 50 ||
+          (typeof result.paging?.total === 'number' &&
+            (!Number.isSafeInteger(result.paging.total) || result.paging.total !== result.results.length))) {
         throw new ServiceUnavailableException('PAYMENT_VERIFICATION_AMBIGUOUS');
       }
       const rows = result.results.filter((row: any) => row?.external_reference === input.chargeId);
       if (rows.length === 0) return { status: 'PENDING', providerPaymentRef: null, paidAt: null };
-      if (rows.length !== 1 || !/^\d{1,25}$/.test(String(rows[0].id ?? ''))) {
+      const ids: string[] = rows.map((row: any) => String(row.id ?? ''));
+      if (ids.some(id => !/^\d{1,25}$/.test(id)) || new Set(ids).size !== ids.length) {
         throw new ServiceUnavailableException('PAYMENT_VERIFICATION_AMBIGUOUS');
       }
-      const payment = await read('https://api.mercadopago.com/v1/payments/' + encodeURIComponent(String(rows[0].id)));
-      const value = payment.transaction_amount;
-      const minor = typeof value === 'number' && Number.isFinite(value) ? value * 100 : NaN;
-      if (String(payment.id) !== String(rows[0].id) ||
-          payment.external_reference !== input.chargeId ||
-          payment.currency_id !== 'BRL' ||
-          !Number.isSafeInteger(input.amount) ||
-          !Number.isFinite(minor) || Math.abs(minor - input.amount) > 0.000001) {
-        throw new ServiceUnavailableException('PAYMENT_VERIFICATION_MISMATCH');
+
+      // A failed card attempt is not a second settlement. Read every
+      // matching reference under the same merchant credential before
+      // excluding definitively rejected, non-refunded attempts. Never pick
+      // a latest/first payment or suppress competing settlements/reversals.
+      const relevant: TenantPaymentVerificationResult[] = [];
+      for (const id of ids) {
+        const payment = await read('https://api.mercadopago.com/v1/payments/' + encodeURIComponent(id));
+        const value = payment.transaction_amount;
+        const minor = typeof value === 'number' && Number.isFinite(value) ? value * 100 : NaN;
+        if (String(payment.id) !== id || payment.external_reference !== input.chargeId ||
+            payment.currency_id !== 'BRL' || !Number.isFinite(minor) ||
+            Math.abs(minor - input.amount) > 0.000001) {
+          throw new ServiceUnavailableException('PAYMENT_VERIFICATION_MISMATCH');
+        }
+        const rawRefund = payment.amount_refunded ?? 0;
+        const refundMinor = typeof rawRefund === 'number' && Number.isFinite(rawRefund)
+          ? Math.round(rawRefund * 100) : NaN;
+        if (!Number.isSafeInteger(refundMinor) || refundMinor < 0 || refundMinor > input.amount ||
+            Math.abs(refundMinor - rawRefund * 100) > 0.000001) {
+          throw new ServiceUnavailableException('PAYMENT_REFUND_AMOUNT_INVALID');
+        }
+        if (payment.status === 'rejected' && refundMinor === 0) continue;
+        if (payment.status === 'charged_back') {
+          relevant.push({ status: 'REVERSED', reversalReason: 'CHARGEBACK',
+            reversedAmount: refundMinor, providerPaymentRef: id, paidAt: null });
+        } else if (payment.status === 'refunded' || refundMinor > 0) {
+          relevant.push({ status: 'REVERSED',
+            reversalReason: refundMinor === input.amount ? 'FULL_REFUND' : 'PARTIAL_REFUND',
+            reversedAmount: refundMinor, providerPaymentRef: id, paidAt: null });
+        } else if (payment.status === 'cancelled') {
+          relevant.push({ status: 'REVERSED', reversalReason: 'CANCELLED',
+            reversedAmount: 0, providerPaymentRef: id, paidAt: null });
+        } else if (payment.status === 'approved' && payment.status_detail === 'accredited') {
+          const date = typeof payment.date_approved === 'string' ? new Date(payment.date_approved) : null;
+          relevant.push({ status: 'PAID', providerPaymentRef: id,
+            paidAt: date && !Number.isNaN(date.getTime()) ? date : null });
+        } else {
+          relevant.push({ status: 'PENDING', providerPaymentRef: id, paidAt: null });
+        }
+        if (relevant.length > 1) throw new ServiceUnavailableException('PAYMENT_VERIFICATION_AMBIGUOUS');
       }
-      const rawRefund = payment.amount_refunded ?? 0;
-      const refundMinor = typeof rawRefund === 'number' && Number.isFinite(rawRefund)
-        ? Math.round(rawRefund * 100) : NaN;
-      if (!Number.isSafeInteger(refundMinor) || refundMinor < 0 || refundMinor > input.amount ||
-          Math.abs(refundMinor - rawRefund * 100) > 0.000001) {
-        throw new ServiceUnavailableException('PAYMENT_REFUND_AMOUNT_INVALID');
-      }
-      if (payment.status === 'charged_back') {
-        return { status: 'REVERSED', reversalReason: 'CHARGEBACK',
-          reversedAmount: refundMinor, providerPaymentRef: String(payment.id), paidAt: null };
-      }
-      if (payment.status === 'refunded' || refundMinor > 0) {
-        return {
-          status: 'REVERSED',
-          reversalReason: refundMinor === input.amount ? 'FULL_REFUND' : 'PARTIAL_REFUND',
-          reversedAmount: refundMinor, providerPaymentRef: String(payment.id), paidAt: null,
-        };
-      }
-      if (payment.status === 'cancelled') {
-        return { status: 'REVERSED', reversalReason: 'CANCELLED',
-          reversedAmount: 0, providerPaymentRef: String(payment.id), paidAt: null };
-      }
-      if (payment.status === 'approved' && payment.status_detail === 'accredited') {
-        const date = typeof payment.date_approved === 'string' ? new Date(payment.date_approved) : null;
-        return { status: 'PAID', providerPaymentRef: String(payment.id), paidAt: date && !Number.isNaN(date.getTime()) ? date : null };
-      }
-      return { status: 'PENDING', providerPaymentRef: String(payment.id), paidAt: null };
+      return relevant[0] ?? {
+        status: 'PENDING', providerPaymentRef: ids.length === 1 ? ids[0] : null, paidAt: null,
+      };
     } catch (error) {
       if (error instanceof ServiceUnavailableException) throw error;
       throw new ServiceUnavailableException('PAYMENT_VERIFICATION_UNAVAILABLE');
@@ -107,8 +127,11 @@ export class MercadoPagoCheckoutAdapter implements OnModuleInit {
         }),
       });
       if (!response.ok) throw new ServiceUnavailableException('PAYMENT_PROVIDER_HTTP_' + response.status);
-      const raw = await response.text();
-      if (Buffer.byteLength(raw) > 65536) throw new ServiceUnavailableException('PAYMENT_RESPONSE_TOO_LARGE');
+      let raw: string;
+      try { raw = await readProviderResponse(response, 65536); } catch (error) {
+        if (error instanceof ProviderResponseTooLarge) throw new ServiceUnavailableException('PAYMENT_RESPONSE_TOO_LARGE');
+        throw error;
+      }
       let result: unknown;
       try { result = JSON.parse(raw); } catch { throw new ServiceUnavailableException('PAYMENT_RESPONSE_INVALID'); }
       const data = result as { id?: unknown; init_point?: unknown };

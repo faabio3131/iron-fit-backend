@@ -185,9 +185,9 @@ test('J2 fiscal scope binding is tenant-derived, environment-scoped and step-up 
     audits: [],
   };
   let current = null;
-  const service = new FiscalScopeBindingService(
-    {
+  const db = {
       fiscalScopeBinding: {
+        findFirst: async () => null,
         findUnique: async () => current,
         upsert: async ({ create, update }) => {
           calls.upserts.push({ create, update });
@@ -200,7 +200,12 @@ test('J2 fiscal scope binding is tenant-derived, environment-scoped and step-up 
           return current;
         },
       },
-    },
+  };
+  const service = new FiscalScopeBindingService(
+    { ...db, $transaction: async (fn, options) => {
+      assert.equal(options.isolationLevel,'Serializable');
+      return fn(db);
+    }},
     { current: () => 'HOMOLOG' },
     {
       assertStepUp: async (...args) => {
@@ -473,4 +478,14 @@ test('J3 source keeps fiscal workload secret out of schema, migration and public
   assert.match(bootstrap, /providerCode: 'fm-fiscal-core'/);
   assert.match(bootstrap, /capabilities: \['fiscal\.bridge'\]/);
   assert.match(docs, /BLOCKED_EXTERNAL/);
+});
+
+test('fiscal binding rejects a second active gym in the same external scope before writes', async () => {
+  const current={id:'binding-a',gymId:'gym-a',environment:'HOMOLOG',active:true,externalTenantId:'external',externalUnitId:'unit'};
+  const db={fiscalScopeBinding:{findFirst:async()=>({id:'other'}),findUnique:async()=>current,
+    upsert:async()=>{throw new Error('MUST_NOT_WRITE')}}};
+  const service=new FiscalScopeBindingService({...db,$transaction:async(fn)=>fn(db)},
+    {current:()=> 'HOMOLOG'},{assertStepUp:async()=>{}},{record:async()=>{throw new Error('MUST_NOT_AUDIT')}});
+  await assert.rejects(service.upsert('gym-a','owner',{externalTenantId:'external',externalUnitId:'unit'}), /já vinculado/);
+  await assert.rejects(service.resolve('gym-a'), /ambíguo/);
 });

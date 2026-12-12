@@ -33,6 +33,22 @@ import {
 } from './dto/commercial-launch.dto';
 
 const SERIALIZABLE_ATTEMPTS = 3;
+const COMMAND_CHANGE_POLICY = {
+  billingAuthority: 'FM_COMMAND',
+  provider: 'CAKTO',
+  rule: 317,
+  upgradePolicy: CommercialUpgradePolicy.FM_COMMAND_CAKTO_FULL_UPGRADE_AT_RENEWAL,
+  downgradePolicy: CommercialDowngradePolicy.NOT_AVAILABLE_V1,
+  renewalWindowDays: 5,
+  sameIntervalOnly: true,
+  chargeFullPrice: true,
+  activateOnlyAfterVerifiedPayment: true,
+} as const;
+
+function currentChangePolicy(policy: { upgradePolicy?: string | null; downgradePolicy?: string | null } | null | undefined): boolean {
+  return policy?.upgradePolicy === COMMAND_CHANGE_POLICY.upgradePolicy &&
+    policy?.downgradePolicy === COMMAND_CHANGE_POLICY.downgradePolicy;
+}
 
 type LaunchDb = PrismaService | Prisma.TransactionClient;
 
@@ -352,6 +368,21 @@ export class CommercialLaunchService {
     });
   }
 
+  private async requireDedicatedTrialVersion(planVersionId: string, db: LaunchDb) {
+    const version = await db.productPlanVersion.findUnique({ where: { id: planVersionId } });
+    if (!version || version.status !== ProductPlanVersionStatus.PUBLISHED) {
+      throw new ConflictException('Plano de trial exige versão PUBLISHED');
+    }
+    const billable = await db.saasPlanPrice.findMany({
+      where: { planVersionId, active: true },
+      select: { id: true },
+      take: 1,
+    });
+    if (billable.length !== 0) {
+      throw new ConflictException('Plano de trial não pode ser uma versão comercial com preço ativo');
+    }
+  }
+
   async setPolicy(
     matrixId: string,
     dto: SetCommercialLaunchPolicyDto,
@@ -369,22 +400,15 @@ export class CommercialLaunchService {
       );
     }
 
-    if (dto.trialPlanVersionId) {
-      const trialVersion = await this.prisma.productPlanVersion.findUnique({
-        where: { id: dto.trialPlanVersionId },
-      });
-      if (
-        !trialVersion ||
-        trialVersion.status !== ProductPlanVersionStatus.PUBLISHED
-      ) {
-        throw new ConflictException(
-          'Plano de trial exige versão PUBLISHED',
-        );
-      }
+    if (!currentChangePolicy(dto)) {
+      throw new ConflictException('Política de mudança comercial deve seguir FM Command / regra #317');
     }
 
     return this.serializable(async (tx) => {
       await this.requireDraft(matrixId, tx);
+      if (dto.trialPlanVersionId) {
+        await this.requireDedicatedTrialVersion(dto.trialPlanVersionId, tx);
+      }
       const previous = await tx.commercialLaunchPolicy.findUnique({
         where: { matrixId },
       });
@@ -621,6 +645,10 @@ export class CommercialLaunchService {
       );
     }
 
+    if (!currentChangePolicy(matrix.policy)) {
+      throw new ConflictException('Política de mudança comercial deve seguir FM Command / regra #317');
+    }
+
     if (matrix.offerings.length === 0) {
       throw new ConflictException(
         'Launch exige ao menos um offering de plano/preco',
@@ -651,17 +679,10 @@ export class CommercialLaunchService {
       ) {
         throw new ConflictException('Trial habilitado esta incompleto');
       }
-      const trialVersion = await db.productPlanVersion.findUnique({
-        where: { id: matrix.policy.trialPlanVersionId },
-      });
-      if (
-        !trialVersion ||
-        trialVersion.status !== ProductPlanVersionStatus.PUBLISHED
-      ) {
-        throw new ConflictException(
-          'Versão do plano de trial não esta PUBLISHED',
-        );
+      if (matrix.offerings.some((offering) => offering.planVersionId === matrix.policy!.trialPlanVersionId)) {
+        throw new ConflictException('Plano de trial não pode ser uma versão comercial do offering');
       }
+      await this.requireDedicatedTrialVersion(matrix.policy.trialPlanVersionId, db);
     }
 
     const planVersionIds = [
@@ -681,9 +702,15 @@ export class CommercialLaunchService {
         this.entitlementOpen(value),
       );
 
+      // An OUT/EXTERNAL_BLOCKER capability must also be closed in the dedicated trial.
+      const trialOpen = item.decision !== CommercialLaunchDecision.LAUNCH && matrix.policy.trialEnabled
+        ? (await db.productPlanEntitlement.findMany({
+            where: { planVersionId: matrix.policy.trialPlanVersionId!, featureKey: item.featureKey },
+          })).some((value) => this.entitlementOpen(value))
+        : false;
       if (
         item.decision !== CommercialLaunchDecision.LAUNCH &&
-        anyOpen
+        (anyOpen || trialOpen)
       ) {
         throw new ConflictException(
           item.itemKey +
@@ -819,6 +846,9 @@ export class CommercialLaunchService {
       approvedAt: matrix.approvedAt,
       approvedByUserId: matrix.approvedByUserId,
       integrity: 'PASS' as const,
+      // The persisted policy remains the immutable, hash-verified historical snapshot.
+      commercialChangeAuthority: COMMAND_CHANGE_POLICY,
+      snapshotChangePolicyCurrent: currentChangePolicy(expanded.snapshot.policy),
     };
   }
 }

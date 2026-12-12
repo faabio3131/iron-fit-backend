@@ -1,3 +1,4 @@
+import { requireOAuthProviderEndpoint } from '../../common/security/provider-http-boundary';
 import {
   BadRequestException,
   ConflictException,
@@ -152,10 +153,9 @@ export class IntegrationOAuthCoreService {
       throw new ServiceUnavailableException('OAuth clientId global inválido');
     }
 
-    const authorizationEndpoint = httpsUrl(
-      raw.authorizationEndpoint,
-      'OAuth authorizationEndpoint',
-    );
+    let authorizationEndpoint: string;
+    try { authorizationEndpoint = requireOAuthProviderEndpoint(raw.authorizationEndpoint, connection.providerCode, 'authorize'); }
+    catch { throw new ServiceUnavailableException('OAuth authorizationEndpoint não autorizado'); }
     const redirectUris = stringArray(raw.redirectUris, 'OAuth redirectUris').map(
       (value) => httpsUrl(value, 'OAuth redirectUri'),
     );

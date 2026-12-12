@@ -21,23 +21,24 @@ function harness(allowance = 2, options = {}) {
       productPlan: { code: options.planCode ?? 'IRON_B6_BASIC' },
     },
   };
-  const count = async ({ where }) => rows.filter((r) =>
-    r.tenantId === where.tenantId && r.group === where.group &&
-    r.periodStart.getTime() === where.periodStart.getTime() &&
-    where.state.in.includes(r.state)).length;
+  const firstSubscription = { effectiveFrom: subscription.effectiveFrom };
+  const match = (r, w) => Object.entries(w).every(([k,v]) => {
+    if(k === 'OR') return v.some(clause => match(r,clause));
+    if(v instanceof Date) return r[k]?.getTime() === v.getTime();
+    if(v && typeof v === 'object') return Object.entries(v).every(([op,x]) => op==='in' ? x.includes(r[k]) : op==='gte' ? r[k]>=x : op==='lte' ? r[k]<=x : op==='gt' ? r[k]>x : op==='lt' ? r[k]<x : false);
+    return r[k] === v;
+  });
+  const count = async ({ where }) => rows.filter(r=>match(r,where)).length;
   const revocations = [];
   const tx = {
+    tenantProductSubscription: { findFirst: async ({orderBy}) => orderBy.effectiveFrom==='asc' ? firstSubscription : options.inactive ? null : subscription },
     aiCreditRevocation: {
       findUnique: async ({where}) => revocations.find(r => r.sourceInvoiceId === where.sourceInvoiceId) ?? null,
       create: async ({data}) => { revocations.push(data); return data; },
     },
     aiCreditGrant: {
       findUnique: async ({ where }) => grants.find(g => g.sourceInvoiceId === where.sourceInvoiceId) ?? null,
-      aggregate: async ({ where }) => ({ _sum: { units: grants.filter(g =>
-        g.tenantId === where.tenantId && g.group === where.group &&
-        g.periodStart.getTime() === where.periodStart.getTime() &&
-        g.periodEnd.getTime() === where.periodEnd.getTime() && g.revokedAt === null
-      ).reduce((sum,g) => sum+g.units, 0) } }),
+      aggregate: async ({ where }) => ({ _sum: { units: grants.filter(g=>match(g,where)).reduce((sum,g) => sum+g.units, 0) } }),
       create: async ({ data }) => {
         const row = { ...data, id: 'grant-' + (grants.length + 1), revokedAt: null };
         grants.push(row); return row;
@@ -50,24 +51,14 @@ function harness(allowance = 2, options = {}) {
     },
     aiMonthlyConsumption: {
       count,
-      findUnique: async ({ where }) => rows.find(r =>
-        r.tenantId === where.tenantId_group_periodStart_requestId.tenantId &&
-        r.group === where.tenantId_group_periodStart_requestId.group &&
-        r.requestId === where.tenantId_group_periodStart_requestId.requestId &&
-        r.periodStart.getTime() === where.tenantId_group_periodStart_requestId.periodStart.getTime()) ?? null,
-      create: async ({ data }) => { rows.push({...data}); return data; },
+      findFirst: async ({ where }) => rows.find(r=>match(r,where)) ?? null,
+      create: async ({ data }) => { rows.push({...data,createdAt:new Date()}); return data; },
     }
   };
   const grants = [];
   const prisma = {
-    tenantProductSubscription: { findFirst: async () => subscription },
-    aiCreditGrant: {
-      aggregate: async ({ where }) => ({ _sum: { units: grants.filter(g =>
-        g.tenantId === where.tenantId && g.group === where.group &&
-        g.periodStart.getTime() === where.periodStart.getTime() &&
-        g.periodEnd.getTime() === where.periodEnd.getTime() && g.revokedAt === null
-      ).reduce((sum,g) => sum+g.units, 0) } }),
-    },
+    tenantProductSubscription: tx.tenantProductSubscription,
+    aiCreditGrant: tx.aiCreditGrant,
     aiMonthlyConsumption: {
       count,
       updateMany: async ({ where, data }) => {
@@ -100,7 +91,7 @@ function harness(allowance = 2, options = {}) {
   const audits = [];
   return {
     service: new AiMonthlyQuotaService(prisma, entitlements, { record: async record => audits.push(record) }),
-    rows, grants, audits,
+    rows, grants, audits, subscription,
   };
 }
 
@@ -199,4 +190,33 @@ test('legacy fallback is not an entitlement escalation or a path to unlimited AI
   // A forged commercial SKU also cannot claim legacy V1 allowance.
   const commercial=harness(0,{planCode:'IRON_START',version:1});
   assert.equal((await commercial.service.usage('gym-a','WORKOUT_GENERATION')).allowance,0);
+});
+
+test('plan transition retains the original cycle and existing reservations and paid packs',async()=>{
+  const {service,rows,grants,subscription}=harness(2);
+  const initial=await service.usage('gym-a','WORKOUT_GENERATION');
+  const now=new Date();
+  const legacyStart=new Date(now.getTime()-86400000);
+  const legacyEnd=new Date(now.getTime()+86400000);
+  rows.push({tenantId:'gym-a',group:'WORKOUT',periodStart:legacyStart,periodEnd:legacyEnd,requestId:'legacy',state:'CONSUMED',createdAt:legacyStart});
+  grants.push({tenantId:'gym-a',group:'WORKOUT',periodStart:legacyStart,periodEnd:legacyEnd,units:100,revokedAt:null});
+  subscription.effectiveFrom=now;
+  subscription.saasBillingAgreement={currentPeriodStart:now,currentPeriodEnd:new Date(now.getTime()+86400000*365)};
+  const after=await service.usage('gym-a','WORKOUT_GENERATION');
+  assert.equal(+after.periodStart,+initial.periodStart);
+  assert.equal(after.used,1);
+  assert.equal(after.extraAllowance,100);
+  assert.equal((await service.reserve('gym-a','WORKOUT_GENERATION','legacy')).code,'AI_QUOTA_REQUEST_REPLAY');
+  const expired=await service.usage('gym-a','WORKOUT_GENERATION',undefined,new Date(+legacyEnd+1));
+  assert.equal(expired.extraAllowance,0,'legacy grant must expire at its original date');
+});
+
+test('paid grant replay remains idempotent after subscription becomes inactive',async()=>{
+  const options={};const {service}=harness(2,options);
+  const payload={tenantId:'gym-a',sourceInvoiceId:'fmcc:invoice-456',packageCode:'IRON_AI_WORKOUT_100',paymentStatus:'PAID'};
+  const first=await service.grantPaidWorkoutPack(payload);
+  options.inactive=true;
+  const replay=await service.grantPaidWorkoutPack(payload);
+  assert.equal(replay.idempotent,true);assert.equal(replay.grantId,first.grantId);
+  await assert.rejects(()=>service.grantPaidWorkoutPack({...payload,sourceInvoiceId:'fmcc:invoice-789'}),/assinatura ativa/);
 });

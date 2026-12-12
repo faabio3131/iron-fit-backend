@@ -234,6 +234,9 @@ function cancellationFixture({
   cancellationStatus = 'accepted',
   queryStatus = 'cancelled',
   cancellationError = null,
+  resolveError = null,
+  auditError = null,
+  onPost = null,
 } = {}) {
   let row =
     initialRow ??
@@ -248,6 +251,18 @@ function cancellationFixture({
   const posts = [];
   const audits = [];
   const stepUps = [];
+  const matches = (where) => Object.entries(where).every(([key,value]) => {
+    if (key === 'AND') return value.every(matches);
+    if (key === 'OR') return value.some(matches);
+    const actual = row[key];
+    if (value instanceof Date) return actual instanceof Date && +actual === +value;
+    if (value && typeof value === 'object') {
+      if ('lte' in value) return actual instanceof Date && +actual <= +value.lte;
+      if ('gt' in value) return actual instanceof Date && +actual > +value.gt;
+      throw Error('Unexpected condition '+key);
+    }
+    return actual === value;
+  });
 
   const prisma = {
     fiscalHandoff: {
@@ -255,19 +270,27 @@ function cancellationFixture({
         if (where.id !== row.id || where.gymId !== row.gymId) return null;
         return { ...row };
       },
-      findMany: async () =>
-        row.status === 'CANCELLATION_PENDING' ? [{ ...row }] : [],
-      updateMany: async ({ data }) => {
+      findMany: async ({where}) => matches(where) ? [{...row}] : [],
+      updateMany: async ({ where, data }) => {
+        if (!matches(where)) return {count:0};
         writes.push(data);
-        row = { ...row, ...data, updatedAt: new Date() };
-        return { count: 1 };
+        const patch={...data};
+        if(patch.attemptCount?.increment) patch.attemptCount=row.attemptCount+patch.attemptCount.increment;
+        row = {...row,...patch,updatedAt:new Date()};
+        return {count:1};
       },
     },
+  };
+  prisma.$transaction=async operation=>{
+    const previous={...row},length=writes.length,auditLength=audits.length;
+    try{return await operation(prisma);}
+    catch(error){row=previous;writes.length=length;audits.length=auditLength;throw error;}
   };
 
   const http = {
     post: async (path, body, _context, correlationId, idempotencyKey) => {
       posts.push({ path, body, correlationId, idempotencyKey });
+      if(onPost) await onPost(path,row);
       if (path === '/v1/cancellations') {
         if (cancellationError) throw cancellationError;
         return {
@@ -332,14 +355,15 @@ function cancellationFixture({
       },
     },
     {
-      resolveBridgeContext: async () => ({
-        connectionId: 'fiscal-global-a',
-        context: context(),
-      }),
+      resolveBridgeContext: async () => {
+        if(resolveError) throw resolveError;
+        return {connectionId:'fiscal-global-a',context:context()};
+      },
     },
     http,
     {
       record: async (record) => {
+        if(auditError) throw auditError;
         audits.push(record);
       },
     },
@@ -488,4 +512,86 @@ test('J4 source persists only bounded lifecycle metadata and remains externally 
     /\/v1\/issuances[\s\S]*resumeCancellation/,
   );
   assert.match(docs, /BLOCKED_EXTERNAL/);
+});
+
+function pendingCancellation(overrides={}) {
+  return baseRow({
+    status:'CANCELLATION_PENDING',providerDocumentId:'doc-a',
+    providerAccessKey:'1'.repeat(44),providerProtocolReference:'authorization-protocol-a',
+    cancellationJustification:'Cancelamento solicitado pelo responsável da academia.',
+    ...overrides,
+  });
+}
+test('J4 concurrent cancellation resumptions claim once and emit one atomic cancellation audit',async()=>{
+  const fx=cancellationFixture({initialRow:pendingCancellation()});
+  const results=await Promise.all([fx.service.resumeCancellations(),fx.service.resumeCancellations()]);
+  assert.equal(results.reduce((n,r)=>n+r.cancelled,0),1);
+  assert.equal(fx.posts.filter(p=>p.path==='/v1/queries').length,1);
+  assert.equal(fx.audits.filter(a=>a.action==='FISCAL_DOCUMENT_CANCELLED').length,1);
+  assert.equal(fx.getRow().status,'CANCELLED');
+  assert.equal(fx.getRow().dispatchLeaseOwner,null);
+});
+test('J4 stale response cannot regress a newer terminal state or produce an audit',async()=>{
+  const fx=cancellationFixture({initialRow:pendingCancellation(),queryStatus:'not_found',
+    onPost:async(path,row)=>{
+      if(path==='/v1/queries'){
+        row.status='CANCELLED';row.dispatchLeaseOwner=null;row.dispatchLeaseUntil=null;
+      }
+    }});
+  const result=await fx.service.resumeCancellations();
+  assert.equal(result.cancelled,0);
+  assert.equal(fx.getRow().status,'CANCELLED');
+  assert.equal(fx.audits.length,0);
+});
+test('J4 lost lease after query prevents another external cancellation request',async()=>{
+  const fx=cancellationFixture({initialRow:pendingCancellation(),queryStatus:'authorized',
+    onPost:async(path,row)=>{
+      if(path==='/v1/queries'){
+        row.dispatchLeaseOwner='new-owner';row.dispatchLeaseUntil=new Date(Date.now()+120000);
+      }
+    }});
+  assert.deepEqual(await fx.service.resumeCancellations(),{scanned:1,cancelled:0});
+  assert.deepEqual(fx.posts.map(p=>p.path),['/v1/queries']);
+  assert.equal(fx.getRow().dispatchLeaseOwner,'new-owner');
+  assert.equal(fx.audits.length,0);
+});
+test('J4 rejected resumed cancellation preserves reconciled evidence',async()=>{
+  const reconciledAt=new Date('2026-09-28T12:10:00Z');
+  const fx=cancellationFixture({initialRow:pendingCancellation({reconciledAt}),
+    queryStatus:'authorized',cancellationStatus:'rejected'});
+  assert.deepEqual(await fx.service.resumeCancellations(),{scanned:1,cancelled:0});
+  assert.equal(fx.getRow().status,'RECONCILED');
+  assert.equal(+fx.getRow().reconciledAt,+reconciledAt);
+  assert.equal(fx.getRow().dispatchLeaseOwner,null);
+  assert.equal(fx.getRow().cancellationRejectionCode,'WINDOW_EXPIRED');
+});
+test('J4 tenant configuration failure releases only its lease and schedules recovery',async()=>{
+  const fx=cancellationFixture({initialRow:pendingCancellation(),resolveError:new Error('configuration unavailable')});
+  assert.deepEqual(await fx.service.resumeCancellations(),{scanned:1,cancelled:0});
+  assert.equal(fx.posts.length,0);
+  assert.equal(fx.getRow().status,'CANCELLATION_PENDING');
+  assert.equal(fx.getRow().dispatchLeaseOwner,null);
+  assert.ok(fx.getRow().nextAttemptAt instanceof Date);
+});
+test('J4 direct cancellation reserves a lease before provider I/O, excluding the resume worker',async()=>{
+  let fx;
+  fx=cancellationFixture({onPost:async(path)=>{
+    if(path==='/v1/cancellations') assert.deepEqual(await fx.service.resumeCancellations(),{scanned:0,cancelled:0});
+  }});
+  const result=await fx.service.requestCancellation('fiscal-a','gym-a','owner-a',{
+    justification:'Cancelamento solicitado pelo responsável da academia.',currentPassword:'OwnerPassword123!',
+  });
+  assert.equal(result.status,'CANCELLATION_PENDING');
+  assert.equal(fx.posts.length,1);
+  assert.equal(fx.getRow().dispatchLeaseOwner,null);
+});
+
+test('J4 audit failure rolls back cancellation and reschedules without a false success',async()=>{
+  const fx=cancellationFixture({initialRow:pendingCancellation(),auditError:new Error('audit unavailable')});
+  assert.deepEqual(await fx.service.resumeCancellations(),{scanned:1,cancelled:0});
+  assert.equal(fx.getRow().status,'CANCELLATION_PENDING');
+  assert.equal(fx.getRow().cancelledAt,null);
+  assert.equal(fx.getRow().dispatchLeaseOwner,null);
+  assert.ok(fx.getRow().nextAttemptAt instanceof Date);
+  assert.equal(fx.audits.length,0);
 });

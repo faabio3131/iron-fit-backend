@@ -108,7 +108,9 @@ test('I4 refresh coordinator acquires lease, rotates Vault reference and clears 
       assert.equal(options.isolationLevel, 'Serializable');
       return callback({
         integrationConnection: {
-          updateMany: async ({ data }) => {
+          findFirst: async ({ where }) => { assert.equal(where.environment, 'HOMOLOG'); assert.equal(where.secretVersion, app.secretVersion); return { id: app.id }; },
+          updateMany: async ({ where, data }) => {
+            assert.equal(where.environment, 'HOMOLOG'); assert.ok(where.oauthRefreshLeaseUntil.gt instanceof Date);
             persistedData = data;
             return { count: 1 };
           },
@@ -151,6 +153,7 @@ test('I4 refresh coordinator acquires lease, rotates Vault reference and clears 
     adapters,
     audit,
     vault,
+    { current: () => 'HOMOLOG' },
   );
 
   const result = await service.refreshOne(base.id);
@@ -198,6 +201,7 @@ test('I4 concurrent refresh that cannot acquire lease exits without touching pro
     },
     { record: async () => undefined },
     {},
+    { current: () => 'HOMOLOG' },
   );
 
   const result = await service.refreshOne('connection-a');
@@ -250,6 +254,7 @@ test('I4 failed provider refresh releases lease and schedules governed retry', a
           ? { value: bundle(), version: 1, expiresAt: null }
           : { value: 'global-client-secret', version: 2, expiresAt: null },
     },
+    { current: () => 'HOMOLOG' },
   );
 
   const result = await service.refreshOne(base.id);
@@ -398,4 +403,55 @@ test('I4/I8 persistence and admin path are token-free and OAuth-aware', async ()
   assert.match(adminService, /oauthLifecycle\.disconnect/);
   assert.match(maintenance, /oauthRefreshLeaseOwner/);
   assert.match(maintenance, /Serializable/);
+});
+
+test('OAuth refresh and cleanup admit only current environment, filter due before limit and recheck ownership', async () => {
+  const scope = { current: () => 'HOMOLOG' };
+  const now = Date.now();
+  const stale = {id:'old-backoff',integrationConnectionId:'h',secretReference:'fixture-old',reason:'OAUTH_REFRESH_OLD_REFERENCE',attempts:5,lastAttemptAt:new Date(now-5*3600000)};
+  const due = {id:'due',integrationConnectionId:'h',secretReference:'fixture-due',reason:'OAUTH_REFRESH_OLD_REFERENCE',attempts:1,lastAttemptAt:new Date(now-120000)};
+  const other = {...due,id:'foreign',integrationConnectionId:'p',secretReference:'fixture-foreign'};
+  const revoked = [], writes = [];
+  const records = {h:tenantConnection({id:'h'}),p:tenantConnection({id:'p',environment:'PROD'})};
+  const prisma = {
+    integrationConnection:{
+      findMany:async ({where})=>{assert.equal(where.environment,'HOMOLOG');assert.ok(where.AND.some(x=>x.OR.some(y=>Object.hasOwn(y,'oauthRefreshLeaseUntil'))));return [];},
+      updateMany:async({where})=>{assert.equal(where.environment,'HOMOLOG');return {count:0};},
+      findUnique:async({where})=>records[where.id],
+    },
+    integrationSecretCleanupTask:{
+      findMany:async({where,take})=>{
+        assert.deepEqual(where.connection,{is:{environment:'HOMOLOG'}});
+        const selected=[stale,due,other].filter(row=>records[row.integrationConnectionId].environment===where.connection.is.environment && where.OR.some(clause=>{
+          const f=clause.attempts;
+          return (f.lte===undefined||row.attempts<=f.lte)&&(f.gte===undefined||row.attempts>=f.gte)&&(f.equals===undefined||row.attempts===f.equals)&&row.lastAttemptAt<=clause.lastAttemptAt.lte;
+        })).slice(0,take);
+        assert.deepEqual(selected.map(row=>row.id),['due']);
+        return selected;
+      },
+      updateMany:async({where})=>{writes.push(where.id);return {count:1};},
+    },
+  };
+  const service=new IntegrationOAuthMaintenanceService(prisma,{require:()=>{throw Error('unexpected provider')}},{},{revokeSecret:async ref=>revoked.push(ref)},scope);
+  assert.deepEqual(await service.refreshDue(),[]);
+  assert.equal((await service.refreshOne('p')).refreshed,false);
+  assert.equal((await service.processPendingOAuthCleanup(1))[0].completed,true);
+  assert.deepEqual(revoked,['fixture-due']);
+  assert.deepEqual(writes,['due']);
+  assert.equal((await service.processCleanupTask(other)).reason,'OUTSIDE_RUNTIME_OR_UNBOUND');
+  assert.equal(revoked.length,1);
+});
+test('OAuth refresh rejects expired app before provider I/O and never activates a revoked or foreign row', async()=>{
+  for (const mode of ['expired','foreign','revoked']) {
+    const base=tenantConnection(mode==='foreign'?{environment:'PROD'}:mode==='revoked'?{status:'DISCONNECTED',secretRevokedAt:new Date()}:{});
+    const app={...appConnection(),secretExpiresAt:new Date(Date.now()-1000)};
+    let owner;let called=0;
+    const prisma={integrationConnection:{
+      updateMany:async({data,where})=>{assert.equal(where.environment,'HOMOLOG');if(data.oauthRefreshLeaseOwner)owner=data.oauthRefreshLeaseOwner;return {count:1};},
+      findUnique:async({where})=>where.id===base.id?{...base,oauthRefreshLeaseOwner:owner}:app,
+    }};
+    const svc=new IntegrationOAuthMaintenanceService(prisma,{require:()=>({refresh:async()=>{called++;throw Error('unexpected refresh')}})},{record:async()=>{}},{getSecret:async()=>({value:bundle(),version:1})},{current:()=> 'HOMOLOG'});
+    assert.equal((await svc.refreshOne(base.id)).refreshed,false);
+    assert.equal(called,0);
+  }
 });

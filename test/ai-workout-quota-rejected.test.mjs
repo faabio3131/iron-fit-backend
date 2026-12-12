@@ -91,7 +91,7 @@ test('both rejected workout branches pass original provider reservation period t
      releaseRejectedWorkout:async(...args)=>{released.push(args);},
    };
    const service=new AiWorkoutCandidateService(
-     {},
+     {aiExecutionTrace:{findUnique:async()=>null}},
      {assertAllowed:async()=>{}},
      {buildWorkoutGenerationContext:async()=>({})},
      {sanitize:value=>value},

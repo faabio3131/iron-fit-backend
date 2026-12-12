@@ -210,3 +210,19 @@ test('C6/C8 source keeps environment server-derived and cleanup reference outsid
   assert.match(helper, /entityId: task\.id/);
   assert.doesNotMatch(helper, /entityId: reference/);
 });
+
+test('tenant OAuth cannot be imported, rotated or replaced through generic credential administration',async()=>{
+  const {IntegrationCredentialAdminService}=require('../dist/src/modules/integrations/integration-credential-admin.service.js');
+  const scope={scope:'TENANT',gymId:'gym-a'};
+  let writes=0;
+  const service=new IntegrationCredentialAdminService(...args({
+    prisma:{integrationConnection:{findFirst:async()=>connection({authModel:'OAUTH2'}),create:async()=>{writes++;throw Error('unexpected write')}}},
+    providers:{require:()=>provider({authModels:['OAUTH2']})},
+    vault:{putSecret:async()=>{writes++;throw Error('unexpected vault write')}},
+  }));
+  const dto={currentPassword:'synthetic-test-password',secret:'fixture',providerCode:'example_pay',authModel:'OAUTH2',capabilities:['payments.charge']};
+  await assert.rejects(service.create(scope,'u',dto),/fluxo de autorização OAuth/);
+  await assert.rejects(service.rotate(scope,'connection','u',dto),/fluxo de autorização OAuth/);
+  await assert.rejects(service.replace(scope,'connection','u',dto),/fluxo de autorização OAuth/);
+  assert.equal(writes,0);
+});

@@ -5,12 +5,12 @@ import { AccessService } from '../access.service';
 import {
   AccessManufacturer,
   PhysicalAccessDriverRegistry,
+  PhysicalAccessDriver,
   PhysicalDirection,
   PhysicalPassageEvent,
 } from './physical-access-driver';
 import { nextPhysicalAccessState } from './physical-access-lifecycle';
 
-const AUTHORIZATION_TTL_MS = 15_000;
 const MANUFACTURERS: ReadonlyArray<AccessManufacturer> = ['CONTROL_ID', 'TOPDATA', 'HENRY', 'DIMEP'];
 
 @Injectable()
@@ -21,33 +21,10 @@ export class PhysicalAccessCoordinator {
     private readonly drivers: PhysicalAccessDriverRegistry,
   ) {}
 
-  private async denyPhysical(
-    device: { id: string; gymId: string; manufacturer: string | null },
-    eventId: string,
-    studentId: string,
-    direction: PhysicalDirection,
-    reason: string,
-  ) {
-    await this.prisma.physicalAccessAttempt.create({
-      data: {
-        gymId: device.gymId,
-        deviceId: device.id,
-        studentId,
-        decisionEventId: eventId,
-        authorizationId: eventId,
-        manufacturer: device.manufacturer || 'UNKNOWN',
-        direction,
-        denialReason: reason,
-        state: 'DENIED',
-        expiresAt: new Date(),
-      },
-    });
-    return { allowed: false, denialReason: reason, authorizationId: null };
-  }
-
   /**
-   * Every request first passes through the existing canonical device-token,
-   * nonce, tenant and credential checks. No hardware command is sent here.
+   * Canonical device authentication, nonce, membership, hardware eligibility,
+   * decision, audit and physical attempt are one transaction. No vendor I/O
+   * occurs during the database decision.
    */
   async decide(input: {
     qrToken: string;
@@ -60,58 +37,32 @@ export class PhysicalAccessCoordinator {
     if (input.direction !== 'ENTRY' && input.direction !== 'EXIT') {
       throw new Error('Sentido de acesso inválido');
     }
-    const decision = await this.canonicalAccess.scan(input);
-    if (!decision.allowed || !decision.eventId || !decision.student) {
-      return { allowed: false, denialReason: decision.denialReason, authorizationId: null };
-    }
-
-    const device = await this.prisma.accessDevice.findUnique({
-      where: { id: input.deviceId },
-      select: { id: true, gymId: true, active: true, manufacturer: true, model: true, firmwareVersion: true, certificationStatus: true, certificationRef: true },
-    });
-    if (!device || !device.active || !MANUFACTURERS.includes(device.manufacturer as AccessManufacturer)) {
-      // AccessService's decision remains audited. Hardware must fail closed.
-      return { allowed: false, denialReason: 'Controlador físico não configurado', authorizationId: null };
-    }
-
-    // Reuse the academy's canonical financial subscription status. Do not
-    // invent a grace period, calculate balances, or allow a mere ACTIVE
-    // student profile to bypass membership/payment authority.
-    const membershipDenial = await accessMembershipDenial(this.prisma, device.gymId, decision.student.id);
-    if (membershipDenial) return this.denyPhysical(device, decision.eventId, decision.student.id, input.direction, membershipDenial);
-
-    const manufacturer = device.manufacturer as AccessManufacturer;
-    // The on-premise SDK is never loaded into the cloud backend. Only the
-    // externally certified brand/model/firmware can use reverse polling.
-    if (device.certificationStatus !== 'PRODUCTION_HOMOLOGATED' ||
-        !device.certificationRef || !device.model || !device.firmwareVersion) {
-      return this.denyPhysical(device, decision.eventId, decision.student.id, input.direction, 'Modelo de catraca não homologado');
-    }
-    if (manufacturer === 'CONTROL_ID') {
-      const driver = this.drivers.resolve(manufacturer);
-      if (!driver.supportsDevice({
-        deviceId: device.id, gymId: device.gymId,
-        manufacturer, model: device.model, protocolVersion: device.firmwareVersion,
-      })) {
-        return this.denyPhysical(device, decision.eventId, decision.student.id, input.direction, 'Firmware de catraca não homologado');
-      }
-    }
-    const expiresAt = new Date(Date.now() + AUTHORIZATION_TTL_MS);
-    const authorizationId = decision.eventId;
-    const record = await this.prisma.physicalAccessAttempt.create({
-      data: {
-        gymId: device.gymId,
-        deviceId: device.id,
-        studentId: decision.student.id,
-        decisionEventId: decision.eventId,
-        authorizationId,
-        manufacturer,
-        direction: input.direction,
-        state: nextPhysicalAccessState('REQUESTED', 'AUTHORIZE'),
-        expiresAt,
+    const decision = await this.canonicalAccess.scan(input, {
+      direction: input.direction,
+      validate: (device) => {
+        if (!MANUFACTURERS.includes(device.manufacturer as AccessManufacturer))
+          return 'Controlador físico não configurado';
+        if (device.certificationStatus !== 'PRODUCTION_HOMOLOGATED' ||
+            !device.certificationRef || !device.model || !device.firmwareVersion)
+          return 'Modelo de catraca não homologado';
+        const manufacturer = device.manufacturer as AccessManufacturer;
+        // Native SDKs remain at the authenticated local gateway. Only the online
+        // CONTROL_ID driver is resolved inside the cloud decision.
+        if (manufacturer === 'CONTROL_ID') {
+          try {
+            if (!this.drivers.resolve(manufacturer).supportsDevice({
+              deviceId: device.id, gymId: device.gymId, manufacturer,
+              model: device.model, protocolVersion: device.firmwareVersion,
+            })) return 'Firmware de catraca não homologado';
+          } catch { return 'Driver de catraca não homologado ou indisponível'; }
+        }
+        return null;
       },
     });
-    return { allowed: true, authorizationId: record.authorizationId, expiresAt, gymId: device.gymId };
+    if (!decision.allowed || !('physicalAttempt' in decision) || !decision.physicalAttempt) {
+      return { allowed: false, denialReason: decision.denialReason, authorizationId: null };
+    }
+    return { allowed: true, ...decision.physicalAttempt };
   }
 
   /**
@@ -128,12 +79,25 @@ export class PhysicalAccessCoordinator {
 
     const device = await this.prisma.accessDevice.findFirst({
       where: { id: attempt.deviceId, gymId: attempt.gymId, active: true },
-      select: { id: true, gymId: true, manufacturer: true, model: true, firmwareVersion: true },
+      select: { id: true, gymId: true, manufacturer: true, model: true, firmwareVersion: true,
+        certificationStatus: true, certificationRef: true },
     });
-    if (!device || device.manufacturer !== attempt.manufacturer) return false;
+    if (!device || device.manufacturer !== attempt.manufacturer ||
+        device.certificationStatus !== 'PRODUCTION_HOMOLOGATED' || !device.certificationRef ||
+        !device.model || !device.firmwareVersion) return false;
+    if (!attempt.studentId || await accessMembershipDenial(this.prisma, attempt.gymId, attempt.studentId)) return false;
 
     const manufacturer = attempt.manufacturer as AccessManufacturer;
-    const driver = this.drivers.resolve(manufacturer);
+    let driver: PhysicalAccessDriver;
+    try {
+      driver = this.drivers.resolve(manufacturer);
+      if (!driver.supportsDevice({deviceId:device.id,gymId:device.gymId,manufacturer,
+        model:device.model,protocolVersion:device.firmwareVersion})) return false;
+    } catch {
+      // No reservation or physical command when the connector disappeared
+      // after authorization or its eligibility check is unavailable.
+      return false;
+    }
     // Reserve once in PostgreSQL BEFORE any external command. A lost ACK is
     // uncertain, never an invitation to send a second unlock command.
     const reserved = await this.prisma.physicalAccessAttempt.updateMany({
@@ -189,14 +153,18 @@ export class PhysicalAccessCoordinator {
     });
     if (!device || device.manufacturer !== attempt.manufacturer) return false;
     const manufacturer = attempt.manufacturer as AccessManufacturer;
-    const verified = await this.drivers.resolve(manufacturer).verifyPassage({
-      deviceId: device.id,
-      gymId: device.gymId,
-      manufacturer,
-      model: device.model || '',
-      protocolVersion: device.firmwareVersion ?? undefined,
-    }, event);
-    if (!verified) return false;
+    try {
+      const verified = await this.drivers.resolve(manufacturer).verifyPassage({
+        deviceId: device.id,
+        gymId: device.gymId,
+        manufacturer,
+        model: device.model || '',
+        protocolVersion: device.firmwareVersion ?? undefined,
+      }, event);
+      if (!verified) return false;
+    } catch {
+      return false;
+    }
 
     const result = await this.prisma.physicalAccessAttempt.updateMany({
       where: { id: attempt.id, gymId: attempt.gymId, state: 'COMMAND_ACCEPTED' },

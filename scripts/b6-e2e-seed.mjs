@@ -2,6 +2,10 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { createHash } from 'node:crypto';
 
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { assertDisposableCertificationDatabase } = require('../dist/src/config/disposable-sandbox.js');
+assertDisposableCertificationDatabase('IRON_B6_DB_CERTIFY');
 const prisma = new PrismaClient();
 
 const ROLE_NAMES = [
@@ -282,8 +286,8 @@ async function main() {
       trialDays: 30,
       invoiceDueDays: 3,
       dunningGraceDays: 5,
-      upgradePolicy: 'IMMEDIATE_PRORATED',
-      downgradePolicy: 'NEXT_PERIOD_NO_IMMEDIATE_REFUND',
+      upgradePolicy: 'FM_COMMAND_CAKTO_FULL_UPGRADE_AT_RENEWAL',
+      downgradePolicy: 'NOT_AVAILABLE_V1',
       cancellationPolicy: 'IMMEDIATE_OR_PERIOD_END',
       refundPolicy: 'SUPER_ADMIN_MANUAL',
       fiscalMode: 'OUT',

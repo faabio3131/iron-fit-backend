@@ -110,16 +110,67 @@ test('Mercado Pago verifies merchant-scoped payment after separate search and fu
   } finally { globalThis.fetch = old; }
 });
 
-test('Mercado Pago refuses mismatch and ambiguous merchant payment references', async () => {
-  const old = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    paging: { total: 2 }, results: [
-      { id: 1, external_reference: 'charge-b' },
-      { id: 2, external_reference: 'charge-b' },
-    ],
-  }), { status: 200 });
+function mercadoPagoAttempt(id, status='approved', extra={}) {
+  return {id,external_reference:'charge-b',transaction_amount:49.9,currency_id:'BRL',
+    status,status_detail:'accredited',amount_refunded:0,date_approved:'2026-10-29T16:00:00Z',...extra};
+}
+function installMercadoPagoSearch(attempts) {
+  const reads=[];
+  globalThis.fetch=async(url,init)=>{
+    assert.equal(init.headers.authorization,'Bearer secret-b');
+    assert.equal(init.redirect,'error');
+    const endpoint=String(url);
+    if(endpoint.includes('/payments/search')) return new Response(JSON.stringify({
+      paging:{total:attempts.length},
+      results:attempts.map(p=>({id:p.id,external_reference:'charge-b'})),
+    }));
+    const id=endpoint.split('/').at(-1);reads.push(id);
+    const row=attempts.find(p=>String(p.id)===id);
+    assert.ok(row);
+    return new Response(JSON.stringify(row));
+  };
+  return reads;
+}
+test('Mercado Pago accepts one verified settlement after rejected card attempts, not the latest attempt', async () => {
+  const old=globalThis.fetch;
   try {
-    const adapter = new MercadoPagoCheckoutAdapter({ register: () => {} });
-    await assert.rejects(() => adapter.verifyCheckout(mp), /PAYMENT_VERIFICATION_AMBIGUOUS/);
-  } finally { globalThis.fetch = old; }
+    const adapter=new MercadoPagoCheckoutAdapter({register:()=>{}});
+    const reads=installMercadoPagoSearch([mercadoPagoAttempt(2,'rejected'),mercadoPagoAttempt(1)]);
+    assert.equal((await adapter.verifyCheckout(mp)).providerPaymentRef,'1');
+    assert.deepEqual(reads,['2','1']);
+    installMercadoPagoSearch([mercadoPagoAttempt(1,'refunded',{amount_refunded:49.9}),mercadoPagoAttempt(2,'rejected')]);
+    assert.deepEqual(await adapter.verifyCheckout(mp),{
+      status:'REVERSED',providerPaymentRef:'1',paidAt:null,reversalReason:'FULL_REFUND',reversedAmount:4990,
+    });
+    installMercadoPagoSearch([mercadoPagoAttempt(1,'rejected'),mercadoPagoAttempt(2,'rejected')]);
+    assert.deepEqual(await adapter.verifyCheckout(mp),{status:'PENDING',providerPaymentRef:null,paidAt:null});
+  } finally {globalThis.fetch=old;}
+});
+test('Mercado Pago refuses competing settlements, unresolved attempts and mismatched bindings', async () => {
+  const old=globalThis.fetch;
+  try {
+    const adapter=new MercadoPagoCheckoutAdapter({register:()=>{}});
+    for(const competitor of [mercadoPagoAttempt(2),mercadoPagoAttempt(2,'pending'),
+      mercadoPagoAttempt(2,'refunded',{amount_refunded:49.9})]){
+      installMercadoPagoSearch([mercadoPagoAttempt(1),competitor]);
+      await assert.rejects(()=>adapter.verifyCheckout(mp),/PAYMENT_VERIFICATION_AMBIGUOUS/);
+    }
+    installMercadoPagoSearch([mercadoPagoAttempt(1),mercadoPagoAttempt(2,'rejected',{external_reference:'foreign'})]);
+    await assert.rejects(()=>adapter.verifyCheckout(mp),/PAYMENT_VERIFICATION_MISMATCH/);
+    globalThis.fetch=async()=>new Response(JSON.stringify({paging:{total:51},results:[{id:1,external_reference:'charge-b'}]}));
+    await assert.rejects(()=>adapter.verifyCheckout(mp),/PAYMENT_VERIFICATION_AMBIGUOUS/);
+  } finally {globalThis.fetch=old;}
+});
+test('Mercado Pago bounds streamed provider responses before reading the complete body', async () => {
+  const old=globalThis.fetch;
+  let cancelled=false;
+  try {
+    globalThis.fetch=async()=>new Response(new ReadableStream({
+      pull(controller){controller.enqueue(new Uint8Array(33000));},
+      cancel(){cancelled=true;},
+    }));
+    const adapter=new MercadoPagoCheckoutAdapter({register:()=>{}});
+    await assert.rejects(()=>adapter.verifyCheckout(mp),/PAYMENT_VERIFICATION_TOO_LARGE/);
+    assert.equal(cancelled,true);
+  } finally {globalThis.fetch=old;}
 });

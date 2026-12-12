@@ -21,10 +21,12 @@ enum CommercialLaunchItemKind {
 
 enum CommercialUpgradePolicy {
   IMMEDIATE_PRORATED
+  FM_COMMAND_CAKTO_FULL_UPGRADE_AT_RENEWAL
 }
 
 enum CommercialDowngradePolicy {
   NEXT_PERIOD_NO_IMMEDIATE_REFUND
+  NOT_AVAILABLE_V1
 }
 
 enum CommercialCancellationPolicy {

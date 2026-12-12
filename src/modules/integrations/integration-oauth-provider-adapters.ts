@@ -1,3 +1,4 @@
+import { fetchPublicProvider, ProviderResponseTooLarge, readProviderResponse, requireHttpsProviderUrl, requireOAuthProviderEndpoint } from '../../common/security/provider-http-boundary';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { IntegrationSecretValue } from './secrets/integration-secret-vault.port';
 
@@ -55,7 +56,7 @@ function httpsEndpoint(raw: unknown, field: string, optional = false): string | 
   }
   let parsed: URL;
   try {
-    parsed = new URL(raw.trim());
+    parsed = requireHttpsProviderUrl(raw);
   } catch {
     throw new ServiceUnavailableException(field + ' inválido');
   }
@@ -127,6 +128,7 @@ type OAuthHttpResponse = {
 
 @Injectable()
 export class IntegrationOAuthHttpTransport {
+  protected readonly sendProvider = fetchPublicProvider;
   async postForm(
     endpoint: string,
     body: Readonly<Record<string, string>>,
@@ -134,7 +136,11 @@ export class IntegrationOAuthHttpTransport {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), OAUTH_HTTP_TIMEOUT_MS);
     try {
-      const response = await fetch(endpoint, {
+      // Defense in depth for direct transport callers: only official exchange/revocation endpoints.
+      if (![['meta','exchange'],['google','exchange'],['google','revoke']].some(([provider,operation]) => {
+        try { requireOAuthProviderEndpoint(endpoint,provider,operation as 'exchange'|'revoke'); return true; } catch { return false; }
+      })) throw new ServiceUnavailableException('OAuth endpoint não autorizado');
+      const response = await this.sendProvider(endpoint, {
         method: 'POST',
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
@@ -143,14 +149,9 @@ export class IntegrationOAuthHttpTransport {
         body: new URLSearchParams(body).toString(),
         redirect: 'error',
         signal: controller.signal,
-      });
+      }, OAUTH_MAX_RESPONSE_BYTES);
 
-      const text = await response.text();
-      if (Buffer.byteLength(text, 'utf8') > OAUTH_MAX_RESPONSE_BYTES) {
-        throw new ServiceUnavailableException(
-          'Resposta OAuth excedeu limite seguro',
-        );
-      }
+      const text = await readProviderResponse(response, OAUTH_MAX_RESPONSE_BYTES);
 
       let payload: Record<string, unknown> = {};
       if (text.trim()) {
@@ -174,6 +175,7 @@ export class IntegrationOAuthHttpTransport {
       }
       return { status: response.status, payload };
     } catch (error) {
+      if (error instanceof ProviderResponseTooLarge) throw new ServiceUnavailableException('Resposta OAuth excedeu limite seguro');
       if (error instanceof ServiceUnavailableException) throw error;
       throw new ServiceUnavailableException(
         'Provider OAuth indisponível ou timeout',
@@ -272,7 +274,7 @@ export class MetaOAuthProviderAdapter
       body.code_verifier = input.pkceVerifier.reveal();
     }
     const response = await this.http.postForm(
-      input.configuration.exchangeEndpoint,
+      requireOAuthProviderEndpoint(input.configuration.exchangeEndpoint, this.providerCode, 'exchange'),
       body,
     );
     return tokenSet(response.payload, input.requestedScopes);
@@ -303,7 +305,7 @@ export class GoogleOAuthProviderAdapter
       body.code_verifier = input.pkceVerifier.reveal();
     }
     const response = await this.http.postForm(
-      input.configuration.exchangeEndpoint,
+      requireOAuthProviderEndpoint(input.configuration.exchangeEndpoint, this.providerCode, 'exchange'),
       body,
     );
     return tokenSet(response.payload, input.requestedScopes);
@@ -311,7 +313,7 @@ export class GoogleOAuthProviderAdapter
 
   async refresh(input: OAuthRefreshInput): Promise<OAuthTokenSet> {
     const response = await this.http.postForm(
-      input.configuration.exchangeEndpoint,
+      requireOAuthProviderEndpoint(input.configuration.exchangeEndpoint, this.providerCode, 'exchange'),
       {
         client_id: input.configuration.clientId,
         client_secret: input.clientSecret.reveal(),
@@ -332,7 +334,7 @@ export class GoogleOAuthProviderAdapter
         'Google OAuth revocationEndpoint não configurado',
       );
     }
-    await this.http.postForm(input.configuration.revocationEndpoint, {
+    await this.http.postForm(requireOAuthProviderEndpoint(input.configuration.revocationEndpoint, this.providerCode, 'revoke'), {
       token: (input.refreshToken ?? input.accessToken).reveal(),
     });
   }
