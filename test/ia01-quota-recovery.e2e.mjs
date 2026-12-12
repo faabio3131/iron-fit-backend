@@ -14,6 +14,7 @@ const now=new Date(), old=new Date(now.getTime()-AI_QUOTA_RECOVERY_GRACE_MS-6000
 const tenant='ci-quota-'+randomUUID(), other='ci-quota-'+randomUUID();
 const periodStart=new Date(now.getTime()-86400000),periodEnd=new Date(now.getTime()+86400000);
 const requestIds=[],ids=[];
+const profileId=randomUUID();
 async function row(group,state,createdAt,finishedAt,tenantId=tenant,requestId=randomUUID()){
   requestIds.push(requestId);
   const r=await db.aiMonthlyConsumption.create({data:{tenantId,group,state,createdAt,finishedAt,requestId,periodStart,periodEnd}});
@@ -26,6 +27,7 @@ async function trace(r,tenantId=r.tenantId){
 }
 test.before(async()=>{
   await db.gym.createMany({data:[{id:tenant,name:'Quota recovery fixture',slug:tenant},{id:other,name:'Quota foreign fixture',slug:other}]});
+  await db.aiConfigurationProfile.create({data:{id:profileId,scope:'TENANT',gymId:tenant,capability:'ADVISORY',providerCode:'fixture',modelCode:'fixture',timeoutMs:1000,enabled:false,fallbackBehavior:'FAIL_CLOSED',status:'DISABLED',version:1}});
 });
 test.after(async()=>{
   try{
@@ -33,6 +35,7 @@ test.after(async()=>{
     await db.aiExecutionTrace.deleteMany({where:{requestId:{in:requestIds},gymId:{in:[tenant,other]}}});
     await db.aiProviderAttempt.deleteMany({where:{requestId:{in:requestIds},tenantId:{in:[tenant,other]}}});
     await db.aiMonthlyConsumption.deleteMany({where:{id:{in:ids},tenantId:{in:[tenant,other]}}});
+    await db.aiConfigurationProfile.deleteMany({where:{id:profileId,gymId:tenant}});
     await db.gym.deleteMany({where:{id:{in:[tenant,other]}}});
   }finally{await db.$disconnect();}
 });
@@ -44,7 +47,7 @@ test('IA-01 real PG: parallel recovery, stale no-candidate refund, committed pre
   const foreign=await row('WORKOUT','CONSUMED',old,old);await trace(foreign,other);
   const advisory=await row('ADVISORY','RESERVED',old,null);
   const advisorySuccess=await row('ADVISORY','RESERVED',old,null);
-  await db.aiProviderAttempt.create({data:{profileId:'fixture',tenantId:tenant,requestId:advisorySuccess.requestId,ordinal:0,
+  await db.aiProviderAttempt.create({data:{profileId,tenantId:tenant,requestId:advisorySuccess.requestId,ordinal:0,
     inputHash:'a'.repeat(64),providerCode:'fixture',modelCode:'fixture',promptKey:'student.chat',promptVersion:1,
     status:'SUCCEEDED',createdAt:old,completedAt:recent}});
   await Promise.all([service.reconcileStaleReservations(now),service.reconcileStaleReservations(now)]);
