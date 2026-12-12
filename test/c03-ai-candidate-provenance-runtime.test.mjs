@@ -29,10 +29,15 @@ function harness(output, options = {}) {
       }
     },
     { assertAllowed: async () => undefined },
-    { buildWorkoutGenerationContext: async () => ({ studentId: request.studentId }) },
+    { buildWorkoutGenerationContext: async () => ({
+      studentId: request.studentId,
+      exercises: options.emptyCatalog ? [] : [{ exerciseId, name: 'Agachamento' }],
+      equipment: [],
+    }) },
     { sanitize: (value) => value },
-    { execute: async () => {
+    { execute: async (input) => {
       events.providerCalls++;
+      events.providerInput = input.input;
       return { status: 'SUCCEEDED', output, flags: [], confidence: 0.95 };
     }, releaseRejectedWorkout: async (tenantId, requestId) => {
       events.quotaRefunds.push({ tenantId, requestId });
@@ -145,4 +150,21 @@ test('C03: exhausted P2034 retries leave no candidate and release the exact requ
   assert.deepEqual(events.workouts,[]);
   assert.deepEqual(events.audits,[]);
   assert.deepEqual(events.quotaRefunds,[{tenantId:'gym-1',requestId:request.requestId}]);
+});
+
+test('IA-02: canonical-looking UUID not offered to provider is rejected and refunded', async()=>{
+  const foreign='2cd3fd14-b832-4c53-90a9-e46ea9e46af2';
+  for(const item of [{exerciseId:foreign},{exerciseId,equipmentId:foreign}]){
+    const {service,events}=harness({sessions:[{name:'A',exercises:[item]}]});
+    await assert.rejects(service.generate(identity,'gym-1',request),e=>e.getStatus()===502);
+    assert.equal(events.workouts.length,0);
+    assert.equal(events.traces[0].status,'REJECTED');
+    assert.equal(events.quotaRefunds.length,1);
+    assert.equal(events.providerInput.context.exercises[0].exerciseId,exerciseId);
+  }
+});
+test('IA-02: empty canonical catalog never invokes or reserves a provider',async()=>{
+  const {service,events}=harness({}, {emptyCatalog:true});
+  await assert.rejects(service.generate(identity,'gym-1',request),e=>e.getStatus()===503&&e.getResponse().code==='AI_WORKOUT_CATALOG_UNAVAILABLE');
+  assert.equal(events.providerCalls,0);
 });

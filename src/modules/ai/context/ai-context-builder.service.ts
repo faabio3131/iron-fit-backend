@@ -168,12 +168,23 @@ export class AiContextBuilderService {
       throw new NotFoundException('Avaliação não encontrada para o aluno no tenant');
     }
 
-    const equipment = await this.prisma.equipment.findMany({
-      where: { gymId: request.gymId, active: true },
-      select: { id: true, name: true, catalogItemId: true },
-      orderBy: { name: 'asc' },
-      take: 250,
-    });
+    // Exercise definitions are the global FM catalog (no tenant-owned Exercise
+    // model). Student and operational equipment are scoped to the authenticated gym.
+    // Keep both lists within the sanitizer's 50-item ceiling so the model and
+    // the candidate validator share exactly the same set of offered identifiers.
+    const [catalog, equipment] = await Promise.all([
+      this.prisma.exercise.findMany({
+        select: { id: true, name: true, muscleGroup: true, movement: true, level: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        take: 50,
+      }),
+      this.prisma.equipment.findMany({
+        where: { gymId: request.gymId, active: true, operationalStatus: 'OPERATIONAL', catalogItem: { active: true } },
+        select: { id: true, name: true, catalogItemId: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        take: 50,
+      }),
+    ]);
 
     const assessment = student.assessments[0];
     const health =
@@ -204,6 +215,7 @@ export class AiContextBuilderService {
         weeklyFrequency: workout.weeklyFrequency,
         createdAt: workout.createdAt,
       })),
+      exercises: catalog.map(({ id, ...exercise }) => ({ exerciseId: id, ...exercise })),
       equipment,
       health,
     });
