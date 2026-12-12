@@ -174,3 +174,28 @@ test('Mercado Pago bounds streamed provider responses before reading the complet
     assert.equal(cancelled,true);
   } finally {globalThis.fetch=old;}
 });
+
+test('FIN-01: one approved settlement plus explicitly non-captured terminal attempt is reconcilable',async()=>{
+  const old=globalThis.fetch;
+  try{
+    const adapter=new MercadoPagoCheckoutAdapter({register:()=>{}});
+    for(const status of ['cancelled','expired']){
+      const reads=installMercadoPagoSearch([mercadoPagoAttempt(2,status,{
+        captured:false,date_approved:null,amount_refunded:0,transaction_details:{total_paid_amount:0},
+      }),mercadoPagoAttempt(1)]);
+      const result=await adapter.verifyCheckout(mp);
+      assert.equal(result.status,'PAID');
+      assert.equal(result.providerPaymentRef,'1');
+      assert.deepEqual(result.verifiedUncapturedAttemptRefs,['2']);
+      assert.deepEqual(reads,['2','1']);
+    }
+    for(const mutation of [{captured:true},{captured:undefined},{date_approved:'2026-10-29T16:00:00Z'},
+      {date_approved:undefined},{amount_refunded:1},{amount_refunded:undefined},
+      {transaction_details:{total_paid_amount:49.9}},{status:'pending'}]){
+      installMercadoPagoSearch([mercadoPagoAttempt(1),mercadoPagoAttempt(2,'cancelled',{
+        captured:false,date_approved:null,amount_refunded:0,...mutation,
+      })]);
+      await assert.rejects(adapter.verifyCheckout(mp),/PAYMENT_VERIFICATION_AMBIGUOUS/);
+    }
+  }finally{globalThis.fetch=old;}
+});

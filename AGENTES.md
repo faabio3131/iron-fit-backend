@@ -248,3 +248,7 @@ Geração de candidato usa catálogo FM canônico (Exercise global), amostra det
 
 ### 12/12/2026 — Residual IA-01 (sobre IA-02)
 Reserva comercial tem expiração de 30 min (maior que limite de execução configurável), finalização exige CAS efetivo; candidato exige fence da reserva exata dentro da mesma transação do trace/workout/audit. Recuperação periódica com SERIALIZABLE, FOR UPDATE SKIP LOCKED, lote 100, retry P2034, audit atômico; preserva trace de sucesso vinculado ao tenant/request/tempo, para advisory preserva sucesso durável do ledger. Não reenvia IA nem altera grants/pagamentos. Migration aditiva apenas de índices. Regressão PG real em S0 guardada pelo sandbox certificado; testes negativos para conclusão tardia. Sem deploy ou homologação externa; revisão e CI da candidata próprias.
+
+
+### 12/12/2026 — Residual FIN-01
+Mercado Pago: somente tentativa terminal cancelled/expired com prova explícita de não captura (captured=false, date_approved=null, amount_refunded=0 e nenhum valor pago positivo) pode ser excluída após GET autenticado e validação de binding/valor/moeda. Tentativas pendentes, capturadas, estornadas, campos ausentes ou múltiplas liquidações permanecem fail-closed. A rota canônica de reconciliação autenticada por OWNER/SUPER_ADMIN e step-up é reutilizada; evidência de IDs excluídos registrada na auditoria do readback. Sem baixa manual arbitrária, nova autoridade, chamada real ou alteração da cobrança FM. Premissa da resposta real do MP permanece na homologação externa. CI e revisão de delta obrigatórias.

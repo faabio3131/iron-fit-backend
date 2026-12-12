@@ -59,6 +59,7 @@ export class MercadoPagoCheckoutAdapter implements OnModuleInit {
       // excluding definitively rejected, non-refunded attempts. Never pick
       // a latest/first payment or suppress competing settlements/reversals.
       const relevant: TenantPaymentVerificationResult[] = [];
+      const verifiedUncapturedAttemptRefs: string[] = [];
       for (const id of ids) {
         const payment = await read('https://api.mercadopago.com/v1/payments/' + encodeURIComponent(id));
         const value = payment.transaction_amount;
@@ -76,6 +77,18 @@ export class MercadoPagoCheckoutAdapter implements OnModuleInit {
           throw new ServiceUnavailableException('PAYMENT_REFUND_AMOUNT_INVALID');
         }
         if (payment.status === 'rejected' && refundMinor === 0) continue;
+        // Only authoritative explicit non-capture evidence can exclude a
+        // terminal cancellation. Unknown/omitted fields, a prior approval,
+        // a refund, or positive settlement amounts remain relevant. A pending
+        // attempt is never silently discarded or manually forced to PAID.
+        const totalPaid = payment.transaction_details?.total_paid_amount;
+        if (['cancelled','expired'].includes(payment.status) &&
+            payment.captured === false && payment.date_approved === null &&
+            payment.amount_refunded === 0 && refundMinor === 0 &&
+            (totalPaid === undefined || totalPaid === null || totalPaid === 0)) {
+          verifiedUncapturedAttemptRefs.push(id);
+          continue;
+        }
         if (payment.status === 'charged_back') {
           relevant.push({ status: 'REVERSED', reversalReason: 'CHARGEBACK',
             reversedAmount: refundMinor, providerPaymentRef: id, paidAt: null });
@@ -95,9 +108,12 @@ export class MercadoPagoCheckoutAdapter implements OnModuleInit {
         }
         if (relevant.length > 1) throw new ServiceUnavailableException('PAYMENT_VERIFICATION_AMBIGUOUS');
       }
-      return relevant[0] ?? {
+      const verified: TenantPaymentVerificationResult = relevant[0] ?? {
         status: 'PENDING', providerPaymentRef: ids.length === 1 ? ids[0] : null, paidAt: null,
       };
+      return verifiedUncapturedAttemptRefs.length
+        ? { ...verified, verifiedUncapturedAttemptRefs }
+        : verified;
     } catch (error) {
       if (error instanceof ServiceUnavailableException) throw error;
       throw new ServiceUnavailableException('PAYMENT_VERIFICATION_UNAVAILABLE');
