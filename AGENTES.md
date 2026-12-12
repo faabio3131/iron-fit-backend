@@ -240,3 +240,7 @@ Refresh/cleanup restritos ao ambiente, backoff antes de LIMIT, app/expiração e
 - Proteção de ingresso HTTP antes do parser/JWT/DB: limite global e por IP normalizado, limite adicional para auth/onboarding, mapas limitados, sem confiar em headers brutos. Rate limit persistente de identidade e concorrência física preservados. Processo local; controles distribuídos/edge ainda exigem evidência operacional.
 - Egress Evolution/OAuth: TLS com DNS verificado no socket real, sem redirects, sem pooled socket, sem IP local/reservado, respostas limitadas durante leitura. OAuth Meta/Google vinculado aos endpoints oficiais. Callback Evolution exige URL completa autorizada por IRON_EVOLUTION_ALLOWED_WEBHOOK_URL, caminho canônico e origem FM. Configuração externa deve ser conferida antes de habilitar/reconfigurar instâncias; sem chamada live. Stripe/Resend limitam leitura em streaming. StudentsController bloqueia tenant ausente antes do serviço (que já validava).
 - Regressões comportamentais de URL/DNS, streaming, callback, middleware, tenant. CI do novo HEAD obrigatória. Sem merge/deploy.
+
+
+### Residual SEC-01 — 12/12/2026
+- Mutações do catálogo global de planos/versões/entitlements e capabilities exigem sessão SUPER_ADMIN global, MFA ativo e step-up válido via StepUpService canônico. Sem alteração em leitura, serviço interno governado ou autorização de tenant. Teste de metadata e execução real do guard/StepUpService. CI e auditoria independente pendentes; sem deploy.

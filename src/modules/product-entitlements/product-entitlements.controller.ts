@@ -1,3 +1,4 @@
+import { GlobalCatalogMutationGuard } from './global-catalog-mutation.guard';
 import {
   Body,
   Controller,
@@ -31,12 +32,14 @@ export class ProductEntitlementsController {
 
   @Post('plans')
   @Roles('SUPER_ADMIN')
+  @UseGuards(GlobalCatalogMutationGuard)
   createPlan(@Body() dto: CreateProductPlanDto, @CurrentUser() user: any) {
     return this.service.createPlan(dto, user.id);
   }
 
   @Post('plans/:planId/versions')
   @Roles('SUPER_ADMIN')
+  @UseGuards(GlobalCatalogMutationGuard)
   createVersion(
     @Param('planId', new ParseUUIDPipe()) planId: string,
     @Body() dto: CreateProductPlanVersionDto,
@@ -47,6 +50,7 @@ export class ProductEntitlementsController {
 
   @Put('plans/:planId/versions/:version/entitlements')
   @Roles('SUPER_ADMIN')
+  @UseGuards(GlobalCatalogMutationGuard)
   setEntitlement(
     @Param('planId', new ParseUUIDPipe()) planId: string,
     @Param('version', ParseIntPipe) version: number,
@@ -58,6 +62,7 @@ export class ProductEntitlementsController {
 
   @Post('plans/:planId/versions/:version/publish')
   @Roles('SUPER_ADMIN')
+  @UseGuards(GlobalCatalogMutationGuard)
   publishVersion(
     @Param('planId', new ParseUUIDPipe()) planId: string,
     @Param('version', ParseIntPipe) version: number,
@@ -68,6 +73,7 @@ export class ProductEntitlementsController {
 
   @Post('plans/:planId/versions/:version/retire')
   @Roles('SUPER_ADMIN')
+  @UseGuards(GlobalCatalogMutationGuard)
   retireVersion(
     @Param('planId', new ParseUUIDPipe()) planId: string,
     @Param('version', ParseIntPipe) version: number,
