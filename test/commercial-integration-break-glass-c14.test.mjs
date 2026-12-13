@@ -179,6 +179,7 @@ test('C14 execute is server-side, one-time and exposes secret only to registered
         return { count: 1 };
       },
       findUnique: async () => approved,
+      findFirst: async () => ({id: approved.id}),
     },
     integrationConnection: {
       findFirst: async () => conn,
@@ -250,12 +251,14 @@ test('C14 provider failure makes grant terminal FAILED instead of reusable', asy
         return { count: 1 };
       },
       findUnique: async () => approved,
+      findFirst: async () => ({id: approved.id}),
     },
     integrationConnection: {
       findFirst: async () => connection(),
       updateMany: async () => ({ count: 1 }),
     },
   };
+  prisma.$transaction = async fn => fn(prisma);
   const service = new IntegrationBreakGlassService(
     prisma,
     { assertStepUp: async () => ({ mfaEnabled: true }) },
@@ -448,4 +451,37 @@ test('C01 C14 revokes approved grant even with disabled/expired secret, scoped a
   await assert.rejects(service.revoke(committed.id, 'admin-b', dto), /não pode mais ser revogado/);
   assert.equal(auditCount, 1);
   assert.equal(JSON.stringify(result).includes('secretReference'), false);
+});
+
+test('BD-006-F8 expired EXECUTING grant is retired and never executes again',async()=>{
+  const {IntegrationBreakGlassService}=require('../dist/src/modules/integrations/integration-break-glass.service.js');
+  let state=grant({status:'EXECUTING',approvedByUserId:'admin-b',expiresAt:new Date(Date.now()-1000),executionStartedAt:new Date(Date.now()-60000)});
+  let calls=0;
+  const db={integrationBreakGlassGrant:{
+    updateMany:async({where,data})=>{
+      assert.equal(where.connection.environment,'HOMOLOG');
+      assert.ok(where.status.in.includes('EXECUTING'));
+      if(state.expiresAt<=where.expiresAt.lte)state={...state,...data};
+      return {count:1};
+    },findUnique:async()=>state,
+  }};
+  const service=new IntegrationBreakGlassService(db,{assertStepUp:async()=>({mfaEnabled:true})},{current:()=> 'HOMOLOG'},
+    {require:()=>{calls++;throw Error('must not probe')}},{},{getSecret:async()=>{calls++;throw Error('must not read')}});
+  await assert.rejects(service.execute(state.id,'admin-a',{}),/expirou/);
+  assert.equal(state.status,'EXPIRED');
+  assert.equal(calls,0);
+});
+test('BD-006-F8 revoke wins after claim and prevents a new provider call',async()=>{
+  const {IntegrationBreakGlassService}=require('../dist/src/modules/integrations/integration-break-glass.service.js');
+  const approved=grant({status:'APPROVED',approvedByUserId:'admin-b',expiresAt:new Date(Date.now()+120000)});
+  let calls=0;
+  const db={integrationBreakGlassGrant:{
+    updateMany:async({data})=>({count:data.status==='EXECUTING'?1:0}),
+    findUnique:async()=>approved,findFirst:async()=>null,
+  },integrationConnection:{findFirst:async()=>connection()}};
+  db.$transaction=async fn=>fn(db);
+  const service=new IntegrationBreakGlassService(db,{assertStepUp:async()=>({mfaEnabled:true})},{current:()=> 'HOMOLOG'},
+    {require:()=>{calls++;throw Error('must not probe')}},{},{getSecret:async()=>({value:'fixture',version:2,expiresAt:null})});
+  await assert.rejects(service.execute(approved.id,'admin-a',{}),/expirou ou foi revogado/);
+  assert.equal(calls,0);
 });

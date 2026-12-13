@@ -282,3 +282,5 @@ Candidata única para CI integrada; preserva os deltas das PRs #337–348 e a co
 - 13/12/2026 — TEST-01: cobertura HTTP do callback real com serviço, adaptador canônico, Vault cifrado isolado e PostgreSQL; apenas transporte externo sintético. Matriz B6 utiliza AppModule real, JWT e tenants para registro/assinatura/revogação agregador, replay e negativas. Sem homologação externa presumida; CI obrigatória.
 
 - 13/12/2026 — BC1-A1 classifica P2002 de domínio como conflito 409, retentando só P2034 e race de chave do ledger; BD2-F4 usa 503 recuperável para pagamento canônico aguardando assinatura ativa (FMCC não descarta como 400 permanente), sem conceder acesso fora de entitlement; BD4-F1 fixture usa App válido nos casos foreign/revoked. Regressões adicionadas; nova CI obrigatória.
+
+- 13/12/2026 — BD-006-F8: EXECUTING expira no prazo existente, revogação inclui EXECUTING, fence antes de operação e na conclusão; falha/audit na mesma TX, erro original preservado e recuperação conservadora sem replay. Regressões de expiração e revogação. Operação PROVIDER_VERIFY permanece única e sem exposição de segredo.
