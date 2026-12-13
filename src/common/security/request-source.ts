@@ -24,7 +24,7 @@ export function normalizeRequestSource(ip: unknown): string {
 
 /** Admission grouping only: IPv4/mapped IPv4 stay canonical; IPv6 hosts share
  * the first 64 bits. Do not use this key for device identity or authorization. */
-export function physicalRequestRateKey(ip: unknown): string {
+export function requestAdmissionRateKey(ip: unknown): string {
   const canonical = normalizeRequestSource(ip);
   if (!canonical.includes(':')) return canonical;
   const [left, right] = canonical.split('::');
@@ -36,3 +36,6 @@ export function physicalRequestRateKey(ip: unknown): string {
   if (expanded.length !== 8) return 'unknown';
   return expanded.slice(0, 4).map((part) => parseInt(part, 16).toString(16)).join(':') + '::/64';
 }
+
+// Keep the existing physical-ingress API on the same canonical implementation.
+export const physicalRequestRateKey = requestAdmissionRateKey;

@@ -244,3 +244,8 @@ Refresh/cleanup restritos ao ambiente, backoff antes de LIMIT, app/expiração e
 
 ### Residual D-01 (parcial) — 12/12/2026
 - Agregar IPv6 /64 somente na admissão física (IPv4/mapped permanece canônico); validação estrita de TRUST_PROXY_HOPS antes do Nest, exigência explícita em PROD. Regressões de rotação, isolamento de prefixos, limite do mapa e preflight. Não ampliar capacidade anônima nem confiar em deviceId alegado. Segregação do orçamento de autenticação/trabalho autenticado ainda aberta, assim como WAF/limite distribuído e topologia real de proxy. Não declarar D-01 encerrado. CI/revisão obrigatórias; sem deploy.
+
+## 13/12/2026 — D-01 / complemento de construção (candidata, não certificada)
+- Base exclusiva #343 e626e7f1bb435d00d5b8890d018128e2965c36d3. Preservadas as demais candidatas e o limite total de 24 operações físicas concorrentes; o ingresso continua protegido antes de qualquer consulta. Agrupamento /64 canônico também no limitador HTTP geral e de autenticação/onboarding.
+- Dois orçamentos separados: 12 slots de preflight por origem confiável e 12 slots de trabalho por ID de dispositivo verificado no banco; promoção somente após autenticação canônica, antes de nonce/transação, sem confiar em identificadores do cliente. Lease de trabalho liberada no finally da operação real, não por desconexão HTTP. Sem nova autoridade, migration, provider ou deploy.
+- Regressões escritas para IPv6 rotativo, limites simultâneos, promoção, cancelamento, credencial inválida e negativa de trabalho antes de nonce/transação. Execução de build/testes/CI, medição sob carga e certificação independente ainda pendentes; não declarar D-01 integralmente certificado. WAF, limite distribuído e topologia física permanecem em homologação externa.

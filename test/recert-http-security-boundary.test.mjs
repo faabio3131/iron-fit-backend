@@ -67,11 +67,11 @@ test('ingress bounds sensitive requests by trusted IP and normalizes IPv4-mapped
 });
 test('ingress global and map bounds cannot be bypassed by rotating IPs',()=>{
   const b=new HttpAdmissionBudget();
-  for(let i=0;i<p.globalBurst;i++)assert.equal(b.allow('2001:db8::'+(i+1).toString(16),false,0),true);
-  assert.equal(b.allow('2001:db8:1::1',false,0),false);
+  for(let i=0;i<p.globalBurst;i++)assert.equal(b.allow('2001:db8:'+(i+1).toString(16)+'::1',false,0),true);
+  assert.equal(b.allow('2001:db8:ffff::1',false,0),false);
   const c=new HttpAdmissionBudget();
-  for(let i=0;i<p.maxSources;i++)assert.equal(c.allow('2001:db8::'+(i+1).toString(16),false,i*4),true);
-  assert.equal(c.allow('2001:db8:1::1',false,p.maxSources*4+1000),true);
+  for(let i=0;i<p.maxSources;i++)assert.equal(c.allow('2001:db8:'+(i+1).toString(16)+'::1',false,i*4),true);
+  assert.equal(c.allow('2001:db8:ffff::1',false,p.maxSources*4+1000),true);
   assert.equal(c.sources.size,p.maxSources);
 });
 test('students controller never invokes a service without an explicit active tenant',()=>{
@@ -106,4 +106,13 @@ test('students controller scopes service calls by authenticated active gym, neve
   const dto={gymId:'other'};
   c.create(dto,user);c.findAll(user);
   assert.deepEqual(calls,[[dto,'active','owner'],['active',true]]);
+});
+
+test('HTTP ingress groups rotating IPv6 hosts in the same /64, including auth',()=>{
+  const b=new HttpAdmissionBudget();
+  for(let i=0;i<p.authBurst;i++)assert.equal(b.allow('2001:db8:abcd:1::'+(i+1).toString(16),true,0),true);
+  assert.equal(b.allow('2001:db8:abcd:1:ffff::1',true,0),false);
+  assert.equal(b.allow('2001:db8:abcd:2::1',true,0),true);
+  for(let i=p.authBurst;i<p.ipBurst;i++)assert.equal(b.allow('2001:db8:abcd:1::'+(i+1).toString(16),false,0),true);
+  assert.equal(b.allow('2001:db8:abcd:1:ffff::2',false,0),false);
 });

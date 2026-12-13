@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { performance } from 'node:perf_hooks';
-import { normalizeRequestSource } from './request-source';
+import { requestAdmissionRateKey } from './request-source';
 
 // Ingress resource protection, not authorization. Persistent identity/step-up
 // limits and physical-access concurrency guards remain authoritative.
@@ -32,7 +32,7 @@ export class HttpAdmissionBudget {
     this.globalTokens=Math.min(p.globalBurst,this.globalTokens+Math.max(0,now-this.globalAt)*p.globalPerSecond/1000);
     this.globalAt=Math.max(now,this.globalAt);
     if(this.globalTokens<1)return false;
-    const key=normalizeRequestSource(ip);
+    const key=requestAdmissionRateKey(ip);
     let source=this.sources.get(key);
     if(!source){
       if(this.sources.size>=p.maxSources){
