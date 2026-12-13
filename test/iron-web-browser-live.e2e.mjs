@@ -156,16 +156,24 @@ test('Macro O real browser: trial, login, team actions, restricted finance, modu
     await openModule('students', ['/students']);
     await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('QA Student');
     await page.getByRole('textbox', { name: 'E-mail', exact: true }).fill(studentEmail);
-    const [createdResponse] = await Promise.all([
-      page.waitForResponse((response) => response.url().endsWith('/api/v1/students') &&
+    const [createdResponse, studentsReadback] = await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/students' &&
         response.request().method() === 'POST'),
-      page.waitForResponse((response) => response.url().endsWith('/api/v1/students') &&
-        response.request().method() === 'GET'),
+      page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/v1/students' && url.searchParams.get('limit') === '100' &&
+          !url.searchParams.has('cursor') && response.request().method() === 'GET';
+      }),
       page.getByTestId('student-create').click(),
     ]);
     assert.equal(createdResponse.status(), 201);
     await page.getByText('Carregando dados canônicos…', { exact: true }).waitFor({ state: 'hidden' });
     const studentCreated = await createdResponse.json();
+    assert.equal(studentsReadback.status(), 200);
+    const studentPage = await studentsReadback.json();
+    assert.ok(Array.isArray(studentPage.items), 'Canonical student readback must be paginated');
+    assert.ok(studentPage.items.some(row => row.email === studentEmail && row.id === studentCreated.id),
+      'New student must appear in the real canonical readback');
     assert.ok(studentCreated.onboarding?.token);
     const studentPassword = process.env.B6_STUDENT_PASSWORD;
     assert.ok(studentPassword);
