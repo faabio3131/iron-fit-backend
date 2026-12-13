@@ -1,3 +1,4 @@
+import { boundedLegacyRows, MAX_TENANT_PAGE_SIZE, pageResult, tenantPage, TenantPageRequest, TenantPage } from '../../common/pagination/tenant-keyset';
 import { publicUserSelect } from '../../common/security/public-user-select';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ChargeStatus, Prisma, SubscriptionStatus, TransactionStatus, TransactionType } from '@prisma/client';
@@ -9,6 +10,9 @@ import { CreateChargeDto } from './dto/create-charge.dto';
 import { PayChargeDto } from './dto/pay-charge.dto';
 import { materializeIronFiscalHandoff } from './fiscal-handoff.persistence';
 import { tenantChargeReadSelect } from './charge-read-model';
+
+type SubscriptionFilters = { studentId?: string; status?: string };
+type ChargeFilters = SubscriptionFilters & { dueFrom?: string; dueTo?: string; overdue?: string };
 
 const MAX_SERIALIZABLE_RETRIES = 3;
 const MAX_PG_INT = 2147483647;
@@ -172,12 +176,17 @@ export class FinancialService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   }
 
-  async findSubscriptions(
-    gymId: string,
-    filters:
-      | string
-      | { studentId?: string; status?: string } = {},
-  ) {
+  async findSubscriptions(gymId: string, filters: string | SubscriptionFilters = {}) {
+    return boundedLegacyRows(await this.readSubscriptions(gymId, filters));
+  }
+
+  async findSubscriptionsPage(gymId: string, filters: SubscriptionFilters, request: TenantPageRequest) {
+    const page = tenantPage(request, ['subscriptions', gymId, filters.studentId ?? null, filters.status ?? null]);
+    return pageResult(await this.readSubscriptions(gymId, filters, page), page, row => row.startedAt);
+  }
+
+  private async readSubscriptions(gymId: string, filters: string | SubscriptionFilters, page?: TenantPage) {
+    this.requireGym(gymId);
     const normalized =
       typeof filters === 'string' ? { studentId: filters } : filters;
     const status = this.parseEnumFilter(
@@ -190,9 +199,14 @@ export class FinancialService {
         gymId,
         ...(normalized.studentId ? { studentId: normalized.studentId } : {}),
         ...(status ? { status } : {}),
+        ...(page?.after?.date ? { OR: [
+          { startedAt: { lt: page.after.date } },
+          { startedAt: page.after.date, id: { lt: page.after.id } },
+        ] } : {}),
       },
       include: { student: { include: { user: { select: publicUserSelect } } } },
-      orderBy: { startedAt: 'desc' },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      take: (page?.limit ?? MAX_TENANT_PAGE_SIZE) + 1,
     });
   }
 
@@ -556,18 +570,18 @@ export class FinancialService {
     );
   }
 
-  async findAllCharges(
-    gymId: string,
-    filters:
-      | string
-      | {
-          studentId?: string;
-          status?: string;
-          dueFrom?: string;
-          dueTo?: string;
-          overdue?: string;
-        } = {},
-  ) {
+  async findAllCharges(gymId: string, filters: string | ChargeFilters = {}) {
+    return boundedLegacyRows(await this.readCharges(gymId, filters));
+  }
+
+  async findChargesPage(gymId: string, filters: ChargeFilters, request: TenantPageRequest) {
+    const page = tenantPage(request, ['charges', gymId, filters.studentId ?? null, filters.status ?? null,
+      filters.dueFrom ?? null, filters.dueTo ?? null, filters.overdue ?? null], true);
+    return pageResult(await this.readCharges(gymId, filters, page), page, row => row.dueDate);
+  }
+
+  private async readCharges(gymId: string, filters: string | ChargeFilters, page?: TenantPage) {
+    this.requireGym(gymId);
     const normalized =
       typeof filters === 'string' ? { studentId: filters } : filters;
     const status = this.parseEnumFilter(
@@ -607,6 +621,13 @@ export class FinancialService {
             ? { status }
             : {}),
         ...(hasDueDateFilter ? { dueDate } : {}),
+        ...(page?.after ? { AND: [page.after.date === null
+          ? { dueDate: null, id: { lt: page.after.id } }
+          : { OR: [
+            { dueDate: { lt: page.after.date } },
+            { dueDate: page.after.date, id: { lt: page.after.id } },
+            { dueDate: null },
+          ] }] } : {}),
         ...(overdue === false
           ? {
               NOT: {
@@ -617,7 +638,8 @@ export class FinancialService {
           : {}),
       },
       select: tenantChargeReadSelect,
-      orderBy: { dueDate: 'desc' },
+      orderBy: [{ dueDate: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+      take: (page?.limit ?? MAX_TENANT_PAGE_SIZE) + 1,
     });
   }
 

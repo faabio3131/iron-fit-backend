@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { StudentsService } from './students.service';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { AcceptStudentInviteDto } from './dto/accept-student-invite.dto';
@@ -36,8 +36,11 @@ export class StudentsController {
 
   @Get()
   @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTION', 'TRAINER')
-  findAll(@CurrentUser() user: any) {
-    return this.studentsService.findAll(this.requireGym(user), this.canReadCpf(user));
+  findAll(@CurrentUser() user: any, @Query('limit') limit?: string, @Query('cursor') cursor?: string) {
+    const gymId = this.requireGym(user);
+    const canReadCpf = this.canReadCpf(user);
+    if (limit !== undefined || cursor !== undefined) return this.studentsService.findPage(gymId, canReadCpf, { limit, cursor });
+    return this.studentsService.findAll(gymId, canReadCpf);
   }
 
   @Get(':id')

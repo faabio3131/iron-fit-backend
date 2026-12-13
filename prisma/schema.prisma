@@ -799,6 +799,7 @@ model Student {
   aggregatorMembers AggregatorMember[]
   @@index([gymId])
   @@unique([gymId, cpf])
+  @@index([gymId, enrollmentDate, id])
 }
 
 model Assessment {
@@ -1238,6 +1239,8 @@ model Subscription {
   charges       Charge[]
   deskReceipts DeskReceipt[]
   @@index([gymId])
+  @@index([gymId, startedAt, id])
+  @@index([gymId, studentId, startedAt, id])
 }
 
 model Charge {
@@ -1268,6 +1271,8 @@ model Charge {
   @@index([gymId, status])
   @@index([gatewayConnectionId, status])
   @@unique([gatewayProviderCode, gatewayChargeId])
+  @@index([gymId, dueDate, id])
+  @@index([gymId, studentId, dueDate, id])
 }
 
 enum FiscalHandoffStatus {
