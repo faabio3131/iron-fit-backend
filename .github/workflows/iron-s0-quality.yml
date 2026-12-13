@@ -351,13 +351,13 @@ jobs:
           EXPO_PUBLIC_API_URL: http://127.0.0.1:3333/api/v1
         run: npx jest test/live-system-contract.test.ts --runInBand --ci
 
-      # Retain deployed app above and certify the exact proposed #132 app here.
+      # Retain the earlier certified app above and certify the exact cumulative App #180 here.
       - name: Checkout exact IRON Web/mobile release candidate
         uses: actions/checkout@v4
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: 709f9c01acedbc081fc5e78e592ed61476ab4bf3
+          ref: 835d4ef6fcf79632cc66b96cc5c182109787758f
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
@@ -479,7 +479,7 @@ jobs:
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
-          ref: 53657604f21c5ee9ef3e0ef02817ec3d0aced513
+          ref: 6ffa0ed293dd2c0d098ebf9a65cf322627a9f947
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
