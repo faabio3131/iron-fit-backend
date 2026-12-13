@@ -1,3 +1,4 @@
+import { boundedLegacyRows, MAX_TENANT_PAGE_SIZE, pageResult, tenantPage, TenantPageRequest, TenantPage } from '../../common/pagination/tenant-keyset';
 import { normalizeCpf } from '../../common/security/cpf';
 import { publicUserSelect } from '../../common/security/public-user-select';
 import {
@@ -403,11 +404,25 @@ export class StudentsService {
   }
 
   async findAll(gymId: string, canReadCpf = false) {
+    return boundedLegacyRows(await this.readStudents(gymId, canReadCpf));
+  }
+
+  async findPage(gymId: string, canReadCpf: boolean, request: TenantPageRequest) {
+    const page = tenantPage(request, ['students', gymId, canReadCpf]);
+    return pageResult(await this.readStudents(gymId, canReadCpf, page), page, row => row.enrollmentDate);
+  }
+
+  private async readStudents(gymId: string, canReadCpf: boolean, page?: TenantPage) {
     if (!gymId) throw new BadRequestException('Tenant ativo obrigatório');
+    const after = page?.after;
     const students = await this.prisma.student.findMany({
-      where: { gymId },
+      where: { gymId, ...(after?.date ? { OR: [
+        { enrollmentDate: { lt: after.date } },
+        { enrollmentDate: after.date, id: { lt: after.id } },
+      ] } : {}) },
       include: { user: { select: publicUserSelect } },
-      orderBy: { enrollmentDate: 'desc' },
+      orderBy: [{ enrollmentDate: 'desc' }, { id: 'desc' }],
+      take: (page?.limit ?? MAX_TENANT_PAGE_SIZE) + 1,
     });
 
     return students.map((s) => ({
