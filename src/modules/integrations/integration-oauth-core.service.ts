@@ -538,6 +538,8 @@ export class IntegrationOAuthCoreService {
         where: {
           userId: attempt.userId,
           gymId: attempt.connection.gymId,
+          active: true,
+          user: { active: true },
           role: { name: 'OWNER' },
         },
         select: { id: true },
