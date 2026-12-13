@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
-const { of, throwError, Subject, firstValueFrom } = require('rxjs');
+const { of, from, throwError, Subject, firstValueFrom } = require('rxjs');
 const { validateSync } = require('class-validator');
-const { PhysicalAccessTrafficBudget, PhysicalAccessTrafficInterceptor, physicalAccessSource, PHYSICAL_ACCESS_BUDGET: policy } = require('../dist/src/modules/access/physical-access-traffic.interceptor.js');
+const { PhysicalAccessTrafficBudget, PhysicalAccessTrafficInterceptor, physicalAccessSource, withAuthenticatedPhysicalWork, PHYSICAL_ACCESS_BUDGET: policy, PHYSICAL_AUTHENTICATED_WORK_BUDGET: workPolicy } = require('../dist/src/modules/access/physical-access-traffic.interceptor.js');
 const { ScanDto } = require('../dist/src/modules/access/dto/scan.dto.js');
 const { GatewayIdentifyDto, GatewayPassageDto } = require('../dist/src/modules/access/dto/physical-gateway.dto.js');
 const { INTERCEPTORS_METADATA } = require('@nestjs/common/constants');
@@ -102,4 +103,72 @@ test('D-01 IPv6 /64 rotating hosts share one rate bucket; distinct prefixes reta
   assert.equal(b.tryEnter('2001:db8:abcd:1:ffff::abcd',10),null);
   const other=b.tryEnter('2001:db8:abcd:2::1',10);assert.equal(typeof other,'function');other();
   assert.equal(physicalAccessSource('::ffff:c000:201'),'192.0.2.1');
+});
+
+const { AccessService } = require('../dist/src/modules/access/access.service.js');
+const { PhysicalGatewayService } = require('../dist/src/modules/access/hardware/physical-gateway.service.js');
+const httpContext=(ip='192.0.2.44')=>({switchToHttp:()=>({
+  getRequest:()=>({ip,headers:{}}),getResponse:()=>({setHeader:()=>{}}),
+})});
+
+test('authentication and verified work have disjoint bounded pools, without increasing the former 24-slot ceiling',()=>{
+  const b=new PhysicalAccessTrafficBudget(),auth=[],work=[];
+  assert.equal(policy.globalConcurrent+workPolicy.globalConcurrent,24);
+  for(let i=0;i<policy.globalConcurrent;i++)auth.push(b.tryEnter('198.51.100.'+(i+1),10));
+  assert.ok(auth.every(Boolean));
+  assert.equal(b.tryEnter('203.0.113.1',10),null);
+  for(let i=0;i<workPolicy.globalConcurrent;i++)work.push(b.tryEnterAuthenticated('verified-'+i,10));
+  assert.ok(work.every(Boolean));
+  assert.equal(b.tryEnterAuthenticated('another-verified',10),null);
+  auth.forEach(r=>r());work.forEach(r=>r());
+});
+
+test('promotion releases preflight capacity, while cancellation cannot release actual work early',async()=>{
+  const b=new PhysicalAccessTrafficBudget(),i=new PhysicalAccessTrafficInterceptor(b);
+  let finish;
+  let entered;
+  const enteredPromise=new Promise(resolve=>{entered=resolve;});
+  const pending=new Promise(resolve=>{finish=resolve;});
+  const sub=i.intercept(httpContext(),{handle:()=>from(withAuthenticatedPhysicalWork('verified-device',async()=>{
+    entered();await pending;return true;
+  }))}).subscribe();
+  await enteredPromise;
+  const preflight=Array.from({length:policy.ipConcurrent},()=>b.tryEnter('192.0.2.44'));
+  assert.ok(preflight.every(Boolean));preflight.forEach(r=>r());
+  sub.unsubscribe();
+  const same=Array.from({length:workPolicy.ipConcurrent-1},()=>b.tryEnterAuthenticated('verified-device'));
+  assert.ok(same.every(Boolean));assert.equal(b.tryEnterAuthenticated('verified-device'),null);
+  finish();await new Promise(resolve=>setImmediate(resolve));
+  const released=b.tryEnterAuthenticated('verified-device');assert.equal(typeof released,'function');released();same.forEach(r=>r());
+});
+
+test('scan never promotes a claimed device; verified scan is refused before transaction if work pool is full',async()=>{
+  const b=new PhysicalAccessTrafficBudget(),i=new PhysicalAccessTrafficInterceptor(b),calls=[];
+  const input={deviceId:'claimed',deviceToken:'fixture-token',qrToken:'fixture-qr',nonce:'nonce',timestamp:Date.now()};
+  const tokenHash=createHash('sha256').update(input.deviceToken).digest('hex');
+  let active=false;
+  const service=new AccessService({accessDevice:{findUnique:async()=>{calls.push('lookup');return {id:'verified',active,deviceTokenHash:tokenHash};}},
+    $transaction:async()=>assert.fail('transaction must not begin without a work lease')});
+  b.tryEnterAuthenticated=(id)=>{calls.push('work:'+id);return null;};
+  const invoke=()=>firstValueFrom(i.intercept(httpContext(),{handle:()=>from(service.scan(input))}));
+  assert.equal((await invoke()).allowed,false);assert.deepEqual(calls,['lookup']);
+  calls.length=0;active=true;
+  await assert.rejects(invoke(),e=>e.getStatus()===429);
+  assert.deepEqual(calls,['lookup','work:verified']);
+});
+
+test('gateway promotion occurs only after valid current credential and before nonce writes',async()=>{
+  const b=new PhysicalAccessTrafficBudget(),i=new PhysicalAccessTrafficInterceptor(b),calls=[];
+  const input={deviceId:'claimed',deviceToken:'fixture-token',nonce:'nonce',timestamp:Date.now()};
+  let valid=false;
+  const tokenHash=createHash('sha256').update(input.deviceToken).digest('hex');
+  const svc=new PhysicalGatewayService({accessDevice:{findFirst:async()=>{calls.push('lookup');return {
+    id:'verified',gymId:'tenant',manufacturer:'TOPDATA',deviceTokenHash:valid?tokenHash:'0'.repeat(64),
+    active:true,model:'fixture',firmwareVersion:'fixture',certificationStatus:'PRODUCTION_HOMOLOGATED',certificationRef:'fixture',
+  };}},accessScanNonce:{deleteMany:async()=>assert.fail('nonce must not be written without a work lease')}},{});
+  b.tryEnterAuthenticated=(id)=>{calls.push('work:'+id);return null;};
+  const invoke=()=>firstValueFrom(i.intercept(httpContext(),{handle:()=>from(svc.check(input))}));
+  await assert.rejects(invoke(),e=>e.getStatus()===401);assert.deepEqual(calls,['lookup']);
+  calls.length=0;valid=true;
+  await assert.rejects(invoke(),e=>e.getStatus()===429);assert.deepEqual(calls,['lookup','work:verified']);
 });
