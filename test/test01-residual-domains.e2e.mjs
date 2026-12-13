@@ -27,7 +27,7 @@ test.before(async()=>{
   await db.session.create({data:{id:ids.session,userId:ids.user,refreshTokenHash:hash(ids.session),expiresAt:future(),absoluteExpiresAt:future()}});
   await db.integrationConnection.createMany({data:[
     {id:ids.app,scope:'GLOBAL',providerCode:'meta',environment:'HOMOLOG',authModel:'OAUTH2',status:'ACTIVE',
-      capabilities:['meta.whatsapp'],secretReference:'isv_'+hash(ids.app).slice(0,43),secretVersion:1},
+      capabilities:['meta.whatsapp'],secretReference:'isv_'+hash(ids.app).slice(0,43),secretVersion:1,secretRotatedAt:past()},
     {id:ids.connection,scope:'TENANT',gymId:ids.a,providerCode:'meta',environment:'HOMOLOG',authModel:'OAUTH2',
       status:'PENDING',capabilities:['meta.whatsapp']},
     {id:ids.foreignConnection,scope:'TENANT',gymId:ids.b,providerCode:'meta',environment:'HOMOLOG',authModel:'OAUTH2',
