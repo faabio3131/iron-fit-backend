@@ -35,3 +35,27 @@ test('IA-02 builds a bounded canonical catalog and tenant-scoped equipment after
   await assert.rejects(builder.buildWorkoutGenerationContext(req),e=>e.getStatus()===404);
   assert.equal(calls,2);
 });
+
+test('IA-02 prioritizes mapped canonical exercises outside alphabetical first page without forwarding catalog metadata',async()=>{
+  const mappedId='e9ce9011-b8d3-4bde-a926-3c030e2500b8';
+  const equipmentId='2cd3fd14-b832-4c53-90a9-e46ea9e46af2';
+  const mapped={id:mappedId,name:'Zercher squat',muscleGroup:'Pernas',movement:'Agachar',level:'Avançado'};
+  const calls=[];
+  const builder=new AiContextBuilderService({
+    student:{findFirst:async()=>({id:'student-a',goal:'Força',level:'Iniciante',consentHealth:false,workouts:[],assessments:[]})},
+    equipment:{findMany:async q=>{
+      assert.equal(q.where.gymId,'gym-a');assert.equal(q.where.operationalStatus,'OPERATIONAL');
+      return [{id:equipmentId,name:'Barra',catalogItemId:'catalog-a',catalogItem:{metadata:{internalNote:'never-forward',exerciseMappings:[
+        {exerciseId:mappedId,exerciseName:'Zercher squat',compatibility:'PRIMARY',priority:1,sourceVersion:'fixture'},
+      ]}}}];
+    }},
+    exercise:{findMany:async q=>{calls.push(q);return q.where?.OR ? [mapped] : [];}},
+  },new AiSanitizerService(),{});
+  const output=await builder.buildWorkoutGenerationContext({gymId:'gym-a',studentId:'student-a',purpose:'workout_candidate_generation'});
+  assert.equal(output.exercises[0].exerciseId,mappedId);
+  assert.deepEqual(output.equipment,[{id:equipmentId,name:'Barra',catalogItemId:'catalog-a'}]);
+  assert.equal(calls[0].take,500);
+  assert.deepEqual(calls[1].where.id.notIn,[mappedId]);
+  assert.equal(calls[1].take,49);
+  assert.equal(JSON.stringify(output).includes('never-forward'),false);
+});
