@@ -214,6 +214,11 @@ jobs:
           IRON_AI_QUOTA_RECOVERY_CERTIFICATION: 'true'
         run: node --test test/ia01-quota-recovery.e2e.mjs
 
+      - name: TEST-01 PostgreSQL OAuth, aggregator and creator-network service integration
+        env:
+          IRON_RESIDUAL_DOMAIN_CERTIFICATION: 'true'
+        run: node --test --test-concurrency=1 test/test01-residual-domains.e2e.mjs
+
       - name: Seed deterministic Block 6 prerequisites
         env:
           IRON_B6_DB_CERTIFY: 'true'

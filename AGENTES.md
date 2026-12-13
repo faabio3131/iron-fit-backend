@@ -256,3 +256,25 @@ Mercado Pago: somente tentativa terminal cancelled/expired com prova explícita 
 - 13/12/2026 — D-03 (delta 1/continuar): limites e cursor keyset em alunos/assinaturas/cobranças, escopo por tenant e filtros, desempate por ID, data nula explícita, máximo 200 e resposta legacy limitada com erro explícito ao exceder. Migration aditiva de índices. NÃO integrar isoladamente antes de adaptar todos os consumidores e reconciliar snapshot Command/ demais leituras. Regressão escrita, execução e auditoria pendentes; sem alteração de produção.
 
 - 13/12/2026 — D-03 complemento snapshot FMCC: keyset por tenant com âncora e TTL, teto por página/relacionados/entitlements, transação RepeatableRead por página, legado completo ou 503, detecção de trial órfão; não é snapshot atômico entre páginas. Consumo coordenado no Command obrigatório. Regressões escritas; CI/PG e composição pendentes. Sem deploy.
+
+- 13/12/2026 — IA-01/IA-02: contrato existente já limitava timeout por tentativa (120s); lacuna confirmada é a duração acumulada de resolução/credencial/ledger/rotas. Deadline monotônico comum 15min anterior à recuperação de reserva (30min), sem novo gasto externo após expiração. Contexto de treino prioriza mapeamento canônico dos equipamentos operacionais realmente ofertados, preserva limite 50 e projeção sem metadata. Regressões de deadline e catálogo; concorrência PG integrada e recertificação pendentes. Sem provider real, merge ou deploy.
+
+- 13/12/2026 — TEST-01 delta PG: suíte obrigatória e descartável cobre callback OAuth real (CAS concorrente, tenant alheio, role/usuário desativado, auditoria), registro/replay/versionamento de acordo agregador e catálogo de creator sob direitos efetivos. Corrigida consulta de autoridade OAuth: OWNER e usuário ativos obrigatórios. Sem provider, token exchange, Vault real ou operações externas. São integrações de serviço/PG, não certificação HTTP/provider integral; restantes jornadas de comportamento e CI/revisão independentes pendentes.
+
+### Residual D-02 — 12/12/2026
+- Avaliações clínicas: leitura por aluno e por ID com a mesma autoridade de equipe clínica da criação (SUPER_ADMIN/OWNER/MANAGER/TRAINER); RECEPTION não lê avaliações sensíveis. Autoatendimento do aluno não alterado. Testes executam RolesGuard real com metadata dos três handlers. Coordenar UI Web/Mobile antes de integrar; nenhum deploy. CI e revisão independente pendentes nesta candidata.
+
+### Residual SEC-01 — 12/12/2026
+- Mutações do catálogo global de planos/versões/entitlements e capabilities exigem sessão SUPER_ADMIN global, MFA ativo e step-up válido via StepUpService canônico. Sem alteração em leitura, serviço interno governado ou autorização de tenant. Teste de metadata e execução real do guard/StepUpService. CI e auditoria independente pendentes; sem deploy.
+
+### Residual D-01 (parcial) — 12/12/2026
+- Agregar IPv6 /64 somente na admissão física (IPv4/mapped permanece canônico); validação estrita de TRUST_PROXY_HOPS antes do Nest, exigência explícita em PROD. Regressões de rotação, isolamento de prefixos, limite do mapa e preflight. Não ampliar capacidade anônima nem confiar em deviceId alegado. Segregação do orçamento de autenticação/trabalho autenticado ainda aberta, assim como WAF/limite distribuído e topologia real de proxy. Não declarar D-01 encerrado. CI/revisão obrigatórias; sem deploy.
+
+## 13/12/2026 — D-01 / complemento de construção (candidata, não certificada)
+- Base exclusiva #343 e626e7f1bb435d00d5b8890d018128e2965c36d3. Preservadas as demais candidatas e o limite total de 24 operações físicas concorrentes; o ingresso continua protegido antes de qualquer consulta. Agrupamento /64 canônico também no limitador HTTP geral e de autenticação/onboarding.
+- Dois orçamentos separados: 12 slots de preflight por origem confiável e 12 slots de trabalho por ID de dispositivo verificado no banco; promoção somente após autenticação canônica, antes de nonce/transação, sem confiar em identificadores do cliente. Lease de trabalho liberada no finally da operação real, não por desconexão HTTP. Sem nova autoridade, migration, provider ou deploy.
+- Regressões escritas para IPv6 rotativo, limites simultâneos, promoção, cancelamento, credencial inválida e negativa de trabalho antes de nonce/transação. Execução de build/testes/CI, medição sob carga e certificação independente ainda pendentes; não declarar D-01 integralmente certificado. WAF, limite distribuído e topologia física permanecem em homologação externa.
+
+## Composição cumulativa — 2026-12-13
+
+Candidata única para CI integrada; preserva os deltas das PRs #337–348 e a correção de pacing do teste de carga em #345. Os testes preservam limites reais de admissão. Nenhum merge/deploy/GO-LIVE autorizado por este commit. Certificação por SHA e auditoria independente continuam obrigatórias.

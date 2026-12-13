@@ -5,6 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { CreateCredentialDto } from './dto/create-credential.dto';
 import { accessMembershipDenial } from './access-membership';
+import { withAuthenticatedPhysicalWork } from './physical-access-traffic.interceptor';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 
 const SCAN_MAX_AGE_MS = 2 * 60 * 1000;
@@ -414,101 +415,104 @@ export class AccessService {
     });
     if (!preflight?.active || !preflight.deviceTokenHash ||
         !this.hashesEqual(preflight.deviceTokenHash, tokenHash)) return invalid();
-    // The nonce, decision and audit are a single durable unit. In particular,
-    // an audit failure must never leave an ALLOWED event or consume the nonce.
-    // Re-evaluate the device, credential and canonical membership on retry.
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        return await this.prisma.$transaction(async (tx) => {
-          const now = new Date();
-          const device = await tx.accessDevice.findUnique({
-            where: { id: params.deviceId },
-            select: { id: true, gymId: true, active: true, deviceTokenHash: true,
-              manufacturer: true, model: true, firmwareVersion: true,
-              certificationStatus: true, certificationRef: true },
-          });
+    // Only the current DB-verified device can acquire authenticated work capacity.
+    return withAuthenticatedPhysicalWork(preflight.id, async () => {
+      // The nonce, decision and audit are a single durable unit. In particular,
+      // an audit failure must never leave an ALLOWED event or consume the nonce.
+      // Re-evaluate the device, credential and canonical membership on retry.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await this.prisma.$transaction(async (tx) => {
+            const now = new Date();
+            const device = await tx.accessDevice.findUnique({
+              where: { id: params.deviceId },
+              select: { id: true, gymId: true, active: true, deviceTokenHash: true,
+                manufacturer: true, model: true, firmwareVersion: true,
+                certificationStatus: true, certificationRef: true },
+            });
 
-          if (!device?.active || !device.deviceTokenHash ||
-              !this.hashesEqual(device.deviceTokenHash, tokenHash)) return invalid();
+            if (!device?.active || !device.deviceTokenHash ||
+                !this.hashesEqual(device.deviceTokenHash, tokenHash)) return invalid();
 
-          const deny = async (reason: string) => {
+            const deny = async (reason: string) => {
+              const event = await this.recordEvent({
+                gymId: device.gymId, deviceId: device.id, allowed: false, denialReason: reason,
+              }, tx);
+              return { allowed: false, denialReason: reason, eventId: event.id, student: null };
+            };
+
+            // Recheck timestamp and nonce only after device authentication.
+            if (!Number.isSafeInteger(params.timestamp) || Math.abs(now.getTime() - params.timestamp) > SCAN_MAX_AGE_MS) {
+              return deny('Requisição de acesso expirada');
+            }
+
+            await tx.accessScanNonce.deleteMany({
+              where: { deviceId: device.id, expiresAt: { lt: now } },
+            });
+            // ON CONFLICT DO NOTHING, rather than catching P2002 inside an
+            // aborted PostgreSQL transaction: a duplicate must itself be audited.
+            const reserved = await tx.accessScanNonce.createMany({
+              data: [{
+                deviceId: device.id, nonce: params.nonce,
+                expiresAt: new Date(now.getTime() + NONCE_TTL_MS),
+              }],
+              skipDuplicates: true,
+            });
+            if (reserved.count !== 1) return deny('Replay detectado');
+
+            // Resolve only inside the authenticated device's tenant. Do not
+            // disclose whether a QR exists in another gym, or read its user.
+            const credential = await tx.accessCredential.findFirst({
+              where: { tokenHash: this.hash(params.qrToken), student: { gymId: device.gymId } },
+              select: {
+                studentId: true, active: true, expiresAt: true,
+                student: { select: {
+                  id: true, gymId: true, status: true, user: { select: { name: true } },
+                } },
+              },
+            });
+            if (!credential || credential.student.gymId !== device.gymId) {
+              return deny('Credencial inválida');
+            }
+
+            let denialReason: string | null = null;
+            if (!credential.active) denialReason = 'Credencial inativa';
+            else if (credential.expiresAt && credential.expiresAt <= now) denialReason = 'Credencial expirada';
+            else if (credential.student.status !== 'ACTIVE') denialReason = 'Matrícula inativa';
+            else denialReason = await accessMembershipDenial(tx, device.gymId, credential.studentId, now);
+
+            if (physical && denialReason === null) denialReason = physical.validate(device);
+            const allowed = denialReason === null;
             const event = await this.recordEvent({
-              gymId: device.gymId, deviceId: device.id, allowed: false, denialReason: reason,
-            }, tx);
-            return { allowed: false, denialReason: reason, eventId: event.id, student: null };
-          };
-
-          // Recheck timestamp and nonce only after device authentication.
-          if (!Number.isSafeInteger(params.timestamp) || Math.abs(now.getTime() - params.timestamp) > SCAN_MAX_AGE_MS) {
-            return deny('Requisição de acesso expirada');
-          }
-
-          await tx.accessScanNonce.deleteMany({
-            where: { deviceId: device.id, expiresAt: { lt: now } },
-          });
-          // ON CONFLICT DO NOTHING, rather than catching P2002 inside an
-          // aborted PostgreSQL transaction: a duplicate must itself be audited.
-          const reserved = await tx.accessScanNonce.createMany({
-            data: [{
-              deviceId: device.id, nonce: params.nonce,
-              expiresAt: new Date(now.getTime() + NONCE_TTL_MS),
-            }],
-            skipDuplicates: true,
-          });
-          if (reserved.count !== 1) return deny('Replay detectado');
-
-          // Resolve only inside the authenticated device's tenant. Do not
-          // disclose whether a QR exists in another gym, or read its user.
-          const credential = await tx.accessCredential.findFirst({
-            where: { tokenHash: this.hash(params.qrToken), student: { gymId: device.gymId } },
-            select: {
-              studentId: true, active: true, expiresAt: true,
-              student: { select: {
-                id: true, gymId: true, status: true, user: { select: { name: true } },
-              } },
-            },
-          });
-          if (!credential || credential.student.gymId !== device.gymId) {
-            return deny('Credencial inválida');
-          }
-
-          let denialReason: string | null = null;
-          if (!credential.active) denialReason = 'Credencial inativa';
-          else if (credential.expiresAt && credential.expiresAt <= now) denialReason = 'Credencial expirada';
-          else if (credential.student.status !== 'ACTIVE') denialReason = 'Matrícula inativa';
-          else denialReason = await accessMembershipDenial(tx, device.gymId, credential.studentId, now);
-
-          if (physical && denialReason === null) denialReason = physical.validate(device);
-          const allowed = denialReason === null;
-          const event = await this.recordEvent({
-            gymId: device.gymId, deviceId: device.id, studentId: credential.studentId,
-            allowed, denialReason,
-          }, tx);
-          const physicalAttempt = physical ? await tx.physicalAccessAttempt.create({
-            data: {
               gymId: device.gymId, deviceId: device.id, studentId: credential.studentId,
-              decisionEventId: event.id, authorizationId: event.id,
-              manufacturer: device.manufacturer || 'UNKNOWN', direction: physical.direction,
-              state: allowed ? nextPhysicalAccessState('REQUESTED', 'AUTHORIZE') : 'DENIED',
-              denialReason, expiresAt: allowed ? new Date(now.getTime() + PHYSICAL_AUTHORIZATION_TTL_MS) : now,
-            },
-          }) : null;
-          return {
-            allowed, denialReason, eventId: event.id,
-            student: allowed
-              ? { id: credential.student.id, name: credential.student.user?.name ?? null }
-              : null,
-            ...(physicalAttempt ? { physicalAttempt: {
-              authorizationId: physicalAttempt.authorizationId, expiresAt: physicalAttempt.expiresAt,
-              gymId: physicalAttempt.gymId,
-            } } : {}),
-          };
-        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-      } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2034') throw error;
-        if (attempt === 2) throw new ConflictException('Decisão concorrente; repita com o mesmo identificador');
+              allowed, denialReason,
+            }, tx);
+            const physicalAttempt = physical ? await tx.physicalAccessAttempt.create({
+              data: {
+                gymId: device.gymId, deviceId: device.id, studentId: credential.studentId,
+                decisionEventId: event.id, authorizationId: event.id,
+                manufacturer: device.manufacturer || 'UNKNOWN', direction: physical.direction,
+                state: allowed ? nextPhysicalAccessState('REQUESTED', 'AUTHORIZE') : 'DENIED',
+                denialReason, expiresAt: allowed ? new Date(now.getTime() + PHYSICAL_AUTHORIZATION_TTL_MS) : now,
+              },
+            }) : null;
+            return {
+              allowed, denialReason, eventId: event.id,
+              student: allowed
+                ? { id: credential.student.id, name: credential.student.user?.name ?? null }
+                : null,
+              ...(physicalAttempt ? { physicalAttempt: {
+                authorizationId: physicalAttempt.authorizationId, expiresAt: physicalAttempt.expiresAt,
+                gymId: physicalAttempt.gymId,
+              } } : {}),
+            };
+          }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        } catch (error) {
+          if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2034') throw error;
+          if (attempt === 2) throw new ConflictException('Decisão concorrente; repita com o mesmo identificador');
+        }
       }
-    }
-    throw new ConflictException('Decisão de acesso não confirmada');
+      throw new ConflictException('Decisão de acesso não confirmada');
+    });
   }
 }
