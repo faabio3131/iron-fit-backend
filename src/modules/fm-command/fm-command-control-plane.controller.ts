@@ -35,7 +35,10 @@ export class FmCommandControlPlaneController {
   }
 
   @Get('snapshot')
-  snapshot() {
+  snapshot(@Query('limit') limit?: string, @Query('cursor') cursor?: string) {
+    if (limit !== undefined || cursor !== undefined) {
+      return this.service.snapshotPage(limit, cursor);
+    }
     return this.service.snapshot();
   }
 

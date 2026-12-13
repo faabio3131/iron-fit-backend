@@ -30,6 +30,31 @@ function payloadHash(value: unknown) {
   return createHash('sha256').update(stable(value)).digest('hex');
 }
 
+const SNAPSHOT_MAX_TENANTS = 100;
+const SNAPSHOT_MAX_RELATED_ROWS = 1000;
+const SNAPSHOT_MAX_ENTITLEMENTS = 10000;
+const SNAPSHOT_MAX_PLAN_ENTITLEMENTS = 512;
+const SNAPSHOT_CURSOR_TTL_MS = 15 * 60 * 1000;
+
+function snapshotCursor(cursor: string | undefined, now: Date) {
+  if (cursor === undefined) return { anchor: now, after: undefined as string | undefined };
+  if (typeof cursor !== 'string' || cursor.length > 512 || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+    throw new BadRequestException('Cursor de snapshot inválido');
+  }
+  try {
+    const decoded = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as unknown;
+    if (!Array.isArray(decoded) || decoded.length !== 2 ||
+        typeof decoded[0] !== 'string' || typeof decoded[1] !== 'string' ||
+        !/^[A-Za-z0-9_-]{1,128}$/.test(decoded[1])) throw new Error('cursor');
+    const anchor = new Date(decoded[0]);
+    if (!Number.isFinite(anchor.getTime()) || anchor.toISOString() !== decoded[0] ||
+        anchor > now || now.getTime() - anchor.getTime() > SNAPSHOT_CURSOR_TTL_MS) throw new Error('anchor');
+    return { anchor, after: decoded[1] };
+  } catch {
+    throw new BadRequestException('Cursor de snapshot inválido ou expirado');
+  }
+}
+
 @Injectable()
 export class FmCommandControlPlaneService {
   constructor(
@@ -156,10 +181,32 @@ export class FmCommandControlPlaneService {
   }
 
   async snapshot() {
-    const now = new Date();
-    const [gyms, trials, onboarding, subscriptions] = await Promise.all([
-      this.prisma.gym.findMany({
-        orderBy: { createdAt: 'asc' },
+    // Preserve the legacy complete-snapshot contract for small installations.
+    // Never return a silently incomplete v1 result to an older consumer.
+    const result = await this.snapshotPage(String(SNAPSHOT_MAX_TENANTS));
+    if (result.page.next_cursor !== null) {
+      throw new ServiceUnavailableException('Snapshot excede limite; use o contrato paginado');
+    }
+    const { page, ...complete } = result;
+    void page;
+    return complete;
+  }
+
+  async snapshotPage(limitInput?: string, cursor?: string) {
+    if (limitInput !== undefined && (typeof limitInput !== 'string' || !/^[1-9][0-9]{0,2}$/.test(limitInput))) {
+      throw new BadRequestException('Limite de snapshot inválido');
+    }
+    const limit = limitInput === undefined ? 50 : Number(limitInput);
+    if (limit > SNAPSHOT_MAX_TENANTS) throw new BadRequestException('Limite de snapshot inválido');
+    const { anchor: now, after } = snapshotCursor(cursor, new Date());
+    // Stable tenant keyset; the anchor excludes newly created tenants on later
+    // pages. Each page is read in one repeatable-read transaction. This is NOT
+    // an atomic cross-page database snapshot; consumers must not infer that.
+    const { gyms, trials, onboarding, subscriptions, nextCursor } = await this.prisma.$transaction(async (tx) => {
+      const candidates = await tx.gym.findMany({
+        where: { createdAt: { lte: now }, ...(after === undefined ? {} : { id: { gt: after } }) },
+        orderBy: { id: 'asc' },
+        take: limit + 1,
         select: {
           id: true,
           name: true,
@@ -167,9 +214,21 @@ export class FmCommandControlPlaneService {
           active: true,
           createdAt: true,
         },
-      }),
-      this.prisma.commercialTrialProvisioning.findMany({
-        orderBy: { createdAt: 'asc' },
+      });
+      const gyms = candidates.slice(0, limit);
+      const gymIds = gyms.map((gym) => gym.id);
+      // Historical trials lack a Gym FK. Do not silently discard an orphaned
+      // trial when grouping data by tenant; fail closed for reconciliation.
+      const orphan = await tx.$queryRaw<Array<{ exists: boolean }>>`
+        SELECT EXISTS (SELECT 1 FROM "CommercialTrialProvisioning" t
+          LEFT JOIN "Gym" g ON g.id = t."gymId" WHERE g.id IS NULL) AS "exists"
+      `;
+      if (orphan[0]?.exists !== false) throw new ServiceUnavailableException('Snapshot comercial inconsistente');
+      const [trials, onboarding, subscriptions] = await Promise.all([
+      tx.commercialTrialProvisioning.findMany({
+        where: { gymId: { in: gymIds } },
+        take: SNAPSHOT_MAX_RELATED_ROWS + 1,
+        orderBy: [{ createdAt: 'asc' }, { requestId: 'asc' }],
         select: {
           requestId: true,
           gymId: true,
@@ -179,8 +238,10 @@ export class FmCommandControlPlaneService {
           createdAt: true,
         },
       }),
-      this.prisma.commercialOnboardingCheckpoint.findMany({
-        orderBy: [{ gymId: 'asc' }, { completedAt: 'asc' }],
+      tx.commercialOnboardingCheckpoint.findMany({
+        where: { gymId: { in: gymIds } },
+        take: SNAPSHOT_MAX_RELATED_ROWS + 1,
+        orderBy: [{ gymId: 'asc' }, { completedAt: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
           gymId: true,
@@ -188,18 +249,40 @@ export class FmCommandControlPlaneService {
           completedAt: true,
         },
       }),
-      this.prisma.tenantProductSubscription.findMany({
-        orderBy: { createdAt: 'asc' },
-        include: {
+      tx.tenantProductSubscription.findMany({
+        where: { gymId: { in: gymIds } },
+        take: SNAPSHOT_MAX_RELATED_ROWS + 1,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true, gymId: true, status: true, effectiveFrom: true,
+          effectiveUntil: true, updatedAt: true,
           planVersion: {
-            include: {
-              productPlan: true,
-              entitlements: true,
+            select: {
+              version: true,
+              productPlan: { select: { code: true } },
+              entitlements: {
+                take: SNAPSHOT_MAX_PLAN_ENTITLEMENTS + 1,
+                orderBy: { featureKey: 'asc' },
+                select: {
+                  featureKey: true, kind: true, featureEnabled: true,
+                  limitValue: true, policyValues: true,
+                },
+              },
             },
           },
         },
       }),
-    ]);
+      ]);
+      if ([trials, onboarding, subscriptions].some(rows => rows.length > SNAPSHOT_MAX_RELATED_ROWS) ||
+          subscriptions.some(row => row.planVersion.entitlements.length > SNAPSHOT_MAX_PLAN_ENTITLEMENTS) ||
+          subscriptions.reduce((sum, row) => sum + row.planVersion.entitlements.length, 0) > SNAPSHOT_MAX_ENTITLEMENTS) {
+        throw new ServiceUnavailableException('Snapshot excede limite de registros relacionados; reduza a página ou reconcilie o tenant');
+      }
+      const last = gyms[gyms.length - 1];
+      const nextCursor = candidates.length > limit && last
+        ? Buffer.from(JSON.stringify([now.toISOString(), last.id])).toString('base64url') : null;
+      return { gyms, trials, onboarding, subscriptions, nextCursor };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 15000 });
 
     const customers = gyms.map((gym) => ({
       tenant_id: gym.id,
@@ -297,6 +380,12 @@ export class FmCommandControlPlaneService {
         canceled_subscriptions: subscriptionRows.filter((item) => item.status === 'CANCELED').length,
       },
       facts,
+      page: {
+        limit,
+        next_cursor: nextCursor,
+        consistency: 'PER_PAGE_REPEATABLE_READ' as const,
+        summary_scope: 'PAGE' as const,
+      },
       coverage: {
         tenant: 'IRON_CANONICAL',
         trial: 'IRON_CANONICAL',
