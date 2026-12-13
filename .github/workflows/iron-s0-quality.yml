@@ -357,7 +357,7 @@ jobs:
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: 835d4ef6fcf79632cc66b96cc5c182109787758f
+          ref: a12a88c9ab6769be6e88400a0d0be8c66f8612bf
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
@@ -479,7 +479,7 @@ jobs:
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
-          ref: 53d704f9d2e80355a029be4beb0b03615a28661e
+          ref: 8e501e0c06955196694321a062139052870d16aa
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
