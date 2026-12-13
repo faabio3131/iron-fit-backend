@@ -63,3 +63,19 @@ test('paidThrough cannot be used to extend suspended/cancelled licenses, expired
   const canceled = runService('CANCELED', new Date(Date.now() + 10 * 86_400_000)).service;
   await assert.rejects(() => canceled.syncStatus({ ...base, paidThrough: soon }), (err) => err.getStatus?.() === 409);
 });
+
+test('BC1-A1 domain uniqueness is a 409; serializable and ledger-key races retry without leaking metadata',async()=>{
+  const {Prisma}=require('@prisma/client');
+  const known=(code,meta)=>new Prisma.PrismaClientKnownRequestError('synthetic internal metadata',{code,clientVersion:'fixture',meta});
+  for(const [error,attempts,status] of [
+    [known('P2002',{modelName:'TenantProductSubscription',target:['idempotencyKey']}),1,409],
+    [known('P2002',{modelName:'TenantProductSubscription',target:['gymId']}),1,409],
+    [known('P2034',{}),3,503],
+    [known('P2002',{modelName:'FmCommandControlPlaneCommand',target:['idempotencyKey']}),3,503],
+  ]){
+    let calls=0;
+    const service=new FmCommandControlPlaneService({$transaction:async()=>{calls++;throw error;}},{},{});
+    await assert.rejects(()=>service.serializable(async()=>{}),err=>err.getStatus()===status&&!err.message.includes('synthetic internal metadata'));
+    assert.equal(calls,attempts);
+  }
+});

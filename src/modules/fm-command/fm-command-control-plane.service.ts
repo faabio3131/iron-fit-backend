@@ -456,9 +456,19 @@ export class FmCommandControlPlaneService {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         });
       } catch (error) {
-        const retryable = error instanceof Prisma.PrismaClientKnownRequestError &&
-          (error.code === 'P2034' || error.code === 'P2002');
-        if (!retryable) throw error;
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
+        // Only the command ledger's exact idempotency race may be retried as
+        // P2002. A domain unique constraint is a deterministic conflict, not
+        // an unavailable service. Never expose the conflicting key or value.
+        const target = error.meta?.target;
+        const ledgerRace = error.code === 'P2002' &&
+          (error.meta?.modelName === undefined || error.meta.modelName === 'FmCommandControlPlaneCommand') &&
+          ((Array.isArray(target) && target.length === 1 && target[0] === 'idempotencyKey') ||
+           target === 'FmCommandControlPlaneCommand_idempotencyKey_key');
+        if (error.code === 'P2002' && !ledgerRace) {
+          throw new ConflictException('Conflito de integridade no comando FM Command');
+        }
+        if (error.code !== 'P2034' && !ledgerRace) throw error;
         if (attempt === 3) throw new ServiceUnavailableException('Comando concorrente; tente novamente com a mesma chave');
       }
     }

@@ -218,5 +218,9 @@ test('paid grant replay remains idempotent after subscription becomes inactive',
   options.inactive=true;
   const replay=await service.grantPaidWorkoutPack(payload);
   assert.equal(replay.idempotent,true);assert.equal(replay.grantId,first.grantId);
-  await assert.rejects(()=>service.grantPaidWorkoutPack({...payload,sourceInvoiceId:'fmcc:invoice-789'}),/assinatura ativa/);
+  await assert.rejects(()=>service.grantPaidWorkoutPack({...payload,sourceInvoiceId:'fmcc:invoice-789'}),err=>err.getStatus()===503&&/assinatura ativa/.test(err.message));
+  options.inactive=false;
+  const recovered=await service.grantPaidWorkoutPack({...payload,sourceInvoiceId:'fmcc:invoice-789'});
+  assert.equal(recovered.idempotent,false);
+  assert.equal((await service.grantPaidWorkoutPack({...payload,sourceInvoiceId:'fmcc:invoice-789'})).grantId,recovered.grantId);
 });

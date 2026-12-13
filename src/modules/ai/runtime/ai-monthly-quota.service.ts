@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma, TenantProductSubscriptionStatus } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../../../common/audit/audit.service';
@@ -290,7 +290,7 @@ export class AiMonthlyQuotaService {
           }
           const snapshot = await this.usage(input.tenantId, 'WORKOUT_GENERATION', tx);
           if (!snapshot.periodStart || !snapshot.periodEnd)
-            throw new BadRequestException('Academia sem assinatura ativa para créditos de IA');
+            throw new ServiceUnavailableException('Academia sem assinatura ativa para créditos de IA; entrega financeira pendente de reconciliação');
           // Never accept settled money and then refuse the matching finite credit pack.
           // Commercial abuse/spend caps must be enforced BEFORE checkout by FM Command.
           const created = await tx.aiCreditGrant.create({ data: {
