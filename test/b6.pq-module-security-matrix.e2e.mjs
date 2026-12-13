@@ -126,6 +126,56 @@ test('P/Q live module matrix: all canonically exposed read surfaces, role denial
   for (const path of ['/me/profile', '/me/workouts', '/me/schedules', '/me/charges', '/me/assessments']) {
     await request(path, { token: studentSession.access_token, expected: 200 });
   }
+
+  // TEST-01: real HTTP against the running AppModule and real PostgreSQL.
+  // Reuse the two isolated tenant fixtures above; no additional signup or provider call.
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const {assertDisposableCertificationDatabase}=require('../dist/src/config/disposable-sandbox.js');
+  assertDisposableCertificationDatabase('IRON_RESIDUAL_DOMAIN_CERTIFICATION');
+  const {PrismaClient}=require('@prisma/client');
+  const {createHash}=await import('node:crypto');
+  const db=new PrismaClient();
+  const hash=value=>createHash('sha256').update(value).digest('hex');
+  const connectionId=randomUUID(),memberId=randomUUID();
+  try{
+    await db.aggregatorProviderConnection.create({data:{id:connectionId,gymId:gym.gymId,providerCode:'wellhub',capabilities:[]}});
+    await db.aggregatorMember.create({data:{id:memberId,connectionId,externalMemberId:'test01-'+memberId}});
+    const other=await login(otherEmail,password);
+    const root='/aggregator/agreements';
+    const body={memberId,version:'test01-v1',documentHash:hash(memberId)};
+    const create=(token,payload,expected)=>request(root,{method:'POST',token,body:payload,expected});
+    await create(other.access_token,body,404);
+    await create(employees.find(x=>x.roleName==='TRAINER').token,body,403);
+    const created=(await create(owner.access_token,body,201)).payload;
+    assert.equal(created.status,'REQUIRED');
+    assert.equal((await create(owner.access_token,body,201)).payload.id,created.id);
+    await create(owner.access_token,{...body,documentHash:hash('changed')},409);
+    await request(root+'/member/'+memberId+'/current',{token:other.access_token,expected:404});
+    const signed=(await request(root+'/'+created.id+'/sign',{method:'POST',token:owner.access_token,expected:201,
+      body:{accepted:true,documentHash:body.documentHash,acceptanceEvidenceHash:hash('acceptance-'+memberId),method:'ELECTRONIC_ACCEPTANCE'}})).payload;
+    assert.equal(signed.status,'SIGNED');
+    const revoked=(await request(root+'/'+created.id+'/revoke',{method:'POST',token:owner.access_token,expected:201,
+      body:{reason:'TEST-01 isolated revocation'}})).payload;
+    assert.equal(revoked.status,'REVOKED');
+    assert.equal((await db.aggregatorAgreement.findUniqueOrThrow({where:{id:created.id}})).status,'REVOKED');
+    await request(root+'/member/'+memberId+'/current',{token:owner.access_token,expected:404});
+    const logs=await db.auditLog.findMany({where:{gymId:gym.gymId,entityId:created.id}});
+    for(const action of ['AGGREGATOR_AGREEMENT_REGISTERED','AGGREGATOR_AGREEMENT_SIGNED','AGGREGATOR_AGREEMENT_REVOKED'])
+      assert.equal(logs.filter(row=>row.action===action).length,1);
+    // Actual public callback rejects invalid state before any provider/network exchange.
+    await request('/integrations/oauth/meta/callback',{expected:400});
+    await request('/integrations/oauth/meta/callback?state='+hash(randomUUID())+'&code=synthetic-test-only',{expected:401});
+  }finally{
+    try{
+      const agreements=await db.aggregatorAgreement.findMany({where:{memberId},select:{id:true}});
+      await db.auditLog.deleteMany({where:{gymId:gym.gymId,entityId:{in:agreements.map(x=>x.id)}}});
+      await db.aggregatorAgreement.deleteMany({where:{memberId}});
+      await db.aggregatorMember.deleteMany({where:{id:memberId,connectionId}});
+      await db.aggregatorProviderConnection.deleteMany({where:{id:connectionId,gymId:gym.gymId}});
+    }finally{await db.$disconnect();}
+  }
+
   console.log(JSON.stringify({
     event: 'iron_module_read_security_matrix',
     canonicalReadSurfaces: covered.length, modules: covered,

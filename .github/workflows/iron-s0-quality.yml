@@ -279,6 +279,8 @@ jobs:
           NODE
 
       - name: Integrated live E2E
+        env:
+          IRON_RESIDUAL_DOMAIN_CERTIFICATION: 'true'
         run: node --test --test-concurrency=1 test/b6.*.e2e.mjs
 
       - name: Reset disposable CI signup IP bucket between independent test suites

@@ -278,3 +278,5 @@ Mercado Pago: somente tentativa terminal cancelled/expired com prova explícita 
 ## Composição cumulativa — 2026-12-13
 
 Candidata única para CI integrada; preserva os deltas das PRs #337–348 e a correção de pacing do teste de carga em #345. Os testes preservam limites reais de admissão. Nenhum merge/deploy/GO-LIVE autorizado por este commit. Certificação por SHA e auditoria independente continuam obrigatórias.
+
+- 13/12/2026 — TEST-01: cobertura HTTP do callback real com serviço, adaptador canônico, Vault cifrado isolado e PostgreSQL; apenas transporte externo sintético. Matriz B6 utiliza AppModule real, JWT e tenants para registro/assinatura/revogação agregador, replay e negativas. Sem homologação externa presumida; CI obrigatória.

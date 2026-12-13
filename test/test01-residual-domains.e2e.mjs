@@ -135,3 +135,84 @@ test('creator catalog rejects foreign grant and non-effective rights, idempotent
   assert.equal(await db.creatorContent.count({where:{rightsGrantId:ids.grant}}),1);
   assert.equal(await db.auditLog.count({where:{gymId:ids.a,entityId:item.id,action:'CONTENT_CATALOG_ITEM_REGISTERED'}}),1);
 });
+
+
+test('TEST-01 real HTTP OAuth callback, canonical provider adapter, encrypted vault and PostgreSQL; external exchange fixture only',async()=>{
+  const {mkdtemp,mkdir,writeFile,readFile,rm}=await import('node:fs/promises');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {randomBytes}=await import('node:crypto');
+  const {Module}=require('@nestjs/common');
+  const {NestFactory}=require('@nestjs/core');
+  const {IntegrationOAuthCallbackController}=require('../dist/src/modules/integrations/integration-oauth-callback.controller.js');
+  const {IntegrationOAuthProviderService}=require('../dist/src/modules/integrations/integration-oauth-provider.service.js');
+  const {IntegrationOAuthProviderAdapterRegistry}=require('../dist/src/modules/integrations/integration-oauth-provider-adapters.js');
+  const {LocalEncryptedIntegrationSecretVaultAdapter}=require('../dist/src/modules/integrations/secrets/local/local-encrypted-integration-secret-vault.adapter.js');
+  const root=await mkdtemp(join(tmpdir(),'iron-test01-oauth-'));
+  let app;
+  try{
+    const directory=join(root,'records'),masterKeyFile=join(root,'key');
+    await mkdir(directory,{mode:0o700});
+    await writeFile(masterKeyFile,randomBytes(32).toString('base64'),{mode:0o600});
+    const vault=new LocalEncryptedIntegrationSecretVaultAdapter({requireSettings:()=>({directory,masterKeyFile})});
+    const global=await db.integrationConnection.findUniqueOrThrow({where:{id:ids.app}});
+    const clientSecret='synthetic-client-'+randomUUID(),accessToken='synthetic-access-'+randomUUID();
+    await vault.putSecret({reference:global.secretReference,value:clientSecret});
+    await db.integrationConnection.update({where:{id:ids.app},data:{publicConfiguration:{
+      clientId:'test01-client',exchangeEndpoint:'https://graph.facebook.com/v22.0/oauth/access_token'
+    }}});
+    let exchanges=0;
+    const adapters=new IntegrationOAuthProviderAdapterRegistry({postForm:async(endpoint,body)=>{
+      exchanges++;
+      assert.equal(endpoint,'https://graph.facebook.com/v22.0/oauth/access_token');
+      assert.equal(body.client_secret,clientSecret);
+      assert.equal(body.code,'test01-code');
+      return {status:200,payload:{access_token:accessToken,token_type:'Bearer',expires_in:3600,scope:'fixture.scope'}};
+    }});
+    const core=new IntegrationOAuthCoreService(db,{}, {}, {current:()=> 'HOMOLOG'}, {}, audit,vault);
+    const service=new IntegrationOAuthProviderService(db,core,adapters,audit,vault);
+    class HttpFixtureModule{}
+    Module({controllers:[IntegrationOAuthCallbackController],providers:[{provide:IntegrationOAuthProviderService,useValue:service}]})(HttpFixtureModule);
+    app=await NestFactory.create(HttpFixtureModule,{logger:false,abortOnError:false});
+    await app.listen(0,'127.0.0.1');
+    const base=await app.getUrl();
+    const attempt=async(connectionId,expiresAt=future())=>{
+      const state=hash(randomUUID());
+      const row=await db.integrationOAuthAuthorizationAttempt.create({data:{connectionId,appConnectionId:ids.app,
+        providerCode:'meta',environment:'HOMOLOG',userId:ids.user,sessionId:ids.session,stateHash:hash(state),
+        redirectUri:'https://iron.example.invalid/callback',capabilities:['meta.whatsapp'],scopes:['fixture.scope'],
+        pkceMode:'NONE',expiresAt}});
+      return {state,id:row.id};
+    };
+    const request=state=>fetch(base+'/integrations/oauth/meta/callback?'+new URLSearchParams({state,code:'test01-code'}),{redirect:'error'});
+    assert.equal((await fetch(base+'/integrations/oauth/meta/callback')).status,400);
+    const foreign=await attempt(ids.foreignConnection);
+    assert.equal((await request(foreign.state)).status,401);
+    const expired=await attempt(ids.connection,past());
+    assert.equal((await request(expired.state)).status,401);
+    const revoked=await attempt(ids.connection);
+    await db.userRole.update({where:{id:ids.membership},data:{active:false}});
+    try{assert.equal((await request(revoked.state)).status,401);}finally{
+      await db.userRole.update({where:{id:ids.membership},data:{active:true}});
+    }
+    assert.equal(exchanges,0);
+    const valid=await attempt(ids.connection);
+    const res=await request(valid.state),result=await res.json();
+    assert.equal(res.status,200);
+    assert.equal(result.connected,true);
+    assert.equal(result.connectionId,ids.connection);
+    assert.equal(JSON.stringify(result).includes(accessToken),false);
+    const connection=await db.integrationConnection.findUniqueOrThrow({where:{id:ids.connection}});
+    assert.equal(connection.status,'ACTIVE');
+    assert.equal(connection.oauthAppConnectionId,ids.app);
+    const physical=await vault.getSecret(connection.secretReference);
+    assert.equal(JSON.parse(physical.value).accessToken,accessToken);
+    assert.equal((await readFile(join(directory,connection.secretReference+'.json'),'utf8')).includes(accessToken),false);
+    assert.equal((await request(valid.state)).status,401);
+    assert.equal(exchanges,1);
+    const logs=await db.auditLog.findMany({where:{gymId:ids.a,action:'INTEGRATION_OAUTH_CONNECTED',entityId:ids.connection}});
+    assert.equal(logs.length,1);
+    assert.equal(JSON.stringify(logs).includes(accessToken),false);
+    assert.equal((await db.integrationConnection.findUniqueOrThrow({where:{id:ids.foreignConnection}})).status,'PENDING');
+  }finally{try{await app?.close();}finally{await rm(root,{recursive:true,force:true});}}
+});
