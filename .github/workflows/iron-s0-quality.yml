@@ -362,7 +362,7 @@ jobs:
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: c75fb31cbae28f6003128304b51eb045a840745f
+          ref: eb41bd5c68ef966751d3db31f5b3358f1fb9336d
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
