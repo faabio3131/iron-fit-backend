@@ -21,4 +21,8 @@ CREATE INDEX "Charge_gymId_studentId_dueDate_ordered_idx"
   ON "Charge" ("gymId", "studentId", "dueDate" DESC NULLS LAST, "id" DESC);
 DROP INDEX "Charge_gymId_dueDate_id_idx";
 DROP INDEX "Charge_gymId_studentId_dueDate_id_idx";
+-- A student belongs to a gym; independent selectivity estimates otherwise
+-- underestimate the correlated equality filter and can choose a bitmap+sort.
+CREATE STATISTICS "Charge_gymId_studentId_dep_stats" (dependencies)
+  ON "gymId", "studentId" FROM "Charge";
 COMMIT;

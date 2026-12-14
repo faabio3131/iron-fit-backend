@@ -28,7 +28,10 @@ test('B04-01 real PostgreSQL FK rejects orphan trials and destructive gym remova
   await db.gym.create({data:{id:gymId,slug:gymId,name:'B04 FK fixture'}});
   try{
     await db.commercialTrialProvisioning.create({data});
-    await assert.rejects(db.gym.delete({where:{id:gymId}}),e=>e.code==='P2003');
+    await assert.rejects(db.gym.delete({where:{id:gymId}}),e=>(
+      e.code==='P2003'||(e.name==='PrismaClientUnknownRequestError'&&
+        /code: "23001"/.test(e.message)&&/CommercialTrialProvisioning_gymId_fkey/.test(e.message))
+    ));
     assert.equal(await db.commercialTrialProvisioning.count({where:{requestId:trialId,gymId}}),1);
   }finally{
     await db.commercialTrialProvisioning.deleteMany({where:{requestId:trialId,gymId}});
