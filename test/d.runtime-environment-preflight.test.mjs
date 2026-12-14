@@ -80,6 +80,7 @@ test('D PROD refuses non-production node mode, disabled Vault and billing sandbo
     NODE_ENV: 'production',
     IRON_RUNTIME_ENV: 'PROD',
     TRUST_PROXY_HOPS: '1',
+    TRUST_PROXY_IPS: '192.0.2.10',
     IRON_BUILD_SHA: '0123456789abcdef',
     WEB_APP_URL: 'https://app.iron.example',
     CORS_ORIGINS: 'https://app.iron.example',
@@ -93,7 +94,7 @@ test('D PROD refuses non-production node mode, disabled Vault and billing sandbo
   for (const hops of [undefined, '', '  ', '-1', '1.5', '0x1', '1e0', '11', 'true']) {
     assert.throws(() => assertRuntimeStartupConfiguration({ ...validProd, TRUST_PROXY_HOPS: hops }), /TRUST_PROXY_HOPS/);
   }
-  assert.doesNotThrow(() => assertRuntimeStartupConfiguration({ ...validProd, TRUST_PROXY_HOPS: '0' }));
+  assert.doesNotThrow(() => assertRuntimeStartupConfiguration({ ...validProd, TRUST_PROXY_HOPS: '0', TRUST_PROXY_IPS: '' }));
   assert.throws(
     () => assertRuntimeStartupConfiguration({
       ...validProd,
@@ -226,4 +227,20 @@ test('AI quota recovery operator flag defaults enabled and rejects ambiguous val
     assert.throws(()=>resolveAiQuotaRecoveryEnabled({IRON_AI_QUOTA_RECOVERY_ENABLED:value}),/IRON_AI_QUOTA_RECOVERY_ENABLED/);
     assert.throws(()=>assertRuntimeStartupConfiguration(base({IRON_AI_QUOTA_RECOVERY_ENABLED:value})),/IRON_AI_QUOTA_RECOVERY_ENABLED/);
   }
+});
+
+test('trusted proxy requires exact addresses, rejects lateral spoofing and bounds every hop',()=>{
+  const {resolveTrustedProxy}=require('../dist/src/config/runtime-environment.js');
+  const operational=base({NODE_ENV:'production',IRON_RUNTIME_ENV:'HOMOLOG',TRUST_PROXY_HOPS:'1'});
+  for(const ips of [undefined,'','*','0.0.0.0','::','192.0.2.0/24','proxy.local','192.0.2.10,::ffff:192.0.2.10','192.0.2.10,']){
+    assert.throws(()=>resolveTrustedProxy({...operational,TRUST_PROXY_IPS:ips}),/TRUST_PROXY_IPS/);
+  }
+  const trust=resolveTrustedProxy({...operational,TRUST_PROXY_IPS:'192.0.2.10'});
+  assert.equal(trust('::ffff:192.0.2.10',0),true);
+  assert.equal(trust('192.0.2.11',0),false);
+  assert.equal(trust('192.0.2.10',1),false);
+  const chain=resolveTrustedProxy({...operational,TRUST_PROXY_HOPS:'2',TRUST_PROXY_IPS:'192.0.2.10,2001:db8::1'});
+  assert.equal(chain('2001:0db8:0:0:0:0:0:1',1),true);
+  assert.equal(chain('2001:db8::1',2),false);
+  assert.equal(resolveTrustedProxy({...operational,TRUST_PROXY_HOPS:'0'}),false);
 });

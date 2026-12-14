@@ -1,3 +1,5 @@
+import { normalizeRequestSource } from '../common/security/request-source';
+
 export const IRON_RUNTIME_ENVIRONMENTS = ['DEV', 'HOMOLOG', 'PROD'] as const;
 
 export type IronRuntimeEnvironment =
@@ -79,7 +81,7 @@ export function assertRuntimeStartupConfiguration(
     );
 
   if (productionShaped) {
-    resolveTrustProxyHops(env);
+    resolveTrustedProxy(env);
     const buildSha = required(env, 'IRON_BUILD_SHA');
     if (!/^[A-Za-z0-9._-]{7,128}$/.test(buildSha)) {
       throw new Error('IRON_BUILD_SHA possui formato inválido');
@@ -183,6 +185,28 @@ export function resolveTrustProxyHops(env: NodeJS.ProcessEnv = process.env): num
     throw new Error('TRUST_PROXY_HOPS deve ser explicitamente configurado como inteiro entre 0 e 10 em PROD/HOMOLOG operacional');
   }
   return Number(raw.trim());
+}
+
+/**
+ * Hop count alone trusts any adjacent container. Pin exact proxy source
+ * addresses as well; a non-proxy peer must never influence req.ip through XFF.
+ * No CIDR, wildcard or hostname is accepted. An IP change fails safely until
+ * the operator verifies the new proxy address and updates configuration.
+ */
+export function resolveTrustedProxy(env: NodeJS.ProcessEnv = process.env): false | ((address: string, hop: number) => boolean) {
+  const hops=resolveTrustProxyHops(env);
+  const raw=env.TRUST_PROXY_IPS?.trim()??'';
+  if(hops===0){
+    if(raw)throw new Error('TRUST_PROXY_IPS deve estar vazio quando TRUST_PROXY_HOPS=0');
+    return false;
+  }
+  const entries=raw.split(',').map(value=>normalizeRequestSource(value.trim()));
+  if(!raw||entries.length<hops||entries.length>32||entries.some(value=>
+    value==='unknown'||value==='0.0.0.0'||value==='::')||new Set(entries).size!==entries.length){
+    throw new Error('TRUST_PROXY_IPS exige endereços IP exatos e distintos dos proxies autorizados');
+  }
+  const trusted=new Set(entries);
+  return (address,hop)=>Number.isInteger(hop)&&hop>=0&&hop<hops&&trusted.has(normalizeRequestSource(address));
 }
 
 /** Explicit, reversible operator control; recovery stays enabled by default. */

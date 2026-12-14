@@ -10,3 +10,6 @@ Status: engenharia e regressões internas; homologação externa real não compr
 6. Uma operação interna bem-sucedida não representa homologação do Mercado Pago ou liberação para produção.
 
 Os novos testes verificam AMBIGUOUS em cobrança pendente e já paga, ausência de mutação e emissão da evidência auditável para tentativa terminal não capturada. O teste real de provider permanece gate externo.
+
+## Inventário real (14/12/2026)
+Consulta READ ONLY no PostgreSQL produtivo: 0 cobranças com gatewayChargeId; 0 checkouts Mercado Pago; 0 conexões TENANT Mercado Pago, 0 ativas. Portanto não existe caso real para verificar no gateway neste ambiente. Regressões internas não substituem habilitação/credencial oficial e cenário de homologação com evidência de captura/pendência. Nenhuma transação financeira criada ou alterada.

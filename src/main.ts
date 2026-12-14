@@ -9,7 +9,7 @@ import {
   assertRuntimeCryptoKeys,
   assertRuntimeStartupConfiguration,
   resolveBcryptCost,
-  resolveTrustProxyHops,
+  resolveTrustedProxy,
 } from './config/runtime-environment';
 
 function resolveCorsOrigins(): string[] {
@@ -32,13 +32,13 @@ async function bootstrap() {
   const runtimeIdentity = assertRuntimeStartupConfiguration();
   assertRuntimeCryptoKeys();
   const bcryptCost = resolveBcryptCost();
-  const trustProxyHops = resolveTrustProxyHops();
+  const trustedProxy = resolveTrustedProxy();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
     rawBody: true, // Required for exact-byte Stripe signature verification.
   });
 
-  if (trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
+  app.set('trust proxy', trustedProxy);
 
   app.enableShutdownHooks();
   app.setGlobalPrefix('api/v1');
