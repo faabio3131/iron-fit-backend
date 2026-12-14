@@ -392,10 +392,10 @@ Eliminar:
 - template genérico repetido;
 - inconsistência de espaçamento;
 - ações sem feedback;
-- verde/lime legado;
+- paletas históricas não aprovadas;
 - roxo legado dominante.
 
-Manter identidade azul oficial do IRON.
+Preservar os assets e tokens da identidade oficial aprovada no produto real. Não alterar a paleta neste ciclo corretivo. O registro de 25/10/2026 no AGENTS do App e a diretriz visual do projeto divergem na descrição cromática; resolver essa divergência com o proprietário no gate visual, sem reintroduzir uma paleta histórica por inferência.
 
 Cada módulo deve refletir sua função.
 
