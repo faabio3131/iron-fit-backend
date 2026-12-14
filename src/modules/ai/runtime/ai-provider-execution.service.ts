@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -39,15 +39,27 @@ export class AiProviderExecutionService {
     catch { return this.denied('AI_MONTHLY_QUOTA_UNAVAILABLE'); }
     if (!reservation.allowed || !('periodStart' in reservation) || !reservation.periodStart)
       return this.denied(reservation.code);
-    let success = false;
+    let response: AiNormalizedResponse<TOutput>;
     try {
-      const response = await this.executeWithReservedQuota<TInput, TOutput>(request, deadline);
-      success = response.status === 'SUCCEEDED' && Boolean(response.output);
-      return { ...response, quotaPeriodStart: reservation.periodStart };
-    } finally {
-      // Failure and timeout release commercial quota; provider-attempt cost remains auditable.
-      await this.monthlyQuota.finalize(tenantId, request.capability, requestId, reservation.periodStart, success);
+      response = await this.executeWithReservedQuota<TInput, TOutput>(request, deadline);
+    } catch {
+      // The request may already have incurred provider cost. Never replay it
+      // here; the attempt ledger and the durable recovery worker own recovery.
+      response = this.denied('AI_EXECUTION_UNAVAILABLE');
     }
+    const success = response.status === 'SUCCEEDED' && Boolean(response.output);
+    try {
+      // Do not expose a successful response before its exact commercial quota
+      // is finalized. A failed/expired execution releases the commercial unit;
+      // an external attempt and its estimated cost remain separate.
+      await this.monthlyQuota.finalize(tenantId, request.capability, requestId, reservation.periodStart, success);
+    } catch (error) {
+      // A reaper, expiry or database failure must never release the output or
+      // retry the external provider. Return an explicit normalized domain result.
+      return this.denied(error instanceof ConflictException
+        ? 'AI_QUOTA_FINALIZATION_CONFLICT' : 'AI_QUOTA_FINALIZATION_UNAVAILABLE');
+    }
+    return { ...response, quotaPeriodStart: reservation.periodStart };
   }
 
   private async executeWithReservedQuota<TInput = unknown, TOutput = unknown>(request: AiNormalizedRequest<TInput>, deadline: number): Promise<AiNormalizedResponse<TOutput>> {

@@ -20,8 +20,8 @@ async function row(group,state,createdAt,finishedAt,tenantId=tenant,requestId=ra
   const r=await db.aiMonthlyConsumption.create({data:{tenantId,group,state,createdAt,finishedAt,requestId,periodStart,periodEnd}});
   ids.push(r.id);return r;
 }
-async function trace(r,tenantId=r.tenantId){
-  await db.aiExecutionTrace.create({data:{gymId:tenantId,capability:'WORKOUT_GENERATION',providerCode:'fixture',
+async function trace(r,tenantId=r.tenantId,client=db){
+  await client.aiExecutionTrace.create({data:{gymId:tenantId,capability:'WORKOUT_GENERATION',providerCode:'fixture',
     modelCode:'fixture',promptKey:'workout.candidate_generation',promptVersion:1,configurationVersion:1,
     inputHash:'a'.repeat(64),status:'SUCCEEDED',latencyMs:1,requestId:r.requestId,createdAt:recent}});
 }
@@ -47,18 +47,45 @@ test('IA-01 real PG: parallel recovery, stale no-candidate refund, committed pre
   const foreign=await row('WORKOUT','CONSUMED',old,old);await trace(foreign,other);
   const advisory=await row('ADVISORY','RESERVED',old,null);
   const advisorySuccess=await row('ADVISORY','RESERVED',old,null);
+  const finalizedAdvisory=await row('ADVISORY','CONSUMED',old,old);
   await db.aiProviderAttempt.create({data:{profileId,tenantId:tenant,requestId:advisorySuccess.requestId,ordinal:0,
     inputHash:'a'.repeat(64),providerCode:'fixture',modelCode:'fixture',promptKey:'student.chat',promptVersion:1,
     status:'SUCCEEDED',createdAt:old,completedAt:recent}});
   await Promise.all([service.reconcileStaleReservations(now),service.reconcileStaleReservations(now)]);
   await service.reconcileStaleReservations(now);
   const current=new Map((await db.aiMonthlyConsumption.findMany({where:{id:{in:ids}}})).map(r=>[r.id,r.state]));
-  for(const r of [reserved,orphan,foreign,advisory])assert.equal(current.get(r.id),'RELEASED');
-  for(const r of [committed,active,advisorySuccess])assert.equal(current.get(r.id),'CONSUMED');
+  for(const r of [reserved,orphan,foreign,advisory,advisorySuccess])assert.equal(current.get(r.id),'RELEASED');
+  for(const r of [committed,active,finalizedAdvisory])assert.equal(current.get(r.id),'CONSUMED');
+  assert.equal((await db.aiProviderAttempt.findFirstOrThrow({where:{tenantId:tenant,requestId:advisorySuccess.requestId}})).status,'SUCCEEDED');
   const audits=await db.auditLog.findMany({where:{gymId:tenant,action:'AI_QUOTA_RESERVATION_RECONCILED',entityId:{in:ids}}});
   assert.equal(audits.length,5);assert.equal(new Set(audits.map(a=>a.entityId)).size,5);
+  const releasedAdvisory=audits.find(a=>a.entityId===advisorySuccess.id);
+  assert.ok(releasedAdvisory);
   await assert.rejects(service.finalize(tenant,'WORKOUT_GENERATION',reserved.requestId,periodStart,true),/expirada/);
   await assert.rejects(db.$transaction(tx=>service.fenceWorkoutCandidate(tenant,orphan.requestId,periodStart,tx)),/não está disponível/);
   await db.$transaction(tx=>service.fenceWorkoutCandidate(tenant,active.requestId,periodStart,tx));
   assert.equal((await db.aiMonthlyConsumption.findUnique({where:{id:active.id}})).state,'CONSUMED');
 });
+
+test('IA-01 real PG: committed candidate fence wins over concurrent stale recovery',async()=>{
+  const candidate=await row('WORKOUT','CONSUMED',recent,recent);
+  let acquired, release;
+  const locked=new Promise(resolve=>{acquired=resolve;});
+  const hold=new Promise(resolve=>{release=resolve;});
+  // Advance only the recovery cutoff to force contention while the real-time
+  // candidate fence is still eligible. All rows belong to disposable CI.
+  const futureCutoff=new Date(Date.now()+AI_QUOTA_RECOVERY_GRACE_MS+60_000);
+  const writer=db.$transaction(async tx=>{
+    await service.fenceWorkoutCandidate(tenant,candidate.requestId,periodStart,tx);
+    acquired();
+    await hold;
+    await trace(candidate,tenant,tx);
+  },{timeout:20_000});
+  try{
+    await Promise.race([locked,writer.then(()=>{throw new Error('candidate transaction ended before lock');})]);
+    await service.reconcileStaleReservations(futureCutoff);
+  }finally{release();await writer;}
+  await service.reconcileStaleReservations(futureCutoff);
+  assert.equal((await db.aiMonthlyConsumption.findUniqueOrThrow({where:{id:candidate.id}})).state,'CONSUMED');
+  assert.equal(await db.auditLog.count({where:{gymId:tenant,entityId:candidate.id,action:'AI_QUOTA_RESERVATION_RECONCILED'}}),0);
+},{timeout:30_000});

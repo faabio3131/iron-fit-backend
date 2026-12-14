@@ -213,12 +213,13 @@ export class AiMonthlyQuotaService {
                   gymId: row.tenantId, requestId: row.requestId, capability: 'WORKOUT_GENERATION',
                   status: 'SUCCEEDED', createdAt: { gte: row.createdAt },
                 }, select: { id: true } })
-              : await tx.aiProviderAttempt.findFirst({ where: {
-                  tenantId: row.tenantId, requestId: row.requestId, status: 'SUCCEEDED',
-                  createdAt: { gte: row.createdAt }, completedAt: { not: null },
-                }, select: { id: true } });
-            // Advisory units count a durably completed provider execution;
-            // workout units count only the domain transaction's successful trace.
+              : null;
+            // A RESERVED advisory row has NOT passed the finalization gate.
+            // Provider success alone cannot prove that a usable result was
+            // admitted before the deadline. Preserve provider costs in their
+            // own ledger and release an unfinalized stale commercial unit.
+            // CONSUMED advisory rows are never selected by recovery.
+            // Workout units still require the committed domain success trace.
             const state = successful ? 'CONSUMED' : 'RELEASED';
             if (row.state === state) continue;
             const changed = await tx.aiMonthlyConsumption.updateMany({
@@ -232,7 +233,7 @@ export class AiMonthlyQuotaService {
               entity: 'AiMonthlyConsumption', entityId: row.id,
               previous: { state: row.state },
               next: { state, group: row.group, requestId: row.requestId,
-                periodStart: row.periodStart.toISOString(), reason: successful ? 'DURABLE_SUCCESS' : 'STALE_WITHOUT_SUCCESS' },
+                periodStart: row.periodStart.toISOString(), reason: successful ? 'DURABLE_SUCCESS' : row.group === 'ADVISORY' ? 'STALE_WITHOUT_FINALIZATION' : 'STALE_WITHOUT_SUCCESS' },
             }, tx);
             if (state === 'RELEASED') released++; else consumed++;
           }

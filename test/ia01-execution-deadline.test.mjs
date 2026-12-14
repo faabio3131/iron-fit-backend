@@ -46,3 +46,50 @@ test('successful provider is never replayed after a late ledger completion',asyn
   assert.equal(state.completions[0][1].status,'SUCCEEDED');
   assert.equal(state.finalizations[0][4],false);
 });
+
+test('late provider reply after actual timeout never delivers output or changes commercial finalization', async()=>{
+  const f=fixture();
+  const original=f.svc.configurations.resolve;
+  f.svc.configurations.resolve=async(...args)=>{
+    const resolved=await original(...args);
+    return {...resolved,configuration:{...resolved.configuration,timeoutMs:100}};
+  };
+  let completeProvider, signal, calls=0;
+  f.svc.providers.resolve=()=>({providerCode:'fixture',requiresCredential:true,execute:(_req,_config,runtime)=>{
+    calls++;signal=runtime.signal;
+    return new Promise(resolve=>{completeProvider=resolve;});
+  }});
+  const result=await f.svc.execute(f.request);
+  assert.equal(result.failureCategory,'TIMEOUT');
+  assert.equal(result.output,undefined);
+  assert.equal(signal.aborted,true);
+  assert.equal(calls,1);
+  assert.equal(f.read().finalizations.length,1);
+  assert.equal(f.read().finalizations[0][4],false);
+  assert.equal(f.read().completions.length,1);
+  assert.equal(f.read().completions[0][1].failureCategory,'TIMEOUT');
+  assert.equal(f.read().completions[0][1].usage,undefined);
+  completeProvider({status:'SUCCEEDED',output:{late:true},usage:{inputTokens:3,outputTokens:4},flags:[]});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls,1);
+  assert.equal(f.read().finalizations.length,1);
+  assert.equal(f.read().completions.length,1);
+});
+
+test('quota finalization failure denies the result with a normalized flag and never retries provider',async()=>{
+  const {ConflictException}=require('@nestjs/common');
+  for(const [error,flag] of [[new ConflictException('fixture conflict'),'AI_QUOTA_FINALIZATION_CONFLICT'],
+    [new Error('fixture database failure'),'AI_QUOTA_FINALIZATION_UNAVAILABLE']]){
+    const f=fixture();
+    let finalizes=0;
+    f.svc.monthlyQuota.finalize=async()=>{finalizes++;throw error;};
+    const result=await f.svc.execute(f.request);
+    assert.equal(result.status,'UNAVAILABLE');
+    assert.deepEqual(result.flags,[flag]);
+    assert.equal(result.output,undefined);
+    assert.equal(result.quotaPeriodStart,undefined);
+    assert.equal(f.read().providerCalls,1);
+    assert.equal(finalizes,1);
+    assert.equal(f.read().completions[0][1].status,'SUCCEEDED');
+  }
+});
