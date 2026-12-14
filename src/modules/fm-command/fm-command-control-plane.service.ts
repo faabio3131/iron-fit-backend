@@ -202,7 +202,10 @@ export class FmCommandControlPlaneService {
     // Stable tenant keyset; the anchor excludes newly created tenants on later
     // pages. Each page is read in one repeatable-read transaction. This is NOT
     // an atomic cross-page database snapshot; consumers must not infer that.
-    const { gyms, trials, onboarding, subscriptions, nextCursor } = await this.prisma.$transaction(async (tx) => {
+    const { gyms, trials, onboarding, subscriptions, nextCursor, readAt } = await this.prisma.$transaction(async (tx) => {
+      // Page observation starts inside this transaction; as_of remains the cohort anchor.
+      const readAt = new Date();
+      if (readAt < now) throw new ServiceUnavailableException('Relógio do snapshot comercial inconsistente');
       const candidates = await tx.gym.findMany({
         where: { createdAt: { lte: now }, ...(after === undefined ? {} : { id: { gt: after } }) },
         orderBy: { id: 'asc' },
@@ -217,13 +220,8 @@ export class FmCommandControlPlaneService {
       });
       const gyms = candidates.slice(0, limit);
       const gymIds = gyms.map((gym) => gym.id);
-      // Historical trials lack a Gym FK. Do not silently discard an orphaned
-      // trial when grouping data by tenant; fail closed for reconciliation.
-      const orphan = await tx.$queryRaw<Array<{ exists: boolean }>>`
-        SELECT EXISTS (SELECT 1 FROM "CommercialTrialProvisioning" t
-          LEFT JOIN "Gym" g ON g.id = t."gymId" WHERE g.id IS NULL) AS "exists"
-      `;
-      if (orphan[0]?.exists !== false) throw new ServiceUnavailableException('Snapshot comercial inconsistente');
+      // The validated trial-gym FK is the canonical integrity boundary.
+      // The required migration refuses historical orphans before promotion.
       const [trials, onboarding, subscriptions] = await Promise.all([
       tx.commercialTrialProvisioning.findMany({
         where: { gymId: { in: gymIds } },
@@ -281,7 +279,7 @@ export class FmCommandControlPlaneService {
       const last = gyms[gyms.length - 1];
       const nextCursor = candidates.length > limit && last
         ? Buffer.from(JSON.stringify([now.toISOString(), last.id])).toString('base64url') : null;
-      return { gyms, trials, onboarding, subscriptions, nextCursor };
+      return { gyms, trials, onboarding, subscriptions, nextCursor, readAt };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 15000 });
 
     const customers = gyms.map((gym) => ({
@@ -296,7 +294,7 @@ export class FmCommandControlPlaneService {
       external_id: trial.requestId,
       tenant_id: trial.gymId,
       subscription_id: trial.subscriptionId,
-      status: trial.trialEndsAt > now ? 'active' : 'expired',
+      status: trial.trialEndsAt > readAt ? 'active' : 'expired',
       started_at: trial.trialStartedAt.toISOString(),
       ends_at: trial.trialEndsAt.toISOString(),
       created_at: trial.createdAt.toISOString(),
@@ -384,6 +382,7 @@ export class FmCommandControlPlaneService {
         limit,
         next_cursor: nextCursor,
         consistency: 'PER_PAGE_REPEATABLE_READ' as const,
+        read_at: readAt.toISOString(),
         summary_scope: 'PAGE' as const,
       },
       coverage: {
