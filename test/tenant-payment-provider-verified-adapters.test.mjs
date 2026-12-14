@@ -199,3 +199,15 @@ test('FIN-01: one approved settlement plus explicitly non-captured terminal atte
     }
   }finally{globalThis.fetch=old;}
 });
+
+test('isolated explicitly uncaptured Mercado Pago attempt never authorizes settlement or reversal of a paid charge',async()=>{
+  const old=globalThis.fetch;
+  try {
+    const adapter=new MercadoPagoCheckoutAdapter({register:()=>{}});
+    for(const status of ['cancelled','expired']){
+      installMercadoPagoSearch([mercadoPagoAttempt(2,status,{captured:false,date_approved:null,amount_refunded:0,transaction_details:{total_paid_amount:0}})]);
+      const result=await adapter.verifyCheckout(mp);
+      assert.deepEqual(result,{status:'PENDING',providerPaymentRef:'2',paidAt:null,verifiedUncapturedAttemptRefs:['2']});
+    }
+  }finally{globalThis.fetch=old;}
+});

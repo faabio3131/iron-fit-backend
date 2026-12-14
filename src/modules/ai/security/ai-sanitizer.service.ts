@@ -5,6 +5,7 @@ const BEARER_PATTERN = /Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
 const INLINE_SECRET_PATTERN = /\b(password|senha|token|api[_ -]?key|secret|cvv|cvc|pix[_ -]?key)\s*[:=]\s*[^\s,;]+/gi;
 const CARD_PATTERN = /\b(?:\d[ -]*?){13,19}\b/g;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_DEPTH = 6;
 const MAX_ARRAY = 50;
 const MAX_STRING = 2000;
@@ -36,6 +37,9 @@ export class AiSanitizerService {
   }
 
   private sanitizeString(value: string) {
+    // Preserve an exact canonical identifier, never embedded text or blocked keys.
+    // A numeric UUID suffix can otherwise match the payment-card redactor.
+    if (UUID_PATTERN.test(value)) return value;
     return value
       .slice(0, MAX_STRING)
       .replace(BEARER_PATTERN, '[REDACTED]')

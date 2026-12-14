@@ -191,7 +191,7 @@ export class AiContextBuilderService {
       .sort((a, b) => mappingOrder[a.compatibility] - mappingOrder[b.compatibility] || a.priority - b.priority ||
         a.exerciseId.localeCompare(b.exerciseId) || a.exerciseName.localeCompare(b.exerciseName));
     const selectedMappings = [...new Map(mappings.map(mapping => [mapping.exerciseId + '\0' + mapping.exerciseName, mapping])).values()].slice(0, 250);
-    const exerciseSelect = { id: true, name: true, muscleGroup: true, movement: true, level: true } as const;
+    const exerciseSelect = { id: true, name: true, muscleGroup: true, movement: true, level: true, contraindications: true } as const;
     const preferred = selectedMappings.length ? await this.prisma.exercise.findMany({
       where: { OR: [
         { id: { in: [...new Set(selectedMappings.map(mapping => mapping.exerciseId))] } },

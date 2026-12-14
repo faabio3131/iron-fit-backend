@@ -179,3 +179,11 @@ test('IA-01: an expired or recovered quota cannot commit a successful candidate'
   assert.deepEqual(events.traces,[]);
   assert.deepEqual(events.audits,[]);
 });
+
+test('C03 accepts case-equivalent canonical UUID without extending the allowed catalog',async()=>{
+  const {service,events}=harness({sessions:[{name:'Treino',exercises:[{exerciseId:exerciseId.toUpperCase()}]}]});
+  const result=await service.generate(identity,'gym-1',request);
+  assert.equal(result.requiresHumanReview,true);
+  assert.equal(events.workouts[0].sessions[0].exercises[0].exerciseId,exerciseId);
+  assert.equal(events.quotaRefunds.length,0);
+});

@@ -308,7 +308,7 @@ export class AiWorkoutCandidateService {
     for (const row of rows.slice(0, 50)) {
       const value = row && typeof row === 'object' ? row[field] : null;
       if (typeof value === 'string' &&
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) ids.add(value);
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) ids.add(value.toLowerCase());
     }
     return ids;
   }
@@ -402,7 +402,7 @@ export class AiWorkoutCandidateService {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(text)) {
       throw new BadGatewayException('Resposta AI contem UUID inválido');
     }
-    return text;
+    return text.toLowerCase();
   }
 
   private hash(value: unknown): string {

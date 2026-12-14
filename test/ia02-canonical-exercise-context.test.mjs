@@ -16,8 +16,8 @@ test('IA-02 builds a bounded canonical catalog and tenant-scoped equipment after
     }},
     exercise:{findMany:async q=>{
       calls++;assert.equal(q.take,50);
-      assert.deepEqual(q.select,{id:true,name:true,muscleGroup:true,movement:true,level:true});
-      return [{id:exerciseId,name:'Agachamento',muscleGroup:'Pernas',movement:'Agachar',level:'Iniciante'}];
+      assert.deepEqual(q.select,{id:true,name:true,muscleGroup:true,movement:true,level:true,contraindications:true});
+      return [{id:exerciseId,name:'Agachamento',muscleGroup:'Pernas',movement:'Agachar',level:'Iniciante',contraindications:['Restrição de joelho']}];
     }},
     equipment:{findMany:async q=>{
       calls++;assert.equal(q.take,50);
@@ -27,7 +27,7 @@ test('IA-02 builds a bounded canonical catalog and tenant-scoped equipment after
   },new AiSanitizerService(),{});
   const req={gymId:'gym-a',studentId:'student-a',purpose:'workout_candidate_generation',includeHealthData:true};
   const output=await builder.buildWorkoutGenerationContext(req);
-  assert.deepEqual(output.exercises,[{exerciseId,name:'Agachamento',muscleGroup:'Pernas',movement:'Agachar',level:'Iniciante'}]);
+  assert.deepEqual(output.exercises,[{exerciseId,name:'Agachamento',muscleGroup:'Pernas',movement:'Agachar',level:'Iniciante',contraindications:['Restrição de joelho']}]);
   assert.equal(output.equipment[0].id,equipmentId);
   assert.equal(output.health,undefined);
   assert.equal(calls,2);
@@ -58,4 +58,14 @@ test('IA-02 prioritizes mapped canonical exercises outside alphabetical first pa
   assert.deepEqual(calls[1].where.id.notIn,[mappedId]);
   assert.equal(calls[1].take,49);
   assert.equal(JSON.stringify(output).includes('never-forward'),false);
+});
+
+test('canonical UUID with numeric suffix survives redaction without weakening secret or card filtering',()=>{
+  const sanitizer=new AiSanitizerService();
+  const id='12345678-1234-4123-8123-123456789012';
+  const result=sanitizer.sanitize({exerciseId:id,cardNumber:'4111111111111111',note:'reference 4111111111111111',authorization:id});
+  assert.equal(result.exerciseId,id);
+  assert.equal(result.cardNumber,undefined);
+  assert.equal(result.authorization,undefined);
+  assert.equal(result.note,'reference [REDACTED]');
 });
