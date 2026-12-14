@@ -138,3 +138,11 @@ test('only exact read-only health routes receive the reserved health class',()=>
   }
   assert.deepEqual(calls,[{sensitive:false,health:true},{sensitive:false,health:true},{sensitive:false,health:false},{sensitive:false,health:false},{sensitive:true,health:false}]);
 });
+
+
+test('Q readiness baseline fits its reserved global budget after unrelated traffic',()=>{
+  const b=new HttpAdmissionBudget();
+  for(let i=0;i<p.generalGlobalBurst;i++)assert.equal(b.allow('2001:db8:'+(i+1).toString(16)+'::1',false,0),true);
+  for(let i=0;i<81;i++)assert.equal(b.allow('192.0.2.80',false,0,true),true);
+  assert.equal(b.allow('192.0.2.80',true,0),true);
+});

@@ -9,9 +9,11 @@ export const HTTP_ADMISSION_POLICY = Object.freeze({
   // Partition the existing hard ceiling; ordinary traffic cannot spend the
   // reserved authentication or health capacity. No class is unlimited.
   globalBurst: 600, globalPerSecond: 300,
-  generalGlobalBurst: 500, generalGlobalPerSecond: 260,
+  generalGlobalBurst: 400, generalGlobalPerSecond: 250,
   authGlobalBurst: 80, authGlobalPerSecond: 35,
-  healthGlobalBurst: 20, healthGlobalPerSecond: 5,
+  // Q live baseline exercises 80 concurrent/sequential readiness probes.
+  // Keep bounded headroom for warmup and a subsequent physical burst probe.
+  healthGlobalBurst: 120, healthGlobalPerSecond: 15,
   ipBurst: 240, ipPerSecond: 100,
   authBurst: 60, authPerSecond: 2,
   maxSources: 4096, sweepMs: 1000, idleMs: 120_000,
