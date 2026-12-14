@@ -85,7 +85,7 @@ OLDENV=$(mktemp) || exit 2
 cp -p .env "$OLDENV" || exit 2
 # A durable marker survives TERM, crashes and host restarts before any candidate starts.
 printf 'backup=%s\noldenv=%s\nphase=prepared\n' "$BKFILE" "$OLDENV" > .recovery-required || exit 6
-trap 'log "deploy interrompido; recuperacao manual pendente"; exit 6' INT TERM
+trap 'log "deploy interrompido; recuperacao manual pendente"; exit 6' HUP INT TERM QUIT
 sed -i "s#^IRON_BUILD_SHA=.*#IRON_BUILD_SHA=$NB#; s#^IRON_RELEASE_VERSION=.*#IRON_RELEASE_VERSION=prod-${NB:0:7}-${NA:0:7}#" .env || exit 2
 recovery_failed(){
   docker compose stop api >/dev/null 2>&1 || log "ALERTA: verificar isolamento de escritas imediatamente"

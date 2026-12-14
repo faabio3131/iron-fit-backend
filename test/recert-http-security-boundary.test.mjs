@@ -67,7 +67,7 @@ test('ingress bounds sensitive requests by trusted IP and normalizes IPv4-mapped
 });
 test('ingress global and map bounds cannot be bypassed by rotating IPs',()=>{
   const b=new HttpAdmissionBudget();
-  for(let i=0;i<p.globalBurst;i++)assert.equal(b.allow('2001:db8:'+(i+1).toString(16)+'::1',false,0),true);
+  for(let i=0;i<p.generalGlobalBurst;i++)assert.equal(b.allow('2001:db8:'+(i+1).toString(16)+'::1',false,0),true);
   assert.equal(b.allow('2001:db8:ffff::1',false,0),false);
   const c=new HttpAdmissionBudget();
   for(let i=0;i<p.maxSources;i++)assert.equal(c.allow('2001:db8:'+(i+1).toString(16)+'::1',false,i*4),true);
@@ -115,4 +115,26 @@ test('HTTP ingress groups rotating IPv6 hosts in the same /64, including auth',(
   assert.equal(b.allow('2001:db8:abcd:2::1',true,0),true);
   for(let i=p.authBurst;i<p.ipBurst;i++)assert.equal(b.allow('2001:db8:abcd:1::'+(i+1).toString(16),false,0),true);
   assert.equal(b.allow('2001:db8:abcd:1:ffff::2',false,0),false);
+});
+
+test('HTTP ingress reserves bounded auth and health capacity without increasing the hard global ceiling',()=>{
+  assert.equal(p.generalGlobalBurst+p.authGlobalBurst+p.healthGlobalBurst,p.globalBurst);
+  assert.equal(p.generalGlobalPerSecond+p.authGlobalPerSecond+p.healthGlobalPerSecond,p.globalPerSecond);
+  const b=new HttpAdmissionBudget();
+  for(let i=0;i<p.generalGlobalBurst;i++)assert.equal(b.allow('2001:db8:'+ (i+1).toString(16)+'::1',false,0),true);
+  assert.equal(b.allow('198.51.100.1',false,0),false);
+  for(let i=0;i<p.authGlobalBurst;i++)assert.equal(b.allow('2001:db9:'+ (i+1).toString(16)+'::1',true,0),true);
+  assert.equal(b.allow('198.51.100.2',true,0),false);
+  for(let i=0;i<p.healthGlobalBurst;i++)assert.equal(b.allow('2001:dba:'+ (i+1).toString(16)+'::1',false,0,true),true);
+  assert.equal(b.allow('198.51.100.3',false,0,true),false);
+  assert.equal(b.allow('198.51.100.3',false,0),false);
+});
+
+test('only exact read-only health routes receive the reserved health class',()=>{
+  const calls=[];
+  const middleware=createHttpAdmissionMiddleware({allow:(_ip,sensitive,_now,health)=>{calls.push({sensitive,health});return true;}});
+  for(const [method,path] of [['GET','/api/v1/health/ready'],['HEAD','/api/v1/health'],['POST','/api/v1/health'],['GET','/api/v1/health/other'],['POST','/api/v1/auth/login']]){
+    middleware({method,path,ip:'192.0.2.1'},{},()=>{});
+  }
+  assert.deepEqual(calls,[{sensitive:false,health:true},{sensitive:false,health:true},{sensitive:false,health:false},{sensitive:false,health:false},{sensitive:true,health:false}]);
 });

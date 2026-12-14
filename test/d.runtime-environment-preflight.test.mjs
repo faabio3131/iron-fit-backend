@@ -48,6 +48,7 @@ test('D production-shaped HOMOLOG requires build identity, HTTPS surfaces and pr
   const valid = base({
     NODE_ENV: 'production',
     IRON_RUNTIME_ENV: 'HOMOLOG',
+    TRUST_PROXY_HOPS: '0',
     IRON_BUILD_SHA: 'abcdef0123456789',
     WEB_APP_URL: 'https://homolog.iron.example',
     CORS_ORIGINS:
@@ -60,6 +61,8 @@ test('D production-shaped HOMOLOG requires build identity, HTTPS surfaces and pr
 
   for (const broken of [
     { ...valid, IRON_BUILD_SHA: '' },
+    { ...valid, TRUST_PROXY_HOPS: undefined },
+    { ...valid, TRUST_PROXY_HOPS: '11' },
     { ...valid, WEB_APP_URL: 'http://homolog.iron.example' },
     { ...valid, CORS_ORIGINS: 'http://homolog.iron.example' },
     { ...valid, OBSERVABILITY_METRICS_TOKEN: 'short' },
@@ -212,4 +215,15 @@ test('D CI masks every generated E2E credential before persisting it to runner e
     assert.match(block, new RegExp('mask_and_export ' + key));
   }
   assert.doesNotMatch(block, /echo "JWT_SECRET=\$\(openssl/);
+});
+
+test('AI quota recovery operator flag defaults enabled and rejects ambiguous values',()=>{
+  const {resolveAiQuotaRecoveryEnabled,assertRuntimeStartupConfiguration}=require('../dist/src/config/runtime-environment.js');
+  assert.equal(resolveAiQuotaRecoveryEnabled({}),true);
+  assert.equal(resolveAiQuotaRecoveryEnabled({IRON_AI_QUOTA_RECOVERY_ENABLED:'true'}),true);
+  assert.equal(resolveAiQuotaRecoveryEnabled({IRON_AI_QUOTA_RECOVERY_ENABLED:'false'}),false);
+  for(const value of ['','yes','0','disabled']) {
+    assert.throws(()=>resolveAiQuotaRecoveryEnabled({IRON_AI_QUOTA_RECOVERY_ENABLED:value}),/IRON_AI_QUOTA_RECOVERY_ENABLED/);
+    assert.throws(()=>assertRuntimeStartupConfiguration(base({IRON_AI_QUOTA_RECOVERY_ENABLED:value})),/IRON_AI_QUOTA_RECOVERY_ENABLED/);
+  }
 });

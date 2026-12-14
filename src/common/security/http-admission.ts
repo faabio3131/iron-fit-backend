@@ -1,11 +1,17 @@
 import type { Request, Response, NextFunction } from 'express';
+import { Logger } from '@nestjs/common';
 import { performance } from 'node:perf_hooks';
 import { requestAdmissionRateKey } from './request-source';
 
 // Ingress resource protection, not authorization. Persistent identity/step-up
 // limits and physical-access concurrency guards remain authoritative.
 export const HTTP_ADMISSION_POLICY = Object.freeze({
+  // Partition the existing hard ceiling; ordinary traffic cannot spend the
+  // reserved authentication or health capacity. No class is unlimited.
   globalBurst: 600, globalPerSecond: 300,
+  generalGlobalBurst: 500, generalGlobalPerSecond: 260,
+  authGlobalBurst: 80, authGlobalPerSecond: 35,
+  healthGlobalBurst: 20, healthGlobalPerSecond: 5,
   ipBurst: 240, ipPerSecond: 100,
   authBurst: 60, authPerSecond: 2,
   maxSources: 4096, sweepMs: 1000, idleMs: 120_000,
@@ -13,8 +19,11 @@ export const HTTP_ADMISSION_POLICY = Object.freeze({
 type Source = { tokens: number; authTokens: number; updatedAt: number };
 export class HttpAdmissionBudget {
   private readonly sources = new Map<string,Source>();
-  private globalTokens = HTTP_ADMISSION_POLICY.globalBurst as number;
-  private globalAt = 0;
+  private readonly globalPools = {
+    general: { tokens: Number(HTTP_ADMISSION_POLICY.generalGlobalBurst), at: 0, burst: HTTP_ADMISSION_POLICY.generalGlobalBurst, rate: HTTP_ADMISSION_POLICY.generalGlobalPerSecond },
+    auth: { tokens: Number(HTTP_ADMISSION_POLICY.authGlobalBurst), at: 0, burst: HTTP_ADMISSION_POLICY.authGlobalBurst, rate: HTTP_ADMISSION_POLICY.authGlobalPerSecond },
+    health: { tokens: Number(HTTP_ADMISSION_POLICY.healthGlobalBurst), at: 0, burst: HTTP_ADMISSION_POLICY.healthGlobalBurst, rate: HTTP_ADMISSION_POLICY.healthGlobalPerSecond },
+  };
   private lastSweep = -Infinity;
   private refill(source: Source, now: number) {
     const p=HTTP_ADMISSION_POLICY, seconds=Math.max(0,now-source.updatedAt)/1000;
@@ -22,16 +31,17 @@ export class HttpAdmissionBudget {
     source.authTokens=Math.min(p.authBurst,source.authTokens+seconds*p.authPerSecond);
     source.updatedAt=Math.max(now,source.updatedAt);
   }
-  allow(ip: unknown, sensitive: boolean, now=performance.now()): boolean {
+  allow(ip: unknown, sensitive: boolean, now=performance.now(), health=false): boolean {
     if(!Number.isFinite(now)||now<0)return false;
     const p=HTTP_ADMISSION_POLICY;
     if(now-this.lastSweep>=p.sweepMs){
       for(const [key,source] of this.sources)if(now-source.updatedAt>=p.idleMs)this.sources.delete(key);
       this.lastSweep=now;
     }
-    this.globalTokens=Math.min(p.globalBurst,this.globalTokens+Math.max(0,now-this.globalAt)*p.globalPerSecond/1000);
-    this.globalAt=Math.max(now,this.globalAt);
-    if(this.globalTokens<1)return false;
+    const pool=this.globalPools[sensitive?'auth':health?'health':'general'];
+    pool.tokens=Math.min(pool.burst,pool.tokens+Math.max(0,now-pool.at)*pool.rate/1000);
+    pool.at=Math.max(now,pool.at);
+    if(pool.tokens<1)return false;
     const key=requestAdmissionRateKey(ip);
     let source=this.sources.get(key);
     if(!source){
@@ -51,17 +61,28 @@ export class HttpAdmissionBudget {
     }
     this.refill(source,now);
     if(source.tokens<1||(sensitive&&source.authTokens<1))return false;
-    source.tokens--;if(sensitive)source.authTokens--;this.globalTokens--;
+    source.tokens--;if(sensitive)source.authTokens--;pool.tokens--;
     return true;
   }
 }
 export function createHttpAdmissionMiddleware(budget=new HttpAdmissionBudget()) {
+  const logger=new Logger('HttpAdmission');
+  const rejected={general:0,auth:0,health:0};
+  let nextReport=0;
   return (req:Request,res:Response,next:NextFunction):void=>{
     // Express resolves req.ip using the configured trusted proxy boundary.
     // Never allocate buckets from X-Forwarded-For, tenant, token or body input.
-    const sensitive=req.method.toUpperCase()!=='GET'&&req.method.toUpperCase()!=='HEAD'&&
-      /^\/api\/v1\/(?:auth|student-onboarding)(?:\/|$)/i.test(req.path);
-    if(!budget.allow(req.ip??req.socket?.remoteAddress,sensitive)){
+    const readOnly=req.method.toUpperCase()==='GET'||req.method.toUpperCase()==='HEAD';
+    const sensitive=!readOnly&&/^\/api\/v1\/(?:auth|student-onboarding)(?:\/|$)/i.test(req.path);
+    const health=readOnly&&/^\/api\/v1\/health(?:\/(?:ready|live))?\/?$/i.test(req.path);
+    const now=performance.now();
+    if(!budget.allow(req.ip??req.socket?.remoteAddress,sensitive,now,health)){
+      rejected[sensitive?'auth':health?'health':'general']++;
+      // Bounded, aggregate operational signal. No IP, tenant, URL or credential.
+      if(now>=nextReport){
+        logger.warn(JSON.stringify({event:'HTTP_ADMISSION_REJECTED',...rejected}));
+        rejected.general=0;rejected.auth=0;rejected.health=0;nextReport=now+60_000;
+      }
       res.setHeader('Retry-After','1');res.status(429).json({statusCode:429,message:'Tente novamente mais tarde'});return;
     }
     next();

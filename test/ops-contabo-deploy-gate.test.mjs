@@ -224,3 +224,23 @@ test('governed plan apply uses the deployment lock before any check or write', (
   assert.doesNotMatch(denied.stdout,/UNAUTHORIZED_APPLY/);
   assert.ok(end<publisher.indexOf('node scripts/stage-ai-monthly-plan-versions.mjs --apply'));
 });
+
+test('N-04 interrupted deploy retains the durable recovery marker and exits fail-closed on HUP',()=>{
+  const handler=script.split('\n').find(line=>line.startsWith("trap 'log \"deploy interrompido;"));
+  assert.ok(handler);
+  for(const signal of ['HUP','TERM']){
+    const run=bash(`
+      dir=$(mktemp -d); cd "$dir" || exit 90
+      trap 'test -f .recovery-required && echo MARKER_RETAINED; cd /; rm -rf "$dir"' EXIT
+      touch .recovery-required
+      log(){ echo "$*"; }
+      ${handler}
+      kill -s ${signal} "$$"
+      echo UNREACHABLE
+    `);
+    assert.equal(run.status,6,run.stdout+run.stderr);
+    assert.match(run.stdout,/MARKER_RETAINED/);
+    assert.match(run.stdout,/recuperacao manual pendente/);
+    assert.doesNotMatch(run.stdout,/UNREACHABLE/);
+  }
+});

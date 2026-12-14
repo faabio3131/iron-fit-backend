@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -41,6 +42,7 @@ type BreakGlassStepUp =
 
 @Injectable()
 export class IntegrationBreakGlassService {
+  private readonly logger = new Logger(IntegrationBreakGlassService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly authSecurity: AuthSecurityService,
@@ -507,6 +509,7 @@ export class IntegrationBreakGlassService {
       } catch {
         // The original failure is authoritative; never replay the operation.
         // Stale EXECUTING grants are retired by expireStale.
+        this.logger.warn('INTEGRATION_BREAK_GLASS_FAILURE_AUDIT_UNAVAILABLE; recovery required');
       }
       throw error;
     }

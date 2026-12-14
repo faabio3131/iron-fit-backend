@@ -62,6 +62,7 @@ export function assertRuntimeStartupConfiguration(
   const identity = runtimeIdentity(env);
 
   required(env, 'DATABASE_URL');
+  resolveAiQuotaRecoveryEnabled(env);
 
   if (
     identity.runtimeEnvironment === 'PROD'
@@ -78,6 +79,7 @@ export function assertRuntimeStartupConfiguration(
     );
 
   if (productionShaped) {
+    resolveTrustProxyHops(env);
     const buildSha = required(env, 'IRON_BUILD_SHA');
     if (!/^[A-Za-z0-9._-]{7,128}$/.test(buildSha)) {
       throw new Error('IRON_BUILD_SHA possui formato inválido');
@@ -103,7 +105,6 @@ export function assertRuntimeStartupConfiguration(
   }
 
   if (identity.runtimeEnvironment === 'PROD') {
-    resolveTrustProxyHops(env);
     if (
       !['OCI', 'LOCAL_ENCRYPTED'].includes(
         env.INTEGRATION_SECRET_VAULT_BACKEND?.trim().toUpperCase() ?? '',
@@ -170,14 +171,24 @@ export function assertRuntimeCryptoKeys(
   assert32ByteKey(env, 'AUTH_ACTION_TOKEN_ENCRYPTION_KEY');
 }
 
-/** Require an explicit topology choice in PROD before application creation.
+/** Require explicit topology in PROD and production-shaped HOMOLOG.
  * 0 remains valid for a directly reached backend. Correct hop topology and
  * prevention of bypassing the configured proxy are infrastructure gates. */
 export function resolveTrustProxyHops(env: NodeJS.ProcessEnv = process.env): number {
   const raw = env.TRUST_PROXY_HOPS;
-  if (raw === undefined && resolveIronRuntimeEnvironment(env) !== 'PROD') return 0;
+  const runtime = resolveIronRuntimeEnvironment(env);
+  const explicit = runtime === 'PROD' || (runtime === 'HOMOLOG' && env.NODE_ENV?.trim() === 'production');
+  if (raw === undefined && !explicit) return 0;
   if (typeof raw !== 'string' || !/^(?:[0-9]|10)$/.test(raw.trim())) {
-    throw new Error('TRUST_PROXY_HOPS deve ser explicitamente configurado como inteiro entre 0 e 10 em PROD');
+    throw new Error('TRUST_PROXY_HOPS deve ser explicitamente configurado como inteiro entre 0 e 10 em PROD/HOMOLOG operacional');
   }
   return Number(raw.trim());
+}
+
+/** Explicit, reversible operator control; recovery stays enabled by default. */
+export function resolveAiQuotaRecoveryEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw=env.IRON_AI_QUOTA_RECOVERY_ENABLED;
+  if(raw===undefined||raw.trim().toLowerCase()==='true')return true;
+  if(raw.trim().toLowerCase()==='false')return false;
+  throw new Error('IRON_AI_QUOTA_RECOVERY_ENABLED deve ser true ou false');
 }

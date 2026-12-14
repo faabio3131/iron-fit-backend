@@ -485,3 +485,29 @@ test('BD-006-F8 revoke wins after claim and prevents a new provider call',async(
   await assert.rejects(service.execute(approved.id,'admin-a',{}),/expirou ou foi revogado/);
   assert.equal(calls,0);
 });
+
+test('C14 audit failure emits only a sanitized operational signal and preserves the provider failure', async () => {
+  const { IntegrationBreakGlassService } = require('../dist/src/modules/integrations/integration-break-glass.service.js');
+  const approved = grant({status:'APPROVED',approvedByUserId:'admin-b',expiresAt:new Date(Date.now()+120000)});
+  const warnings=[];
+  let providerCalls=0, failedAuditCalls=0;
+  const original=new Error('fixture provider failure');
+  const prisma={
+    integrationBreakGlassGrant:{
+      updateMany:async({data})=>({count:data.status==='EXPIRED'?0:1}),
+      findUnique:async()=>approved,findFirst:async()=>({id:approved.id}),
+    },
+    integrationConnection:{findFirst:async()=>connection(),updateMany:async()=>({count:1})},
+  };
+  prisma.$transaction=async fn=>fn(prisma);
+  const service=new IntegrationBreakGlassService(prisma,
+    {assertStepUp:async()=>({mfaEnabled:true})},{current:()=> 'HOMOLOG'},
+    {require:()=>({verify:async()=>{providerCalls++;throw original;}})},
+    {record:async event=>{if(event.action==='INTEGRATION_BREAK_GLASS_FAILED'){failedAuditCalls++;throw new Error('fixture sensitive diagnostic');}return {};}},
+    {getSecret:async()=>({value:'fixture-only',version:2,expiresAt:null})});
+  service.logger={warn:message=>warnings.push(message)};
+  await assert.rejects(service.execute(approved.id,'admin-a',{currentPassword:'fixture-password',mfaCode:'123456',confirmation:'EXECUTE_BREAK_GLASS'}),error=>error===original);
+  assert.equal(providerCalls,1);
+  assert.equal(failedAuditCalls,1);
+  assert.deepEqual(warnings,['INTEGRATION_BREAK_GLASS_FAILURE_AUDIT_UNAVAILABLE; recovery required']);
+});
