@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const { TenantPaymentReconciliationService } = require('../dist/src/modules/financial/tenant-payment-reconciliation.service.js');
 const { IntegrationSecretValue } = require('../dist/src/modules/integrations/secrets/integration-secret-vault.port.js');
 
-function fixture({ status = 'PAID', connection = true, chargeGym = 'gym-a', verifiedPaymentRef = 'payment-a', chargeStatus = 'PENDING', reversalReason, reversedAmount } = {}) {
+function fixture({ status = 'PAID', connection = true, chargeGym = 'gym-a', verifiedPaymentRef = 'payment-a', chargeStatus = 'PENDING', reversalReason, reversedAmount, verifiedUncapturedAttemptRefs } = {}) {
   const calls = { payments: [], refunds: [], audits: [], resolved: [], lookups: [] };
   const charge = {
     id: 'charge-a', gymId: chargeGym, gatewayProviderCode: 'stripe',
@@ -40,7 +40,7 @@ function fixture({ status = 'PAID', connection = true, chargeGym = 'gym-a', veri
           assert.equal(input.amount, 5000);
           assert.equal(input.currency, 'BRL');
           assert.equal(input.environment, 'HOMOLOG');
-          return { status, providerPaymentRef: verifiedPaymentRef, paidAt: null, reversalReason, reversedAmount };
+          return { status, providerPaymentRef: verifiedPaymentRef, paidAt: null, reversalReason, reversedAmount, verifiedUncapturedAttemptRefs };
         } };
       },
     },
@@ -144,4 +144,26 @@ test('partial refund and chargeback require review, never book full reversal', a
     assert.equal(calls.audits[0].action, 'FINANCIAL_GATEWAY_REVERSAL_REQUIRES_REVIEW');
     assert.equal(calls.audits[0].next.reversalReason, reversalReason);
   }
+});
+
+test('ambiguous attempts never book or reverse, including a previously paid charge', async () => {
+  const pending=fixture({status:'AMBIGUOUS',verifiedPaymentRef:null});
+  const result=await pending.service.reconcile('charge-a','account-a','gym-a','owner-a');
+  assert.equal(result.status,'AMBIGUOUS');
+  assert.equal(result.booked,false);
+  for(const key of ['payments','refunds','audits']) assert.equal(pending.calls[key].length,0);
+  const paid=fixture({status:'AMBIGUOUS',chargeStatus:'PAID',verifiedPaymentRef:null});
+  await assert.rejects(paid.service.reconcile('charge-a','account-a','gym-a','owner-a'),
+    /Baixa anterior diverge/);
+  for(const key of ['payments','refunds','audits']) assert.equal(paid.calls[key].length,0);
+});
+test('canonical settlement records provider-verified terminal non-capture evidence without credentials',async()=>{
+  const {service,calls}=fixture({verifiedUncapturedAttemptRefs:['terminal-uncaptured-a']});
+  const result=await service.reconcile('charge-a','account-a','gym-a','owner-a');
+  assert.equal(result.booked,true);
+  assert.equal(calls.payments.length,1);
+  assert.equal(calls.refunds.length,0);
+  assert.deepEqual(calls.audits[0].next.verifiedUncapturedAttemptRefs,['terminal-uncaptured-a']);
+  assert.equal(calls.audits[0].next.verificationRule,'EXPLICIT_TERMINAL_NON_CAPTURE');
+  assert.doesNotMatch(JSON.stringify(calls.audits),/vault-secret-only/);
 });

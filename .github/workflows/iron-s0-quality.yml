@@ -209,6 +209,11 @@ jobs:
 
       - name: PostgreSQL domain invariants after migration
         run: node --test test/post-audit-domain-invariants.e2e.mjs
+      - name: B04 PostgreSQL validated trial FK, EXPLAIN and temporal snapshot
+        env:
+          IRON_B04_READ_CERTIFICATION: 'true'
+        run: node --test test/b04-tenant-read-invariants.e2e.mjs
+
       - name: AI quota stale reservation recovery and concurrent fencing (disposable PostgreSQL)
         env:
           IRON_AI_QUOTA_RECOVERY_CERTIFICATION: 'true'
@@ -479,7 +484,7 @@ jobs:
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
-          ref: 8e501e0c06955196694321a062139052870d16aa
+          ref: 359548ca8be8323e9607a1efbe08494c103bc6f0
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
