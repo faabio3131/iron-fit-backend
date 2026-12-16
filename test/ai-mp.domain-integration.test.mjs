@@ -1,5 +1,5 @@
 
-const monthlyQuotaStub = { reserve: async () => ({ allowed: true, code: 'AI_QUOTA_RESERVED', periodStart: new Date('2026-11-01T00:00:00.000Z') }), finalize: async () => {} };
+const monthlyQuotaStub = { reserve: async () => ({ allowed: true, code: 'AI_QUOTA_RESERVED', periodStart: new Date('2026-11-01T00:00:00.000Z') }), finalize: async () => {}, fenceWorkoutCandidate: async () => {} };
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -29,6 +29,11 @@ for (const Adapter of [OpenAiCompatibleProviderAdapter, GeminiNativeProviderAdap
         CONTENT_RECOMMENDATION: { recommendations: [{ exerciseId, reason: 'Compatível com o contexto.' }] },
         WORKOUT_GENERATION: { sessions: [{ name: 'Treino A', exercises: [{ exerciseId, sets: 3, reps: '12' }] }] },
       };
+      if (modelInput.capability === 'WORKOUT_GENERATION') {
+        assert.equal(modelInput.input.context.exercises[0].exerciseId, exerciseId);
+        outputs.WORKOUT_GENERATION.sessions[0].exercises[0].exerciseId =
+          modelInput.input.context.exercises[0].exerciseId;
+      }
       const text = JSON.stringify(outputs[modelInput.capability]);
       return { status: 200, body: JSON.stringify(Adapter === OpenAiCompatibleProviderAdapter ? { choices: [{ message: { content: text } }] } : { candidates: [{ content: { parts: [{ text }] } }] }) };
     } });
@@ -55,7 +60,7 @@ for (const Adapter of [OpenAiCompatibleProviderAdapter, GeminiNativeProviderAdap
     const content = await mobile.contentRecommendations(user, { exerciseIds: [exerciseId], limit: 1 });
     assert.equal(content.recommendations[0].content.contentId, 'canonical');
     const workouts = new AiWorkoutCandidateService(
-      { auditLog: { create: async () => ({}) } }, policy, context, sanitizer, execution, configurations,
+      { $transaction: async (fn,opts) => { assert.equal(opts.isolationLevel,'Serializable'); return fn({auditLog:{create:async()=>({})}}); } }, policy, context, sanitizer, execution, configurations,
       { recordExecution: async trace => { events.traces.push(trace); return { id: 'trace' }; } }, validator,
       { createAiCandidate: async dto => { events.workouts.push(dto); return { id: 'workout', status: 'PENDING_REVIEW' }; } });
     const workout = await workouts.generate({ id: 'trainer' }, 'tenant', { studentId: 'student' });

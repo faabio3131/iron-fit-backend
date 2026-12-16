@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -41,6 +42,7 @@ type BreakGlassStepUp =
 
 @Injectable()
 export class IntegrationBreakGlassService {
+  private readonly logger = new Logger(IntegrationBreakGlassService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly authSecurity: AuthSecurityService,
@@ -83,7 +85,7 @@ export class IntegrationBreakGlassService {
     const now = new Date();
     await this.prisma.integrationBreakGlassGrant.updateMany({
       where: {
-        status: IntegrationBreakGlassStatus.APPROVED,
+        status: { in: [IntegrationBreakGlassStatus.APPROVED, IntegrationBreakGlassStatus.EXECUTING] },
         expiresAt: { lte: now },
         connection: { environment: this.runtime.current() as IntegrationEnvironment },
       },
@@ -375,6 +377,15 @@ export class IntegrationBreakGlassService {
       }
 
       const usedAt = new Date();
+      // Vault resolution may outlive the grant. Never begin a new provider
+      // operation once authorization has expired or been revoked.
+      const liveGrant = await this.prisma.integrationBreakGlassGrant.findFirst({
+        where: { id: grant.id, status: IntegrationBreakGlassStatus.EXECUTING,
+          executionStartedAt, expiresAt: { gt: usedAt },
+          connection: { environment: this.runtime.current() as IntegrationEnvironment } },
+        select: { id: true },
+      });
+      if (!liveGrant) throw new ConflictException('Break-glass expirou ou foi revogado');
       const touched = await this.prisma.integrationConnection.updateMany({
         where: {
           id: connection.id,
@@ -420,6 +431,8 @@ export class IntegrationBreakGlassService {
           where: {
             id: grant.id,
             status: IntegrationBreakGlassStatus.EXECUTING,
+            executionStartedAt,
+            expiresAt: { gt: consumedAt },
           },
           data: {
             status: IntegrationBreakGlassStatus.CONSUMED,
@@ -476,30 +489,28 @@ export class IntegrationBreakGlassService {
       };
     } catch (error) {
       const failedAt = new Date();
-      await this.prisma.integrationBreakGlassGrant.updateMany({
-        where: {
-          id: grant.id,
-          status: IntegrationBreakGlassStatus.EXECUTING,
-        },
-        data: {
-          status: IntegrationBreakGlassStatus.FAILED,
-          failedAt,
-        },
-      });
-      await this.audit.record({
-        gymId: connection.gymId,
-        userId,
-        action: 'INTEGRATION_BREAK_GLASS_FAILED',
-        entity: 'IntegrationBreakGlassGrant',
-        entityId: grant.id,
-        next: {
-          connectionId: connection.id,
-          providerCode: connection.providerCode,
-          operation: grant.operation,
-          failedAt,
-          errorCode: 'GOVERNED_OPERATION_FAILED',
-        },
-      });
+      // Commit terminal state and audit together. A failed audit rolls the
+      // transition back; the grant still cannot replay and expires on the
+      // next recovery pass. Preserve the original provider/domain error.
+      try {
+        await this.prisma.$transaction(async tx => {
+          const failed = await tx.integrationBreakGlassGrant.updateMany({
+            where: { id: grant.id, status: IntegrationBreakGlassStatus.EXECUTING, executionStartedAt },
+            data: { status: IntegrationBreakGlassStatus.FAILED, failedAt },
+          });
+          if (failed.count !== 1) return; // revocation/recovery already won
+          await this.audit.record({
+            gymId: connection.gymId, userId, action: 'INTEGRATION_BREAK_GLASS_FAILED',
+            entity: 'IntegrationBreakGlassGrant', entityId: grant.id,
+            next: { connectionId: connection.id, providerCode: connection.providerCode,
+              operation: grant.operation, failedAt, errorCode: 'GOVERNED_OPERATION_FAILED' },
+          }, tx);
+        });
+      } catch {
+        // The original failure is authoritative; never replay the operation.
+        // Stale EXECUTING grants are retired by expireStale.
+        this.logger.warn('INTEGRATION_BREAK_GLASS_FAILURE_AUDIT_UNAVAILABLE; recovery required');
+      }
       throw error;
     }
   }
@@ -535,6 +546,7 @@ export class IntegrationBreakGlassService {
             in: [
               IntegrationBreakGlassStatus.REQUESTED,
               IntegrationBreakGlassStatus.APPROVED,
+              IntegrationBreakGlassStatus.EXECUTING,
             ],
           },
         },

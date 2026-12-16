@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 
 const source = (path) => readFile(path, 'utf8');
 
@@ -93,5 +95,19 @@ test('B provider sandbox safety remains runtime-only and is not mistaken for lau
   assert.match(billing, /SAAS_BILLING_PROVIDER/);
   assert.match(sandbox, /SAAS_BILLING_SANDBOX_ENABLED/);
   assert.match(sandbox, /NODE_ENV/);
-  assert.match(sandbox, /production/);
+  assert.match(sandbox, /legacyIronSubscriptionMutationEnabled/);
+  const { InternalSandboxBillingAdapter } = require('../dist/src/modules/saas-billing/adapters/internal-sandbox-billing.adapter.js');
+  const fixture = {
+    NODE_ENV: 'development', IRON_RUNTIME_ENV: 'DEV',
+    DATABASE_URL: 'postgresql://fixture@127.0.0.1/iron_ci',
+    SAAS_BILLING_SANDBOX_ENABLED: 'true', SAAS_BILLING_SANDBOX_SECRET: 'synthetic-fixture-'.repeat(3),
+  };
+  const adapter = env => new InternalSandboxBillingAdapter({get: key => env[key]});
+  assert.doesNotThrow(() => adapter(fixture).assertAvailable());
+  for (const patch of [
+    {NODE_ENV:'production'}, {IRON_RUNTIME_ENV:'PROD'},
+    {DATABASE_URL:'postgresql://fixture@db.invalid/iron_ci'},
+    {DATABASE_URL:'postgresql://fixture@127.0.0.1/iron_live'},
+    {SAAS_BILLING_SANDBOX_ENABLED:'false'},
+  ]) assert.throws(() => adapter({...fixture,...patch}).assertAvailable(), /proibido neste ambiente/);
 });

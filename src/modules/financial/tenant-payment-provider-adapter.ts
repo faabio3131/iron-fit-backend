@@ -37,6 +37,8 @@ export interface TenantPaymentVerificationResult {
   paidAt: Date | null;
   reversalReason?: 'FULL_REFUND' | 'PARTIAL_REFUND' | 'CHARGEBACK' | 'EXPIRED' | 'CANCELLED';
   reversedAmount?: number | null;
+  /** Provider-read evidence only; never supplied by a browser or operator. */
+  verifiedUncapturedAttemptRefs?: readonly string[];
 }
 
 export interface TenantPaymentProviderAdapter {

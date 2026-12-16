@@ -1,3 +1,5 @@
+import { normalizeRequestSource } from '../common/security/request-source';
+
 export const IRON_RUNTIME_ENVIRONMENTS = ['DEV', 'HOMOLOG', 'PROD'] as const;
 
 export type IronRuntimeEnvironment =
@@ -62,6 +64,7 @@ export function assertRuntimeStartupConfiguration(
   const identity = runtimeIdentity(env);
 
   required(env, 'DATABASE_URL');
+  resolveAiQuotaRecoveryEnabled(env);
 
   if (
     identity.runtimeEnvironment === 'PROD'
@@ -78,6 +81,7 @@ export function assertRuntimeStartupConfiguration(
     );
 
   if (productionShaped) {
+    resolveTrustedProxy(env);
     const buildSha = required(env, 'IRON_BUILD_SHA');
     if (!/^[A-Za-z0-9._-]{7,128}$/.test(buildSha)) {
       throw new Error('IRON_BUILD_SHA possui formato inválido');
@@ -167,4 +171,48 @@ export function assertRuntimeCryptoKeys(
 ): void {
   assert32ByteKey(env, 'MFA_ENCRYPTION_KEY');
   assert32ByteKey(env, 'AUTH_ACTION_TOKEN_ENCRYPTION_KEY');
+}
+
+/** Require explicit topology in PROD and production-shaped HOMOLOG.
+ * 0 remains valid for a directly reached backend. Correct hop topology and
+ * prevention of bypassing the configured proxy are infrastructure gates. */
+export function resolveTrustProxyHops(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.TRUST_PROXY_HOPS;
+  const runtime = resolveIronRuntimeEnvironment(env);
+  const explicit = runtime === 'PROD' || (runtime === 'HOMOLOG' && env.NODE_ENV?.trim() === 'production');
+  if (raw === undefined && !explicit) return 0;
+  if (typeof raw !== 'string' || !/^(?:[0-9]|10)$/.test(raw.trim())) {
+    throw new Error('TRUST_PROXY_HOPS deve ser explicitamente configurado como inteiro entre 0 e 10 em PROD/HOMOLOG operacional');
+  }
+  return Number(raw.trim());
+}
+
+/**
+ * Hop count alone trusts any adjacent container. Pin exact proxy source
+ * addresses as well; a non-proxy peer must never influence req.ip through XFF.
+ * No CIDR, wildcard or hostname is accepted. An IP change fails safely until
+ * the operator verifies the new proxy address and updates configuration.
+ */
+export function resolveTrustedProxy(env: NodeJS.ProcessEnv = process.env): false | ((address: string, hop: number) => boolean) {
+  const hops=resolveTrustProxyHops(env);
+  const raw=env.TRUST_PROXY_IPS?.trim()??'';
+  if(hops===0){
+    if(raw)throw new Error('TRUST_PROXY_IPS deve estar vazio quando TRUST_PROXY_HOPS=0');
+    return false;
+  }
+  const entries=raw.split(',').map(value=>normalizeRequestSource(value.trim()));
+  if(!raw||entries.length<hops||entries.length>32||entries.some(value=>
+    value==='unknown'||value==='0.0.0.0'||value==='::')||new Set(entries).size!==entries.length){
+    throw new Error('TRUST_PROXY_IPS exige endereços IP exatos e distintos dos proxies autorizados');
+  }
+  const trusted=new Set(entries);
+  return (address,hop)=>Number.isInteger(hop)&&hop>=0&&hop<hops&&trusted.has(normalizeRequestSource(address));
+}
+
+/** Explicit, reversible operator control; recovery stays enabled by default. */
+export function resolveAiQuotaRecoveryEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw=env.IRON_AI_QUOTA_RECOVERY_ENABLED;
+  if(raw===undefined||raw.trim().toLowerCase()==='true')return true;
+  if(raw.trim().toLowerCase()==='false')return false;
+  throw new Error('IRON_AI_QUOTA_RECOVERY_ENABLED deve ser true ou false');
 }

@@ -2,20 +2,26 @@
 # Canonical IRON paid-tier publication on the EXISTING Contabo instance only.
 # Read-only by default. Controlled apply never migrates an existing subscription.
 set -euo pipefail
+umask 077
 MODE=${1:---check}
 [[ "$MODE" == --check || "$MODE" == --apply ]] || { echo 'Usage: publish-four-tiers.sh [--check|--apply]' >&2; exit 2; }
 cd /opt/fm/ironfit
-[[ -r .deployed ]] || { echo 'No certified deploy marker' >&2; exit 3; }
-# shellcheck disable=SC1091
-. ./.deployed
-[[ -n "${BACKEND_SHA:-}" && -n "${APP_SHA:-}" ]] || { echo 'Deployment identity absent' >&2; exit 3; }
+if [[ "$MODE" == --apply ]]; then
+  exec 9>.deploy.lock
+  flock -n 9 || { echo 'Concurrent deployment or plan publication' >&2; exit 3; }
+fi
+[[ ! -f .recovery-required ]] || { echo 'Manual recovery required' >&2; exit 3; }
+[[ -f .deployed && ! -L .deployed && "$(wc -l < .deployed)" -eq 2 ]] || { echo 'No certified deploy marker' >&2; exit 3; }
+BACKEND_SHA=$(sed -n 's/^BACKEND_SHA=\([0-9a-f]\{40\}\)$/\1/p' .deployed)
+APP_SHA=$(sed -n 's/^APP_SHA=\([0-9a-f]\{40\}\)$/\1/p' .deployed)
+[[ "$BACKEND_SHA" =~ ^[0-9a-f]{40}$ && "$APP_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Deployment identity invalid' >&2; exit 3; }
 [[ "$(git -C src/backend rev-parse HEAD)" == "$BACKEND_SHA" ]] || { echo 'Backend checkout differs from deployed SHA' >&2; exit 3; }
 [[ "$(git -C src/app rev-parse HEAD)" == "$APP_SHA" ]] || { echo 'Web checkout differs from deployed SHA' >&2; exit 3; }
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3333/api/v1/health/ready > /dev/null
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/health > /dev/null
 RUNTIME=$(curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3333/api/v1/health)
 printf '%s' "$RUNTIME" | grep -Fq "\"buildSha\":\"$BACKEND_SHA\"" || { echo 'Runtime build mismatch' >&2; exit 4; }
-docker compose exec -T api npx prisma migrate status
+docker compose exec -T api node_modules/.bin/prisma migrate status
 # Validate that the reviewed publisher exists in the ACTIVE production container.
 docker compose exec -T api test -r /app/scripts/stage-ai-monthly-plan-versions.mjs
 docker compose exec -T api test -r /app/config/commercial/iron-four-tiers-2026.candidate.json

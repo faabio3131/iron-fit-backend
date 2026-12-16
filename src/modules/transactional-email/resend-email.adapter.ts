@@ -1,3 +1,4 @@
+import { ProviderResponseTooLarge, readProviderResponse } from '../../common/security/provider-http-boundary';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { TransactionalEmailProviderAdapterRegistry, TransactionalEmailDispatchFailure, TransactionalEmailDispatchInput, TransactionalEmailDispatchResult } from './transactional-email-provider-adapter';
 
@@ -13,7 +14,9 @@ export class ResendEmailAdapter implements OnModuleInit {
       headers: { authorization: 'Bearer ' + credential.reveal() },
     });
     if (!response.ok) throw new TransactionalEmailDispatchFailure('EMAIL_RECEIPT_UNAVAILABLE');
-    const result = await response.json() as { id?: string; last_event?: string };
+    let result: { id?: string; last_event?: string };
+    try { result = JSON.parse(await readProviderResponse(response, 65536)); }
+    catch { throw new TransactionalEmailDispatchFailure('EMAIL_RECEIPT_INVALID'); }
     if (result.id !== messageId) throw new TransactionalEmailDispatchFailure('EMAIL_RECEIPT_MISMATCH');
     switch (result.last_event) {
       case 'delivered': case 'opened': case 'clicked': return 'DELIVERED' as const;
@@ -44,14 +47,14 @@ export class ResendEmailAdapter implements OnModuleInit {
         body: JSON.stringify({ from, to: [input.recipient], subject: input.subject, text: input.textBody, html: input.htmlBody }),
       });
       if (!response.ok) throw new TransactionalEmailDispatchFailure('EMAIL_PROVIDER_HTTP_' + response.status);
-      const raw = await response.text();
-      if (Buffer.byteLength(raw) > 65536) throw new TransactionalEmailDispatchFailure('EMAIL_PROVIDER_RESPONSE_TOO_LARGE');
+      const raw = await readProviderResponse(response, 65536);
       let result: unknown;
       try { result = JSON.parse(raw); } catch { throw new TransactionalEmailDispatchFailure('EMAIL_PROVIDER_RESPONSE_INVALID'); }
       const id = (result as { id?: unknown })?.id;
       if (typeof id !== 'string' || !id || id.length > 512) throw new TransactionalEmailDispatchFailure('EMAIL_PROVIDER_RESPONSE_INVALID');
       return { providerMessageRef: id };
     } catch (error) {
+      if (error instanceof ProviderResponseTooLarge) throw new TransactionalEmailDispatchFailure('EMAIL_PROVIDER_RESPONSE_TOO_LARGE');
       if (error instanceof TransactionalEmailDispatchFailure) throw error;
       throw new TransactionalEmailDispatchFailure('EMAIL_PROVIDER_UNAVAILABLE');
     } finally {

@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { AccessService } from './access.service';
 import { CreateCredentialDto } from './dto/create-credential.dto';
 import { ConfigurePhysicalFirmwareDto, RegisterPhysicalDeviceDto, SetPhysicalDeviceActiveDto } from './dto/register-physical-device.dto';
 import { PhysicalDeviceAdminService } from './hardware/physical-device-admin.service';
 import { StepUpGuard } from '../auth/guards/step-up.guard';
 import { ScanDto } from './dto/scan.dto';
+import { PhysicalAccessTrafficInterceptor } from './physical-access-traffic.interceptor';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -189,6 +190,7 @@ export class AccessController {
   }
 
   @Post('scan')
+  @UseInterceptors(PhysicalAccessTrafficInterceptor)
   scan(@Body() dto: ScanDto) {
     return this.accessService.scan(dto);
   }

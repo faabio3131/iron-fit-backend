@@ -25,8 +25,8 @@ const {
 function configuration(overrides = {}) {
   return {
     clientId: 'client-id',
-    exchangeEndpoint: 'https://oauth.example.com/token',
-    revocationEndpoint: 'https://oauth.example.com/revoke',
+    exchangeEndpoint: 'https://oauth2.googleapis.com/token',
+    revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
     authorizationParams: {},
     ...overrides,
   };
@@ -50,7 +50,7 @@ test('I2 Meta adapter exchanges authorization code without exposing credentials'
 
   const adapter = new MetaOAuthProviderAdapter(http);
   const tokenSet = await adapter.exchange({
-    configuration: configuration(),
+    configuration: configuration({exchangeEndpoint:'https://graph.facebook.com/v23.0/oauth/access_token',revocationEndpoint:null}),
     clientSecret: new IntegrationSecretValue('meta-client-secret'),
     authorizationCode: new IntegrationSecretValue('meta-code'),
     redirectUri: 'https://iron.example.com/api/v1/integrations/oauth/meta/callback',
@@ -59,7 +59,7 @@ test('I2 Meta adapter exchanges authorization code without exposing credentials'
   });
 
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].endpoint, 'https://oauth.example.com/token');
+  assert.equal(calls[0].endpoint, 'https://graph.facebook.com/v23.0/oauth/access_token');
   assert.equal(calls[0].body.client_id, 'client-id');
   assert.equal(calls[0].body.client_secret, 'meta-client-secret');
   assert.equal(calls[0].body.code, 'meta-code');
@@ -138,7 +138,7 @@ test('I3 Google adapter enforces offline access, exchanges, refreshes and revoke
     refreshToken: refreshed.refreshToken,
   });
 
-  assert.equal(calls[2].endpoint, 'https://oauth.example.com/revoke');
+  assert.equal(calls[2].endpoint, 'https://oauth2.googleapis.com/revoke');
   assert.equal(calls[2].body.token, 'google-refresh');
 
   await assert.rejects(
@@ -182,8 +182,8 @@ test('I2/I3 callback stores provider tokens only in tenant Vault and persists op
     secretRevokedAt: null,
     publicConfiguration: {
       clientId: 'google-client-id',
-      exchangeEndpoint: 'https://oauth.example.com/token',
-      revocationEndpoint: 'https://oauth.example.com/revoke',
+      exchangeEndpoint: 'https://oauth2.googleapis.com/token',
+      revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
       authorizationParams: { access_type: 'offline' },
     },
   };
@@ -221,6 +221,7 @@ test('I2/I3 callback stores provider tokens only in tenant Vault and persists op
       assert.equal(options.isolationLevel, 'Serializable');
       return callback({
         integrationConnection: {
+          findFirst: async ({where}) => { assert.equal(where.environment, 'HOMOLOG'); assert.equal(where.secretVersion, appConnection.secretVersion); return {id:appConnection.id}; },
           updateMany: async ({ data }) => {
             persistedData = data;
             return { count: 1 };
@@ -324,4 +325,19 @@ test('I2/I3 schema binds tenant OAuth to GLOBAL app without token columns', asyn
   assert.doesNotMatch(callbackController, /gymId|tenantId/);
   assert.match(callbackController, /state/);
   assert.match(callbackController, /code/);
+});
+
+test('OAuth callback rejects expired canonical or physical app secret without exchanging tokens',async()=>{
+  for(const canonical of [true,false]){
+    const past=new Date(Date.now()-1000);
+    const app={id:'app',scope:'GLOBAL',gymId:null,providerCode:'google',environment:'HOMOLOG',authModel:'OAUTH2',status:'ACTIVE',secretReference:'fixture',secretVersion:1,secretRevokedAt:null,secretExpiresAt:canonical?past:null};
+    const tenant={id:'tenant',scope:'TENANT',gymId:'gym',providerCode:'google',environment:'HOMOLOG',authModel:'OAUTH2',status:'PENDING'};
+    let exchanged=0,puts=0;
+    const svc=new IntegrationOAuthProviderService({integrationConnection:{findUnique:async({where})=>where.id==='app'?app:tenant}},
+      {claimCallback:async()=>({providerCode:'google',environment:'HOMOLOG',connectionId:'tenant',appConnectionId:'app',gymId:'gym',pkceSecretReference:'fixture-pkce'})},
+      {require:()=>({exchange:async()=>{exchanged++;throw Error('unexpected')}})}, {},
+      {getSecret:async()=>({value:'fixture',version:1,expiresAt:past}),putSecret:async()=>{puts++;throw Error('unexpected')},revokeSecret:async()=>{}});
+    await assert.rejects(svc.completeCallback('google','state','code'));
+    assert.equal(exchanged,0);assert.equal(puts,0);
+  }
 });

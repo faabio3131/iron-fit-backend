@@ -120,3 +120,6 @@ The following remain external/physical requirements and are not claimed by CI:
 - production approval.
 
 Internal CI certifies contract alignment, tenant/unit binding, Vault secret boundary, capability gate, idempotency and unknown-outcome behavior only.
+
+### Delta pós-auditoria
+Escopo fiscal ativo externo é único por ambiente/tenant/unidade; conflito histórico bloqueia migration sem reassociação automática. Upsert e audit no mesmo commit serializável; resolve rejeita ambiguidade. Gate PostgreSQL isolado. Homologação física permanece separada.

@@ -90,11 +90,13 @@ export class FinancialController {
     @Query('gymId') requestedGymId?: string,
     @Query('studentId') studentId?: string,
     @Query('status') status?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
   ) {
-    return this.financialService.findSubscriptions(
-      this.resolveGymId(user, requestedGymId),
-      { studentId, status },
-    );
+    const gymId = this.resolveGymId(user, requestedGymId);
+    const filters = { studentId, status };
+    if (limit !== undefined || cursor !== undefined) return this.financialService.findSubscriptionsPage(gymId, filters, { limit, cursor });
+    return this.financialService.findSubscriptions(gymId, filters);
   }
 
   @Post('charges')
@@ -121,11 +123,13 @@ export class FinancialController {
     @Query('dueFrom') dueFrom?: string,
     @Query('dueTo') dueTo?: string,
     @Query('overdue') overdue?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
   ) {
-    return this.financialService.findAllCharges(
-      this.resolveGymId(user, requestedGymId),
-      { studentId, status, dueFrom, dueTo, overdue },
-    );
+    const gymId = this.resolveGymId(user, requestedGymId);
+    const filters = { studentId, status, dueFrom, dueTo, overdue };
+    if (limit !== undefined || cursor !== undefined) return this.financialService.findChargesPage(gymId, filters, { limit, cursor });
+    return this.financialService.findAllCharges(gymId, filters);
   }
 
   @Get('transactions')

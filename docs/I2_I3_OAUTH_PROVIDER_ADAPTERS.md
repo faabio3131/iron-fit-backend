@@ -107,3 +107,6 @@ Nao declarar I2/I3 fisicamente homologados ate existirem:
 - fluxo real em HOMOLOG com evidencias reproduziveis.
 
 I4, I6, I7 e I8 continuam no cronograma.
+
+### Delta pós-auditoria
+Callback recusa segredo do app global expirado no registro canônico ou Vault e revalida a autoridade antes de persistir o token. Falha após troca aciona a compensação existente. Sem credencial real ou chamadas externas.

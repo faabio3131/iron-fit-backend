@@ -66,7 +66,7 @@ test('scan DTO requires device identity, secret, nonce and timestamp', async () 
   }
 });
 
-test('inactive access device is denied and audited before credential evaluation', async () => {
+test('inactive access device is denied without unauthenticated writes before credential evaluation', async () => {
   let credentialReads = 0;
   const prisma = basePrisma({
     accessDevice: {
@@ -95,12 +95,12 @@ test('inactive access device is denied and audited before credential evaluation'
   });
 
   assert.equal(result.allowed, false);
-  assert.equal(result.denialReason, 'Dispositivo inativo');
-  assert.equal(result.eventId, 'event-1');
+  assert.equal(result.denialReason, 'Autenticação do dispositivo inválida');
+  assert.equal(result.eventId, null);
   assert.equal(credentialReads, 0);
 });
 
-test('invalid device token is denied and audited', async () => {
+test('invalid device token is denied without an unauthenticated audit write', async () => {
   const prisma = basePrisma({
     accessDevice: {
       findUnique: async () => ({
@@ -123,7 +123,7 @@ test('invalid device token is denied and audited', async () => {
 
   assert.equal(result.allowed, false);
   assert.equal(result.denialReason, 'Autenticação do dispositivo inválida');
-  assert.equal(result.eventId, 'event-1');
+  assert.equal(result.eventId, null);
 });
 
 test('credential from Gym B cannot leak identity into Gym A event or response', async () => {
@@ -310,4 +310,14 @@ test('serialization conflict retries a fresh decision; exhausted conflicts fail 
   await assert.rejects(() => h.service.scan(scanInput()), e => e.getStatus() === 409);
   assert.equal(attempts, 5);
   assert.equal(h.events.length, 1);
+});
+
+test('unknown, inactive and wrong-token devices are indistinguishable and never start a write transaction',async()=>{
+  for(const device of [null,{active:false,deviceTokenHash:hash('device-secret')},{active:true,deviceTokenHash:hash('wrong')}]) {
+    const service=new AccessService({
+      accessDevice:{findUnique:async()=>device},
+      $transaction:async()=>{throw new Error('unauthenticated transaction')},
+    });
+    assert.deepEqual(await service.scan(scanInput()),{allowed:false,denialReason:'Autenticação do dispositivo inválida',eventId:null,student:null});
+  }
 });

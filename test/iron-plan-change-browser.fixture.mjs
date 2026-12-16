@@ -1,3 +1,4 @@
+// Historical simulator only; not rule #317 production certification.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -93,7 +94,7 @@ export async function certifyOwnerChange({db,tenantId,productId,gymId,sourceId,c
     amountMinor:i?29700:14700,interval:'month',checkoutUrl:'https://pay.cakto.com.br/'+(i?'offer_growth':'offer_start')}));
   const command=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','-H','127.0.0.1','-p','18461'],{
     stdio:['ignore','inherit','inherit'],detached:true,env:{...process.env,NODE_ENV:'development',NEXT_TELEMETRY_DISABLED:'1',
-      NODE_OPTIONS:'--require='+resolve('../test/iron-commerce-loopback.cjs'),FMCC_IRON_PLAN_CHANGE_MODE:'sandbox',
+      NODE_OPTIONS:'--require='+resolve('../test/iron-commerce-loopback.cjs'),FMCC_IRON_PLAN_CHANGE_MODE:'sandbox',FMCC_IRON_DIFFERENCE_CHANGE_SANDBOX:'true',
       FMCC_IRON_SANDBOX_PROVIDER_TOKEN:token,FMCC_IRON_BILLING_TENANT_ID:tenantId,FMCC_IRON_PRODUCT_ID:productId,
       FMCC_IRON_COMMERCE_S2S_TOKEN:process.env.IRON_FMCC_COMMERCE_TOKEN,FMCC_IRON_CONTROL_PLANE_URL:'https://api.ironfitcore.com.br/api/v1/control-plane/fmcc',
       FMCC_CAKTO_WEBHOOK_SECRET:randomUUID(),FMCC_CAKTO_READ_CLIENT_ID:'ci-read-client',FMCC_CAKTO_READ_CLIENT_SECRET:randomUUID(),FMCC_CAKTO_CHECKOUTS_JSON:JSON.stringify(offers)}});

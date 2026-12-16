@@ -75,3 +75,6 @@ Nao declarar refresh/revoke fisicamente homologados antes de:
 - evidencias reproduziveis de concorrencia, expiracao e provider outage.
 
 I6 (Communication Dispatch Boundary) e I7 (Scopes & Least Privilege) permanecem proximos no Macro I.
+
+### Delta pós-auditoria 10/12/2026
+Refresh/cleanup OAuth restritos ao ambiente do runtime; seleção filtra backoff persistido antes de LIMIT. Vínculo perdido permanece pendente para reconciliação explícita. A confirmação do refresh revalida app global, referência, versão, expiração, lease e estado na transação. CRUD genérico não importa nem rotaciona credencial OAuth tenant. Sem chamada externa real.

@@ -312,6 +312,8 @@ export class CommunicationDispatchService
       };
     }
 
+    let providerInvoked = false;
+    let providerAccepted = false;
     try {
       // Status may change between queue admission and provider dispatch.
       // Revalidate the canonical enrollment at the external boundary.
@@ -357,6 +359,7 @@ export class CommunicationDispatchService
         connection.providerCode,
         message.channel,
       );
+      providerInvoked = true;
       const result = await adapter.dispatch({
         dispatchKey: message.dispatchKey,
         recipient: phone,
@@ -366,8 +369,13 @@ export class CommunicationDispatchService
         credential: credential?.accessToken ?? secret,
       });
 
+      providerAccepted = true;
+      if (!result.providerMessageRef?.trim()) {
+        throw new CommunicationDispatchFailure('PROVIDER_MESSAGE_ID_MISSING');
+      }
       const sentAt = new Date();
-      const finalized = await this.prisma.communicationMessage.updateMany({
+      await this.prisma.$transaction(async (tx) => {
+        const finalized = await tx.communicationMessage.updateMany({
         where: {
           id: message.id,
           status: MessageStatus.SENDING,
@@ -386,13 +394,10 @@ export class CommunicationDispatchService
           errorMessage: null,
         },
       });
-      if (finalized.count !== 1) {
-        throw new CommunicationDispatchFailure(
-          'MESSAGE_FINALIZE_CONFLICT',
-        );
-      }
-
-      await this.audit.record({
+        if (finalized.count !== 1) {
+          throw new CommunicationDispatchFailure('MESSAGE_FINALIZE_CONFLICT');
+        }
+        await this.audit.record({
         gymId: message.gymId,
         userId: null,
         action: 'COMMUNICATION_EXTERNAL_SENT',
@@ -407,6 +412,7 @@ export class CommunicationDispatchService
           attemptCount: message.attemptCount,
           sentAt,
         },
+        }, tx);
       });
 
       return {
@@ -417,7 +423,11 @@ export class CommunicationDispatchService
         providerMessageRef: result.providerMessageRef,
       };
     } catch (error) {
-      const code = failureCode(error);
+      const preflightFailure = error instanceof CommunicationDispatchFailure && error.deliveryNotAttempted;
+      // An error after provider invocation is not evidence of non-delivery.
+      const code = providerInvoked && (providerAccepted || !preflightFailure)
+        ? 'DELIVERY_OUTCOME_UNKNOWN'
+        : failureCode(error);
       await this.failDispatch(
         message.id,
         leaseOwner,
@@ -441,7 +451,8 @@ export class CommunicationDispatchService
     gymId: string | null,
   ) {
     const exhausted = attemptCount >= MAX_DISPATCH_ATTEMPTS;
-    const nextAttemptAt = exhausted
+    const uncertain = code === 'DELIVERY_OUTCOME_UNKNOWN';
+    const nextAttemptAt = exhausted || uncertain
       ? null
       : new Date(Date.now() + retryBackoffMs(attemptCount));
     const changed = await this.prisma.communicationMessage.updateMany({
@@ -465,13 +476,14 @@ export class CommunicationDispatchService
         .record({
           gymId,
           userId: null,
-          action: 'COMMUNICATION_EXTERNAL_FAILED',
+          action: uncertain ? 'COMMUNICATION_DELIVERY_OUTCOME_UNKNOWN' : 'COMMUNICATION_EXTERNAL_FAILED',
           entity: 'CommunicationMessage',
           entityId: messageId,
           next: {
             failureCode: code.slice(0, 128),
             attemptCount,
             exhausted,
+            requiresReconciliation: uncertain,
             nextAttemptAt,
           },
         })

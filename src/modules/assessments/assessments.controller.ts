@@ -36,7 +36,7 @@ export class AssessmentsController {
   }
 
   @Get()
-  @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER', 'RECEPTION')
+  @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER')
   findAllByStudent(
     @Param('studentId') studentId: string,
     @CurrentUser() user: any,
@@ -55,7 +55,7 @@ export class AssessmentsByIdController {
   constructor(private assessmentsService: AssessmentsService) {}
 
   @Get(':id')
-  @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER', 'RECEPTION')
+  @Roles('SUPER_ADMIN', 'OWNER', 'MANAGER', 'TRAINER')
   findOne(
     @Param('id') id: string,
     @CurrentUser() user: any,

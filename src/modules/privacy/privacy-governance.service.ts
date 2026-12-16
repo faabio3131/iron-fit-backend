@@ -7,6 +7,7 @@ import {
 import {
   DataSubjectRequestStatus,
   LegalDocumentStatus,
+  Prisma,
 } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -112,16 +113,18 @@ export class PrivacyGovernanceService {
     return cancelled;
   }
 
-  async getMyConsents(userId: string) {
-    const student = await this.prisma.student.findFirst({
-      where: { userId },
+  async getMyConsents(userId: string, gymId: string | null | undefined) {
+    const students = gymId ? await this.prisma.student.findMany({
+      where: { userId, gymId }, take: 2,
       select: {
         id: true,
         consentHealth: true,
         consentComm: true,
         consentBiometry: true,
       },
-    });
+    }) : [];
+    if (students.length > 1) throw new ConflictException('Perfil de aluno ambíguo nesta academia');
+    const student = students[0];
 
     if (!student) {
       return {
@@ -144,6 +147,7 @@ export class PrivacyGovernanceService {
 
   async updateMyConsents(
     userId: string,
+    gymId: string | null | undefined,
     dto: UpdateMyPrivacyConsentsDto,
   ) {
     if (
@@ -156,63 +160,49 @@ export class PrivacyGovernanceService {
       );
     }
 
-    const previous = await this.prisma.student.findFirst({
-      where: { userId },
-      select: {
-        id: true,
-        gymId: true,
-        consentHealth: true,
-        consentComm: true,
-        consentBiometry: true,
-      },
-    });
-    if (!previous) {
-      throw new NotFoundException('Perfil de aluno não encontrado');
-    }
-
-    const next = {
-      consentHealth: dto.consentHealth ?? previous.consentHealth,
-      consentComm: dto.consentComm ?? previous.consentComm,
-      consentBiometry: dto.consentBiometry ?? previous.consentBiometry,
+    if (!gymId) throw new NotFoundException('Perfil de aluno não encontrado');
+    const patch = {
+      ...(dto.consentHealth !== undefined ? { consentHealth: dto.consentHealth } : {}),
+      ...(dto.consentComm !== undefined ? { consentComm: dto.consentComm } : {}),
+      ...(dto.consentBiometry !== undefined ? { consentBiometry: dto.consentBiometry } : {}),
     };
-
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.student.update({
-        where: { id: previous.id },
-        data: next,
-        select: {
-          id: true,
-          consentHealth: true,
-          consentComm: true,
-          consentBiometry: true,
-        },
-      });
-
-      await this.audit.record(
-        {
-          gymId: previous.gymId,
-          userId,
-          action: 'PRIVACY_SELF_CONSENTS_UPDATED',
-          entity: 'Student',
-          entityId: previous.id,
-          previous: {
-            consentHealth: previous.consentHealth,
-            consentComm: previous.consentComm,
-            consentBiometry: previous.consentBiometry,
-          },
-          next: updated,
-        },
-        tx,
-      );
-
-      return {
-        available: true,
-        studentId: updated.id,
-        consentHealth: updated.consentHealth,
-        consentComm: updated.consentComm,
-        consentBiometry: updated.consentBiometry,
-      };
-    });
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(async (tx) => {
+          const rows = await tx.student.findMany({
+            where: { userId, gymId }, take: 2,
+            select: { id: true, gymId: true, consentHealth: true, consentComm: true, consentBiometry: true },
+          });
+          if (rows.length > 1) throw new ConflictException('Perfil de aluno ambíguo nesta academia');
+          const previous = rows[0];
+          if (!previous) throw new NotFoundException('Perfil de aluno não encontrado');
+          const updated = await tx.student.update({
+            where: { id: previous.id, userId, gymId },
+            data: patch,
+            select: { id: true, consentHealth: true, consentComm: true, consentBiometry: true },
+          });
+          await this.audit.record({
+            gymId, userId, action: 'PRIVACY_SELF_CONSENTS_UPDATED',
+            entity: 'Student', entityId: previous.id,
+            previous: {
+              consentHealth: previous.consentHealth,
+              consentComm: previous.consentComm,
+              consentBiometry: previous.consentBiometry,
+            },
+            next: updated,
+          }, tx);
+          return { available: true, studentId: updated.id,
+            consentHealth: updated.consentHealth, consentComm: updated.consentComm, consentBiometry: updated.consentBiometry };
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+          if (attempt < 3) continue;
+          throw new ConflictException('Consentimentos alterados concorrentemente; tente novamente');
+        }
+        throw error;
+      }
+    }
+    throw new ConflictException('Consentimentos alterados concorrentemente');
   }
 
   async listLegalDocuments() {

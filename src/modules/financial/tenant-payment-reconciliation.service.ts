@@ -137,6 +137,10 @@ export class TenantPaymentReconciliationService {
         providerConnectionId: connection.id,
         providerPaymentRef: verified.providerPaymentRef,
         settlementStatus: 'PAID',
+        ...(verified.verifiedUncapturedAttemptRefs?.length ? {
+          verifiedUncapturedAttemptRefs: [...verified.verifiedUncapturedAttemptRefs],
+          verificationRule: 'EXPLICIT_TERMINAL_NON_CAPTURE',
+        } : {}),
         idempotent: result.idempotent,
       },
     });

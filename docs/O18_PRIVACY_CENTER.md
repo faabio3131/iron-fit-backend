@@ -47,3 +47,6 @@ A interface não deve inventar SLA legal nem permitir aprovação de documento j
 ## Autoridade jurídica preservada
 
 Somente documentos `APPROVED`, aprovados e já efetivos são expostos para aceite. O aceite permanece vinculado à versão/hash canônicos do documento.
+
+### Escopo do consentimento — delta pós-auditoria
+GET/PATCH de consentimentos usam o usuário autenticado e a academia selecionada na sessão JWT, nunca academia informada no body. Sem contexto não há leitura arbitrária; duplicidade de perfil na mesma academia exige reconciliação. A atualização parcial lê, grava e audita no mesmo commit serializável e retenta conflitos transitórios. Preservado o contrato de resposta.

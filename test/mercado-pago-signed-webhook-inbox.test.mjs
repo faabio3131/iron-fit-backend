@@ -103,3 +103,27 @@ test('signed Mercado Pago event binds to a verified same-tenant merchant payment
     assert.equal(merchantReads, 1);
   } finally { globalThis.fetch = old; }
 });
+
+test('provider response limit cancels oversized bodies before parsing or writing inbox', async () => {
+  const old=globalThis.fetch;
+  let cancelled=false;
+  let wrote=false;
+  try {
+    globalThis.fetch=async()=>new Response(new ReadableStream({
+      pull(controller){controller.enqueue(new Uint8Array(33000));},
+      cancel(){cancelled=true;},
+    }));
+    const service=new MercadoPagoPaymentWebhookInboxService({
+      integrationConnection:{findFirst:async({where})=>where.providerCode==='mercado_pago_webhook'
+        ? {id:'signing-connection',gymId:'gym-a',authModel:'WEBHOOK_SECRET',
+          capabilities:['billing.student.webhook'],publicConfiguration:{paymentConnectionId:'merchant-connection'}}
+        : {id:'merchant-connection'}},
+      tenantPaymentWebhookInbox:{create:async()=>{wrote=true;throw Error('unexpected write');}},
+    },{current:()=> 'HOMOLOG'},{
+      resolveForExternalBoundary:async(id)=>new IntegrationSecretValue(id==='signing-connection'?secret:'mp-merchant-test-secret'),
+    },{record:async()=>{}});
+    await assert.rejects(()=>service.ingest('signing-connection',signature,requestId,dataId,raw),/MP_PAYMENT_RECONCILIATION_UNAVAILABLE/);
+    assert.equal(cancelled,true);
+    assert.equal(wrote,false);
+  } finally {globalThis.fetch=old;}
+});

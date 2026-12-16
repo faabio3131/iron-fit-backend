@@ -137,7 +137,8 @@ export class IntegrationOAuthProviderService {
         appConnection.status !== IntegrationConnectionStatus.ACTIVE ||
         !appConnection.secretReference ||
         !appConnection.secretVersion ||
-        appConnection.secretRevokedAt
+        appConnection.secretRevokedAt ||
+        (appConnection.secretExpiresAt && appConnection.secretExpiresAt <= new Date())
       ) {
         throw new ServiceUnavailableException(
           'OAuth App global perdeu autoridade durante callback',
@@ -147,7 +148,8 @@ export class IntegrationOAuthProviderService {
       const appSecret = await this.vault.getSecret(
         appConnection.secretReference,
       );
-      if (appSecret.version !== appConnection.secretVersion) {
+      if (appSecret.version !== appConnection.secretVersion ||
+          (appSecret.expiresAt && appSecret.expiresAt <= new Date())) {
         throw new ServiceUnavailableException(
           'Versão física do OAuth App diverge do estado canonico',
         );
@@ -200,6 +202,20 @@ export class IntegrationOAuthProviderService {
       try {
         await this.prisma.$transaction(
           async (tx) => {
+            const checkedAt = new Date();
+            const currentApp = await tx.integrationConnection.findFirst({
+              where: {
+                id: appConnection.id, environment: claimed.environment,
+                scope: IntegrationScope.GLOBAL, gymId: null, providerCode, authModel: 'OAUTH2',
+                status: IntegrationConnectionStatus.ACTIVE, secretRevokedAt: null,
+                secretReference: appConnection.secretReference, secretVersion: appConnection.secretVersion,
+                OR: [{ secretExpiresAt: null }, { secretExpiresAt: { gt: checkedAt } }],
+              },
+              select: { id: true },
+            });
+            if (!currentApp || (appSecret.expiresAt && appSecret.expiresAt <= checkedAt)) {
+              throw new ConflictException('OAuth App mudou ou expirou durante callback');
+            }
             const changed = await tx.integrationConnection.updateMany({
               where: {
                 id: tenantConnection.id,

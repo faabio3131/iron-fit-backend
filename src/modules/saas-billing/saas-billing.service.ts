@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { legacyIronSubscriptionMutationEnabled } from '../../config/disposable-sandbox';
 import {
   Prisma,
   ProductPlanVersionStatus,
@@ -83,11 +84,27 @@ export class SaasBillingService {
     return gymId;
   }
 
+  private assertLegacyMutation(): void {
+    if (!legacyIronSubscriptionMutationEnabled()) {
+      throw new ServiceUnavailableException('Billing legado somente em sandbox local descartável; autoridade FM Command');
+    }
+  }
+
   private async provider(
     expectedCode?: string,
   ): Promise<ResolvedSaasBillingProvider> {
+    this.assertLegacyMutation();
+    // No financial provider outside the deterministic internal fixture is permitted here.
+    if (this.config.get<string>('SAAS_BILLING_PROVIDER')?.trim().toUpperCase() !== 'INTERNAL_SANDBOX') {
+      throw new ServiceUnavailableException('Billing legado exige INTERNAL_SANDBOX');
+    }
     if (this.providerConnections) {
-      return this.providerConnections.resolve(expectedCode);
+      const resolved = await this.providerConnections.resolve(expectedCode);
+      if (!resolved.sandboxOnly || resolved.adapter.code !== 'INTERNAL_SANDBOX' ||
+          resolved.code !== 'INTERNAL_SANDBOX') {
+        throw new ServiceUnavailableException('Billing legado exige INTERNAL_SANDBOX');
+      }
+      return resolved;
     }
 
     // Backward-compatible internal test fallback. Production/runtime wiring
@@ -533,6 +550,7 @@ export class SaasBillingService {
     actorUserId: string | undefined,
     dto: ChangeSaasPlanDto,
   ) {
+    this.assertLegacyMutation();
     const scopedGymId = this.requireGymId(gymId);
     const snapshot = await this.liveAgreement(this.prisma, scopedGymId);
     if (
@@ -660,6 +678,7 @@ export class SaasBillingService {
     actorUserId: string | undefined,
     dto: CancelSaasBillingDto,
   ) {
+    this.assertLegacyMutation();
     const scopedGymId = this.requireGymId(gymId);
     return this.serializable(async (tx) => {
       const agreement = await this.liveAgreement(tx, scopedGymId);
@@ -1295,6 +1314,7 @@ export class SaasBillingService {
   }
 
   async runRecurrence(dto: RunSaasBillingDto, actorUserId?: string) {
+    this.assertLegacyMutation();
     const asOf = this.asOf(dto);
     const commercialPolicy = await this.approvedCommercialPolicy();
     const dueDays = commercialPolicy.invoiceDueDays as number;
@@ -1418,6 +1438,7 @@ export class SaasBillingService {
   }
 
   async runDunning(dto: RunSaasBillingDto, actorUserId?: string) {
+    this.assertLegacyMutation();
     const asOf = this.asOf(dto);
     const commercialPolicy = await this.approvedCommercialPolicy();
     const graceDays = commercialPolicy.dunningGraceDays as number;
@@ -1437,7 +1458,11 @@ export class SaasBillingService {
           where: { id: candidate.id },
           include: { agreement: true },
         });
-        if (!invoice || invoice.agreement.status === SaasBillingAgreementStatus.CANCELED) {
+        // Candidate selection is only a hint: settlement may have won before this transaction.
+        if (!invoice || ![SaasInvoiceStatus.OPEN, SaasInvoiceStatus.FAILED].includes(
+              invoice.status as 'OPEN' | 'FAILED') || invoice.dueAt >= asOf ||
+            ![SaasBillingAgreementStatus.ACTIVE, SaasBillingAgreementStatus.PAST_DUE].includes(
+              invoice.agreement.status as 'ACTIVE' | 'PAST_DUE')) {
           return 'SKIPPED';
         }
         const agreement = invoice.agreement;
@@ -1494,58 +1519,55 @@ export class SaasBillingService {
 
   async refund(dto: RefundSaasBillingDto, actorUserId?: string) {
     const provider = await this.provider();
-    const replay = await this.prisma.saasRefund.findUnique({
-      where: { requestId: dto.requestId },
-    });
-    if (replay) {
-      if (
-        replay.invoiceId !== dto.invoiceId ||
-        replay.amountMinor !== dto.amountMinor ||
-        replay.reason !== dto.reason
-      ) {
-        throw new ConflictException('requestId de refund reutilizado com dados diferentes');
-      }
-      return { ...replay, idempotent: true };
+    if (!Number.isSafeInteger(dto.amountMinor) || dto.amountMinor <= 0) {
+      throw new BadRequestException('Valor do refund inválido');
     }
-
-    const invoice = await this.prisma.saasInvoice.findUnique({
-      where: { id: dto.invoiceId },
-      include: {
-        payments: true,
-        refunds: true,
-        agreement: true,
-      },
-    });
-    if (!invoice || invoice.status === SaasInvoiceStatus.VOID) {
-      throw new NotFoundException('Invoice SaaS elegível para refund não encontrado');
-    }
-    const payment = invoice.payments.find(
-      (item) =>
-        item.status === SaasPaymentStatus.SUCCEEDED ||
-        item.status === SaasPaymentStatus.REFUNDED,
-    );
-    if (!payment) throw new ConflictException('Invoice SaaS não possui pagamento confirmado');
-
-    const refunded = invoice.refunds
-      .filter((item) => item.status === SaasRefundStatus.SUCCEEDED)
-      .reduce((sum, item) => sum + item.amountMinor, 0);
-    if (refunded + dto.amountMinor > payment.amountMinor) {
-      throw new ConflictException('Refund excede valor pago do invoice SaaS');
-    }
-
-    const providerResult = await provider.adapter.requestRefund({
-      requestId: dto.requestId,
-      providerPaymentRef: payment.providerPaymentRef,
-      amountMinor: dto.amountMinor,
-      currency: payment.currency,
-      reason: dto.reason,
-    }, provider.context);
-
+    // Only the deterministic, local sandbox adapter can be reached. No real provider
+    // call is retried or executed in a database transaction.
     return this.serializable(async (tx) => {
-      const existing = await tx.saasRefund.findUnique({
+      const replay = await tx.saasRefund.findUnique({
         where: { requestId: dto.requestId },
       });
-      if (existing) return { ...existing, idempotent: true };
+      if (replay) {
+        if (replay.invoiceId !== dto.invoiceId || replay.amountMinor !== dto.amountMinor ||
+            replay.reason !== dto.reason) {
+          throw new ConflictException('requestId de refund reutilizado com dados diferentes');
+        }
+        return { ...replay, idempotent: true };
+      }
+      const invoice = await tx.saasInvoice.findUnique({
+        where: { id: dto.invoiceId },
+        include: { payments: true, refunds: true, agreement: true },
+      });
+      if (!invoice || ![SaasInvoiceStatus.PAID, SaasInvoiceStatus.PARTIALLY_REFUNDED,
+          SaasInvoiceStatus.REFUNDED].includes(invoice.status as 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED')) {
+        throw new NotFoundException('Invoice SaaS elegível para refund não encontrado');
+      }
+      const payments = invoice.payments.filter((item) =>
+        item.status === SaasPaymentStatus.SUCCEEDED || item.status === SaasPaymentStatus.REFUNDED);
+      if (payments.length !== 1) {
+        throw new ConflictException('Invoice SaaS exige pagamento confirmado único para refund');
+      }
+      const payment = payments[0];
+      if (invoice.refunds.some((item) => item.paymentId !== payment.id)) {
+        throw new ConflictException('Histórico de refund ambíguo; exige reconciliação');
+      }
+      const reserved = invoice.refunds
+        .filter((item) => item.status !== SaasRefundStatus.FAILED)
+        .reduce((sum, item) => sum + item.amountMinor, 0);
+      const refunded = invoice.refunds
+        .filter((item) => item.status === SaasRefundStatus.SUCCEEDED)
+        .reduce((sum, item) => sum + item.amountMinor, 0);
+      if (reserved + dto.amountMinor > payment.amountMinor) {
+        throw new ConflictException('Refund excede valor pago do invoice SaaS');
+      }
+      const providerResult = await provider.adapter.requestRefund({
+        requestId: dto.requestId,
+        providerPaymentRef: payment.providerPaymentRef,
+        amountMinor: dto.amountMinor,
+        currency: payment.currency,
+        reason: dto.reason,
+      }, provider.context);
 
       const refund = await tx.saasRefund.create({
         data: {
@@ -1605,6 +1627,7 @@ export class SaasBillingService {
   }
 
   async reconcile(actorUserId?: string) {
+    this.assertLegacyMutation();
     const agreements = await this.prisma.saasBillingAgreement.findMany({
       include: {
         productSubscription: true,

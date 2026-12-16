@@ -85,24 +85,32 @@ export class ManagerAlertBusinessScanService {
       orderBy: { requestId: 'asc' }, take,
       select: { requestId: true, gymId: true, subscriptionId: true },
     });
+    let failed = false;
     for (const row of rows) {
-      const subscription = await this.prisma.tenantProductSubscription.findFirst({
-        where: { id: row.subscriptionId, gymId: row.gymId, status: 'ACTIVE', effectiveFrom: { lte: now }, effectiveUntil: { gt: now } },
-        select: { id: true },
-      });
-      if (subscription) {
-        const resolution = await this.entitlements.resolveFeature(row.gymId, 'commercial.trial_students_max');
-        if (resolution.kind !== 'LIMIT' || typeof resolution.value !== 'number' || !Number.isInteger(resolution.value) || resolution.value < 1) {
-          throw new Error('MANAGER_ALERT_TRIAL_LIMIT_UNAVAILABLE');
+      try {
+        const subscription = await this.prisma.tenantProductSubscription.findFirst({
+          where: { id: row.subscriptionId, gymId: row.gymId, status: 'ACTIVE', effectiveFrom: { lte: now }, effectiveUntil: { gt: now } },
+          select: { id: true },
+        });
+        if (subscription) {
+          const resolution = await this.entitlements.resolveFeature(row.gymId, 'commercial.trial_students_max');
+          if (resolution.kind !== 'LIMIT' || typeof resolution.value !== 'number' || !Number.isInteger(resolution.value) || resolution.value < 1) {
+            throw new Error('MANAGER_ALERT_TRIAL_LIMIT_UNAVAILABLE');
+          }
+          const usage = await this.prisma.student.count({ where: { gymId: row.gymId, status: { not: 'CANCELED' } } });
+          if (usage * 100 >= resolution.value * threshold) {
+            await this.producers.planLimitNear({ gymId: row.gymId, eventId: `${subscription.id}:commercial.trial_students_max:${resolution.value}:${threshold}`, resourceId: subscription.id, summary: `O trial utiliza ${usage} de ${resolution.value} vagas de alunos; atingiu o limiar de acompanhamento de ${threshold}%.` });
+          }
         }
-        const usage = await this.prisma.student.count({ where: { gymId: row.gymId, status: { not: 'CANCELED' } } });
-        if (usage * 100 >= resolution.value * threshold) {
-          await this.producers.planLimitNear({ gymId: row.gymId, eventId: `${subscription.id}:commercial.trial_students_max:${resolution.value}:${threshold}`, resourceId: subscription.id, summary: `O trial utiliza ${usage} de ${resolution.value} vagas de alunos; atingiu o limiar de acompanhamento de ${threshold}%.` });
-        }
+      } catch {
+        // Preserve a failed scan signal, but never let one tenant block the page.
+        failed = true;
+      } finally {
+        this.trialCursor = row.requestId;
       }
-      this.trialCursor = row.requestId;
     }
     if (rows.length < take) this.trialCursor = undefined;
+    if (failed) throw new Error('MANAGER_ALERT_TRIAL_SCAN_PARTIAL_FAILURE');
   }
 
   private async incidents(take: number) {

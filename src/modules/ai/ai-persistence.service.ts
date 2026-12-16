@@ -131,14 +131,15 @@ export class AiPersistenceService {
     });
   }
 
-  async recordExecution(input: AiExecutionTraceInput) {
+  async recordExecution(input: AiExecutionTraceInput, outerTx?: Prisma.TransactionClient, requireNew = false) {
     this.assertExecutionInput(input);
 
-    return this.serializable(async (tx) => {
+    const record = async (tx: Prisma.TransactionClient) => {
       const existing = await tx.aiExecutionTrace.findUnique({
         where: { requestId: input.requestId },
       });
       if (existing) {
+        if (requireNew) throw new ConflictException('Execução de candidato já registrada');
         const sameFact =
           existing.gymId === input.tenantId &&
           existing.capability === input.capability &&
@@ -157,10 +158,15 @@ export class AiPersistenceService {
         const scopeMatches =
           profile.scope === (input.configurationScope as PrismaAiConfigurationScope) &&
           (profile.scope === PrismaAiConfigurationScope.GLOBAL || profile.gymId === input.tenantId);
+        const primaryMatches = profile.providerCode === input.providerCode &&
+          profile.modelCode === input.modelCode;
+        const fallbackMatches = profile.fallbackBehavior === PrismaAiFallbackBehavior.ADVISORY_FALLBACK &&
+          Array.isArray(profile.fallbackTargets) && profile.fallbackTargets.some((target) =>
+            target !== null && typeof target === 'object' && !Array.isArray(target) &&
+            target.providerCode === input.providerCode && target.modelCode === input.modelCode);
         const provenanceMatches =
           profile.capability === input.capability &&
-          profile.providerCode === input.providerCode &&
-          profile.modelCode === input.modelCode &&
+          (primaryMatches || fallbackMatches) &&
           profile.version === input.configurationVersion;
         if (!scopeMatches || !provenanceMatches) {
           throw new ConflictException('Perfil de configuração não corresponde a proveniência');
@@ -222,7 +228,8 @@ export class AiPersistenceService {
       );
 
       return trace;
-    });
+    };
+    return outerTx ? record(outerTx) : this.serializable(record);
   }
 
   private assertExecutionInput(input: AiExecutionTraceInput) {

@@ -209,6 +209,9 @@ test('AGG7 physical link requires same tenant, allowed event and exact local stu
         return {
           id: 'visit-a',
           status: 'CONFIRMED',
+          requestedAt: new Date(Date.now()-120000),
+          authorizedAt: new Date(Date.now()-60000),
+          expiresAt: new Date(Date.now()+60000),
           member: { studentId: 'student-a' },
         };
       },
@@ -470,4 +473,20 @@ test('AGG7 stays provider-neutral and never creates physical AccessEvent or chan
   }
   assert.equal(settlement.includes('TransactionIsolationLevel.Serializable'), true);
   assert.equal(reconciliation.includes('TransactionIsolationLevel.Serializable'), true);
+});
+
+test('AGG7 rejects entry outside a visit window even for the same student and tenant', async () => {
+  const now=Date.now();
+  const visit={id:'visit-a',status:'CONFIRMED',requestedAt:new Date(now-10000),
+    authorizedAt:new Date(now-9000),expiresAt:new Date(now+10000),member:{studentId:'student-a'}};
+  for(const occurredAt of [new Date(now-11000),new Date(now-9500),visit.expiresAt,new Date(now+11000)]){
+    const tx={
+      aggregatorVisitAuthorization:{findFirst:async()=>visit},
+      accessEvent:{findFirst:async()=>({id:'event',studentId:'student-a',allowed:true,occurredAt})},
+      aggregatorAccessEventLink:{findUnique:async()=>{throw new Error('MUST_NOT_LINK')}},
+    };
+    const {service,audits}=makeReconciliationService(tx);
+    await assert.rejects(service.linkPhysicalEntry('visit-a','event','gym-a','actor-a'),/fora da janela/);
+    assert.equal(audits.length,0);
+  }
 });

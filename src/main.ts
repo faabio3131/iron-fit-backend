@@ -1,3 +1,4 @@
+import { createHttpAdmissionMiddleware } from './common/security/http-admission';
 import { ForbiddenException, Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -8,6 +9,7 @@ import {
   assertRuntimeCryptoKeys,
   assertRuntimeStartupConfiguration,
   resolveBcryptCost,
+  resolveTrustedProxy,
 } from './config/runtime-environment';
 
 function resolveCorsOrigins(): string[] {
@@ -25,30 +27,23 @@ function resolveCorsOrigins(): string[] {
     : ['http://localhost:3000', 'http://localhost:5173'];
 }
 
-function resolveTrustProxyHops(): number {
-  const raw = (process.env.TRUST_PROXY_HOPS ?? '0').trim();
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < 0 || value > 10) {
-    throw new Error('TRUST_PROXY_HOPS deve ser inteiro entre 0 e 10');
-  }
-  return value;
-}
 
 async function bootstrap() {
   const runtimeIdentity = assertRuntimeStartupConfiguration();
   assertRuntimeCryptoKeys();
   const bcryptCost = resolveBcryptCost();
+  const trustedProxy = resolveTrustedProxy();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
     rawBody: true, // Required for exact-byte Stripe signature verification.
   });
 
-  const trustProxyHops = resolveTrustProxyHops();
-  if (trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
+  app.set('trust proxy', trustedProxy);
 
   app.enableShutdownHooks();
   app.setGlobalPrefix('api/v1');
   app.use(helmet());
+  app.use(createHttpAdmissionMiddleware());
   app.useBodyParser('json', { limit: '1mb' });
   app.useBodyParser('urlencoded', { limit: '256kb', extended: true });
 

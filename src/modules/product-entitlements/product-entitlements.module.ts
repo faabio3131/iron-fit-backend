@@ -1,3 +1,4 @@
+import { GlobalCatalogMutationGuard } from './global-catalog-mutation.guard';
 import { Module } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaModule } from '../../prisma/prisma.module';
@@ -20,6 +21,7 @@ import { TenantProductSubscriptionLifecycleService } from './tenant-product-subs
     TenantProductSubscriptionLifecycleController,
   ],
   providers: [
+    GlobalCatalogMutationGuard,
     ProductCapabilityCatalogService,
     ProductEntitlementsService,
     TenantProductEntitlementsService,

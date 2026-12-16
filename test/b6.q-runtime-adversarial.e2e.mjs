@@ -84,3 +84,27 @@ test('Q internal: CORS, security headers, direct financial denial and HTTP laten
   assert.ok(result.authenticatedP95Ms < 2500, `Authenticated endpoint p95 exceeded CI baseline: ${JSON.stringify(result)}`);
   console.log(JSON.stringify(result));
 }, { timeout: 120000 });
+
+// Actual HTTP boundary on disposable CI runtime; no provisioned hardware or
+// real credentials. Cross-route traffic must share admission; spoofed XFF
+// headers are ignored under the CI trust-proxy=0 configuration.
+test('Q physical device burst is bounded before DB access and cannot authorize passage', async () => {
+  const payload={deviceId:randomUUID(),deviceToken:'synthetic-'.repeat(4),nonce:'n'.repeat(24),timestamp:Date.now(),qrToken:'a'.repeat(48)};
+  const results=await Promise.all(Array.from({length:90},async(_,i)=>{
+    const identify=i%2!==0;
+    const response=await fetch(url+(identify?'/access/hardware/identify':'/access/scan'),{
+      method:'POST', headers:{'Content-Type':'application/json','X-Forwarded-For':'198.51.100.'+(i+1)},
+      body:JSON.stringify(identify?{...payload,nonce:randomUUID(),direction:'ENTRY'}:{...payload,nonce:randomUUID()}),
+      signal:AbortSignal.timeout(8000),
+    });
+    const body=await response.json();
+    assert.ok([200,201,429].includes(response.status),'unexpected '+response.status);
+    if(response.status===429)assert.equal(response.headers.get('retry-after'),'1');
+    else assert.equal(body.allowed,false);
+    return response.status;
+  }));
+  assert.ok(results.some(status=>status===429),'burst was not limited');
+  assert.ok(results.some(status=>status!==429),'all legitimate admission capacity denied');
+  const ready=await fetch(url+'/health/ready',{signal:AbortSignal.timeout(8000)});
+  assert.equal(ready.status,200);
+});

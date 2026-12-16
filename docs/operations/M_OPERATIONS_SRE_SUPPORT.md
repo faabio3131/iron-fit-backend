@@ -79,3 +79,6 @@ Required evidence before Gate M PASS:
 - incident tabletop or controlled exercise.
 
 CI/build success is not production operational evidence.
+
+### 10/12/2026 — hardening operacional e imagem
+Imagem runtime usa dependências de produção, mantém Prisma CLI de migration, não inclui ts-node ou seed de desenvolvimento; S0 valida a imagem real non-root e CLI local. Estado de deploy deve existir, conter exclusivamente os dois SHAs válidos, nunca inferido de checkout ou executado como shell. Checkout sujo bloqueia build. Publicação de planos e deploy compartilham lock; recovery marker impede publicação; migration usa binário local, sem downloads. Imagens de rollback preservadas; coleta de lixo separada. Nenhuma aplicação no servidor físico neste delta; controles de todos escritores e backup/restore continuam gates físicos.

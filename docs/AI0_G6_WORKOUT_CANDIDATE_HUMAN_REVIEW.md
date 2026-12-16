@@ -29,3 +29,6 @@ No migration is required for G6. Existing `Workout.createdByAI`, `Workout.status
 ## Certification boundary
 
 G6 does not certify the entire AI0 layer. G7 remains responsible for full regression and adversarial certification across G1–G7.
+
+### Delta pós-auditoria 10/12/2026
+Perfil indisponível é negado antes da execução. Trace SUCCEEDED, candidato PENDING_REVIEW e audit de vínculo são atômicos; falha comprovadamente sem commit libera a quota exata. Em incerteza de commit, verifica o trace antes de compensar.

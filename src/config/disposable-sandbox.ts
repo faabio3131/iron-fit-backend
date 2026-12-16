@@ -25,3 +25,13 @@ export function requireDemoSeedCredentials(env: NodeJS.ProcessEnv = process.env)
   }
   return { admin, student };
 }
+
+/** Certification fixtures require an explicitly authorized isolated CI database. */
+export function assertDisposableCertificationDatabase(flag: string, env: NodeJS.ProcessEnv = process.env): void {
+  if (env[flag] !== 'true' || env.NODE_ENV !== 'test' || !disposableIronSandbox(env)) {
+    throw new Error('Explicit isolated CI database authorization required');
+  }
+  if (!['/iron_ci', '/iron_owner_ci'].includes(new URL(env.DATABASE_URL ?? '').pathname)) {
+    throw new Error('Certification fixtures require a disposable CI database');
+  }
+}

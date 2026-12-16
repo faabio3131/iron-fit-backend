@@ -118,6 +118,8 @@ jobs:
         run: node scripts/ai-mp-db-certify.mjs
 
       - name: C11 seed DB-only secret-reference DR canary
+        env:
+          IRON_C11_DB_CERTIFY: 'true'
         run: node scripts/c11-dr-seed.mjs
 
       - name: Manager alerts committed sources and PostgreSQL isolation certification
@@ -205,7 +207,26 @@ jobs:
       - name: Smoke regression tests
         run: npm run test:smoke
 
+      - name: PostgreSQL domain invariants after migration
+        run: node --test test/post-audit-domain-invariants.e2e.mjs
+      - name: B04 PostgreSQL validated trial FK, EXPLAIN and temporal snapshot
+        env:
+          IRON_B04_READ_CERTIFICATION: 'true'
+        run: node --test test/b04-tenant-read-invariants.e2e.mjs
+
+      - name: AI quota stale reservation recovery and concurrent fencing (disposable PostgreSQL)
+        env:
+          IRON_AI_QUOTA_RECOVERY_CERTIFICATION: 'true'
+        run: node --test test/ia01-quota-recovery.e2e.mjs
+
+      - name: TEST-01 PostgreSQL OAuth, aggregator and creator-network service integration
+        env:
+          IRON_RESIDUAL_DOMAIN_CERTIFICATION: 'true'
+        run: node --test --test-concurrency=1 test/test01-residual-domains.e2e.mjs
+
       - name: Seed deterministic Block 6 prerequisites
+        env:
+          IRON_B6_DB_CERTIFY: 'true'
         run: node scripts/b6-e2e-seed.mjs
 
       - name: Materialize and validate canonical IRON V1 launch draft
@@ -263,6 +284,8 @@ jobs:
           NODE
 
       - name: Integrated live E2E
+        env:
+          IRON_RESIDUAL_DOMAIN_CERTIFICATION: 'true'
         run: node --test --test-concurrency=1 test/b6.*.e2e.mjs
 
       - name: Reset disposable CI signup IP bucket between independent test suites
@@ -319,7 +342,7 @@ jobs:
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: 3ed2ae9126b4b60c7f8f7197ed4d60f019aff07c
+          ref: 709f9c01acedbc081fc5e78e592ed61476ab4bf3
           path: iron-fit-app
 
       - name: Install certified IRON app dependencies
@@ -333,13 +356,13 @@ jobs:
           EXPO_PUBLIC_API_URL: http://127.0.0.1:3333/api/v1
         run: npx jest test/live-system-contract.test.ts --runInBand --ci
 
-      # Retain deployed app above and certify the exact proposed #132 app here.
+      # Retain the earlier certified app above (N-1 compatibility) and certify the exact cumulative App #180 here.
       - name: Checkout exact IRON Web/mobile release candidate
         uses: actions/checkout@v4
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: 3ed2ae9126b4b60c7f8f7197ed4d60f019aff07c
+          ref: 926f7566f98f83c1bfede44077620c171967c7ee
           path: iron-fit-app-macro-o-candidate
 
       - name: Install exact IRON Web/mobile release candidate dependencies
@@ -461,7 +484,7 @@ jobs:
         with:
           repository: faabio3131/FM-CONTROL-CENTER
           ssh-key: ${{ secrets.FM_COMMAND_READ_DEPLOY_KEY }}
-          ref: 22a5395286903ed79c5b78d5293cae8615e02b17
+          ref: 359548ca8be8323e9607a1efbe08494c103bc6f0
           path: fm-command-commercial-ci
 
       - name: Setup FM Command Node 24
@@ -627,6 +650,13 @@ jobs:
             node -e "require(\"./dist/src/modules/exercises/visible-exercise-video.js\")"
             test -d /app/dist/src/modules/product-entitlements
             test "$(id -un)" = node
+            test ! -d node_modules/ts-node
+            test ! -f prisma/seed.ts
+            test ! -f dist/prisma/seed.js
+            test ! -f dist/prisma/seed.js.map
+            test -x node_modules/.bin/prisma
+            node_modules/.bin/prisma --version
+            node -e "require(\"@prisma/client\");require(\"bcrypt\")"
           '
 
       - name: Build and smoke the exact candidate web image

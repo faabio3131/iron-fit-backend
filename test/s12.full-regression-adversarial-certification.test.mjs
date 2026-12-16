@@ -100,6 +100,7 @@ test('S12 access denial never persists or returns a foreign-tenant student ident
       },
     };
     const service = new AccessService({
+      accessDevice: tx.accessDevice,
       $transaction: async (operation, options) => {
         assert.equal(options.isolationLevel, 'Serializable');
         return operation(tx);

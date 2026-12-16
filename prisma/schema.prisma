@@ -681,6 +681,7 @@ model CommercialTrialProvisioning {
   trialStartedAt     DateTime
   trialEndsAt        DateTime
   createdAt          DateTime @default(now())
+  gym                Gym      @relation(fields: [gymId], references: [id], onDelete: Restrict)
 
   @@index([gymId, createdAt])
   @@index([userId, createdAt])
@@ -760,6 +761,7 @@ model Gym {
   communicationMessages CommunicationMessage[]
   aggregatorConnections AggregatorProviderConnection[]
   commercialOnboardingCheckpoints CommercialOnboardingCheckpoint[]
+  commercialTrialProvisionings CommercialTrialProvisioning[]
   fmCommandControlPlaneCommands FmCommandControlPlaneCommand[]
   managerAlerts ManagerAlert[]
   managerAlertPreferences ManagerAlertPreference[]
@@ -799,6 +801,7 @@ model Student {
   aggregatorMembers AggregatorMember[]
   @@index([gymId])
   @@unique([gymId, cpf])
+  @@index([gymId, enrollmentDate, id])
 }
 
 model Assessment {
@@ -1238,6 +1241,8 @@ model Subscription {
   charges       Charge[]
   deskReceipts DeskReceipt[]
   @@index([gymId])
+  @@index([gymId, startedAt, id])
+  @@index([gymId, studentId, startedAt, id])
 }
 
 model Charge {
@@ -1268,6 +1273,9 @@ model Charge {
   @@index([gymId, status])
   @@index([gatewayConnectionId, status])
   @@unique([gatewayProviderCode, gatewayChargeId])
+  // SQL migration additionally specifies NULLS LAST on nullable dueDate.
+  @@index([gymId, dueDate(sort: Desc), id(sort: Desc)], map: "Charge_gymId_dueDate_ordered_idx")
+  @@index([gymId, studentId, dueDate(sort: Desc), id(sort: Desc)], map: "Charge_gymId_studentId_dueDate_ordered_idx")
 }
 
 enum FiscalHandoffStatus {

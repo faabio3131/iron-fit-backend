@@ -1,3 +1,4 @@
+import { ProviderResponseTooLarge, readProviderResponse } from '../../common/security/provider-http-boundary';
 import { Injectable, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import {
   TenantPaymentProviderAdapterRegistry,
@@ -44,8 +45,7 @@ export class StripeCheckoutAdapter implements OnModuleInit {
         },
       );
       if (!response.ok) throw new ServiceUnavailableException('STRIPE_VERIFICATION_HTTP_' + response.status);
-      const raw = await response.text();
-      if (Buffer.byteLength(raw, 'utf8') > 65536) throw new ServiceUnavailableException('STRIPE_VERIFICATION_TOO_LARGE');
+      const raw = await readProviderResponse(response, 65536);
       let data: any;
       try { data = JSON.parse(raw); } catch { throw new ServiceUnavailableException('STRIPE_VERIFICATION_INVALID'); }
       if (!data || data.id !== input.providerChargeRef || data.mode !== 'payment' ||
@@ -70,10 +70,7 @@ export class StripeCheckoutAdapter implements OnModuleInit {
         if (!paymentResponse.ok) {
           throw new ServiceUnavailableException('STRIPE_PAYMENT_INTENT_HTTP_' + paymentResponse.status);
         }
-        const paymentRaw = await paymentResponse.text();
-        if (Buffer.byteLength(paymentRaw, 'utf8') > 65536) {
-          throw new ServiceUnavailableException('STRIPE_PAYMENT_INTENT_TOO_LARGE');
-        }
+        const paymentRaw = await readProviderResponse(paymentResponse, 65536);
         let intent: any;
         try { intent = JSON.parse(paymentRaw); } catch {
           throw new ServiceUnavailableException('STRIPE_PAYMENT_INTENT_INVALID');
@@ -118,6 +115,7 @@ export class StripeCheckoutAdapter implements OnModuleInit {
       if (data.status === 'expired') return { status: 'REVERSED', reversalReason: 'EXPIRED', reversedAmount: 0, providerPaymentRef: data.id, paidAt: null };
       return { status: 'PENDING', providerPaymentRef: data.id, paidAt: null };
     } catch (error) {
+      if (error instanceof ProviderResponseTooLarge) throw new ServiceUnavailableException('STRIPE_VERIFICATION_TOO_LARGE');
       if (error instanceof ServiceUnavailableException) throw error;
       throw new ServiceUnavailableException('STRIPE_VERIFICATION_UNAVAILABLE');
     } finally {
@@ -166,10 +164,7 @@ export class StripeCheckoutAdapter implements OnModuleInit {
       if (!response.ok) {
         throw new ServiceUnavailableException('STRIPE_HTTP_' + response.status);
       }
-      const raw = await response.text();
-      if (Buffer.byteLength(raw, 'utf8') > 65536) {
-        throw new ServiceUnavailableException('STRIPE_RESPONSE_TOO_LARGE');
-      }
+      const raw = await readProviderResponse(response, 65536);
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);
@@ -203,6 +198,7 @@ export class StripeCheckoutAdapter implements OnModuleInit {
         expiresAt: expiresAt && !Number.isNaN(expiresAt.getTime()) ? expiresAt : null,
       };
     } catch (error) {
+      if (error instanceof ProviderResponseTooLarge) throw new ServiceUnavailableException('STRIPE_RESPONSE_TOO_LARGE');
       if (error instanceof ServiceUnavailableException) throw error;
       throw new ServiceUnavailableException('STRIPE_PROVIDER_UNAVAILABLE');
     } finally {

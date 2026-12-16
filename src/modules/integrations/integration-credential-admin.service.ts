@@ -228,6 +228,9 @@ export class IntegrationCredentialAdminService {
     await this.stepUp(userId, dto);
     const where = this.whereScope(scope);
     const environment = this.runtimeEnvironment.current() as IntegrationEnvironment;
+    if (where.scope === IntegrationScope.TENANT && dto.authModel === 'OAUTH2') {
+      throw new BadRequestException('Credencial OAuth tenant exige fluxo de autorização OAuth');
+    }
     assertPublicIntegrationConfiguration(dto.publicConfiguration);
 
     const providerCode = assertProviderCode(dto.providerCode);
@@ -397,6 +400,9 @@ export class IntegrationCredentialAdminService {
       connectionId,
     );
 
+    if (connection.scope === IntegrationScope.TENANT && connection.authModel === 'OAUTH2') {
+      throw new BadRequestException('Credencial OAuth tenant exige fluxo de autorização OAuth');
+    }
     const provider = this.providers.require(connection.providerCode);
     await this.assertTenantProviderAllowed(scope, provider);
 

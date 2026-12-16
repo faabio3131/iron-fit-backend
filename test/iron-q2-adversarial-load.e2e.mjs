@@ -3,6 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { HTTP_ADMISSION_POLICY } = require('../dist/src/common/security/http-admission.js');
 import { BASE, login, request } from '../scripts/b6-e2e-lib.mjs';
 
 function percentile(numbers, fraction) {
@@ -117,11 +121,21 @@ test('Q isolated bounded concurrent reads: per-scenario latency, throughput and 
   const samples = Object.fromEntries(paths.map(path => [path, []]));
   const limit = 16, total = paths.length * 40;
   const latencyMs = [], httpStatus = {};
-  let counter = 0, failures = 0;
+  let failures = 0;
   const started = performance.now();
-  const workers = Array.from({ length: limit }, async () => {
-    while (counter < total) {
-      const index = counter++;
+  // This is the zero-error service SLO within the configured admission rate,
+  // not the saturation test. One loopback source sending 280 requests at
+  // ~759 rps exceeds the real per-IP budget (240 burst + 100/s) and must
+  // receive 429. Keep 16 concurrent clients and all 280 requests, but pace
+  // waves below the production admission ceiling. The HTTP admission
+  // regression suite independently requires rejection above that ceiling.
+  const offeredRps = Math.floor(HTTP_ADMISSION_POLICY.ipPerSecond * 0.8);
+  assert.ok(offeredRps > 0);
+  const intervalMs = Math.ceil(limit * 1000 / offeredRps);
+  for (let offset = 0; offset < total; offset += limit) {
+    const waveStart = performance.now();
+    const wave = Array.from({ length: Math.min(limit, total - offset) }, async (_, i) => {
+      const index = offset + i;
       const path = paths[index % paths.length];
       const start = performance.now();
       const response = await fetch(BASE + path, {
@@ -134,9 +148,10 @@ test('Q isolated bounded concurrent reads: per-scenario latency, throughput and 
       samples[path].push(latency);
       httpStatus[response.status] = (httpStatus[response.status] ?? 0) + 1;
       if (response.status !== 200) failures++;
-    }
-  });
-  await Promise.all(workers);
+    });
+    await Promise.all(wave);
+    if (offset + limit < total) await sleep(Math.max(0, intervalMs - (performance.now() - waveStart)));
+  }
   const elapsedMs = Math.round(performance.now() - started);
   const latency = values => Object.fromEntries([50, 95, 99].map(p => [
     'p' + p, Math.round(percentile(values, p / 100) * 100) / 100,
@@ -145,6 +160,7 @@ test('Q isolated bounded concurrent reads: per-scenario latency, throughput and 
   const result = {
     event: 'iron_q_bounded_postgres_load',
     environment: 'EPHEMERAL_CI_HOMOLOG', concurrentClients: limit,
+    offeredRateRps: offeredRps, admissionRateRps: HTTP_ADMISSION_POLICY.ipPerSecond,
     requests: total, httpStatus, elapsedMs,
     throughputRps: Math.round(1000 * total / elapsedMs * 100) / 100,
     latencyMs: observed, failures, errorRate: failures / total,

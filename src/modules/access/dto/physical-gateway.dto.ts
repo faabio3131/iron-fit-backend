@@ -6,6 +6,7 @@ export class GatewayDeviceAuthDto {
 
   @IsString()
   @MinLength(32)
+  @MaxLength(128)
   deviceToken: string;
 
   @IsString()
@@ -28,6 +29,7 @@ export class GatewayClaimDto extends GatewayDeviceAuthDto {
 export class GatewayIdentifyDto extends GatewayDeviceAuthDto {
   @IsString()
   @MinLength(1)
+  @MaxLength(512)
   qrToken: string;
 
   @IsIn(['ENTRY', 'EXIT'])
@@ -37,6 +39,7 @@ export class GatewayIdentifyDto extends GatewayDeviceAuthDto {
 export class GatewayAckDto extends GatewayDeviceAuthDto {
   @IsString()
   @MinLength(1)
+  @MaxLength(128)
   authorizationId: string;
 
   @IsIn(['ACCEPTED', 'REJECTED', 'UNKNOWN'])
@@ -46,6 +49,7 @@ export class GatewayAckDto extends GatewayDeviceAuthDto {
 export class GatewayPassageDto extends GatewayDeviceAuthDto {
   @IsString()
   @MinLength(1)
+  @MaxLength(128)
   authorizationId: string;
 
   @IsString()
@@ -54,6 +58,7 @@ export class GatewayPassageDto extends GatewayDeviceAuthDto {
   vendorEventId: string;
 
   @IsString()
+  @MaxLength(64)
   occurredAt: string;
 
   @IsIn(['CONFIRMED', 'NOT_CONFIRMED'])
@@ -61,5 +66,6 @@ export class GatewayPassageDto extends GatewayDeviceAuthDto {
 
   @IsString()
   @MinLength(64)
+  @MaxLength(64)
   signature: string;
 }

@@ -392,10 +392,10 @@ Eliminar:
 - template genérico repetido;
 - inconsistência de espaçamento;
 - ações sem feedback;
-- verde/lime legado;
+- paletas históricas não aprovadas;
 - roxo legado dominante.
 
-Manter identidade azul oficial do IRON.
+Preservar os assets e tokens da identidade oficial aprovada no produto real. Não alterar a paleta neste ciclo corretivo. O registro de 25/10/2026 no AGENTS do App e a diretriz visual do projeto divergem na descrição cromática; resolver essa divergência com o proprietário no gate visual, sem reintroduzir uma paleta histórica por inferência.
 
 Cada módulo deve refletir sua função.
 
@@ -888,3 +888,6 @@ Atualizar este bloco a cada entrega:
 
 ## CHECKPOINT VIVO — Fechamento comercial 09/11/2026
 O cronograma operacional das pendências finais e os gates por domínio estão no arquivo [AGENTES.md](AGENTES.md). Executar IF-P0-01 → IF-T-01 sobre os repositórios reais; este bloco tem precedência sobre checkpoints históricos da Fase 2/3/4, sem substituir decisões arquiteturais aprovadas. **CURRENT:** main backend c0bbcd4e, app 8204c7a1; Command PR #56 e Site PR #19 Draft; plataforma HOMOLOG com gateway sandbox e email desabilitado; não afirmar GO. Atualizar AGENTES.md com SHA, CI e resultado de cada WP.
+
+## CHECKPOINT VIVO — 16/12/2026
+Piloto comercial aprovado internamente pelo parecer final independente após NOVO-APP-01 (App #180) e NOVO-BE-01 (esta PR #349, HEAD final com reserva de readiness para sondas internas). Merges de #349, App #180 e Command #246 são conjuntos e aguardam a aprovação visual explícita do proprietário para o App (O23). Detalhes em [AGENTES.md](AGENTES.md); estado vivo na issue #243. Deploy e go-live continuam fora deste gate; o proxy reverso deve enviar X-Forwarded-For ou X-Real-IP.

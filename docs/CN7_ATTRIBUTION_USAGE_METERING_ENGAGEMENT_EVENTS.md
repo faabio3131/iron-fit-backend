@@ -133,3 +133,6 @@ CN7 não altera Product Entitlements, Subscription financeira, Charge, Equipment
 - CN9: Operational Console + Analytics + Full Creator Network Certification.
 
 Nenhuma dessas responsabilidades é antecipada em CN7.
+
+### Delta pós-auditoria
+A constraint de policyMode acompanha os cinco modos do catálogo canônico, incluindo YOUTUBE_EXTERNAL/YOUTUBE_ONLY. O shape de referência externa e os demais controles permanecem. A migration substitui apenas a CHECK incompatível, sem apagar dados; gate PostgreSQL S0 obrigatório.

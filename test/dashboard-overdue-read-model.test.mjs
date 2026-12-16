@@ -66,5 +66,6 @@ test('financial charge listing reuses the safe tenant read model', async () => {
   assert.deepEqual(await service.findAllCharges('gym-b'), []);
   assert.equal(calls.length, 1);
   assertSafeTenantChargeRead(calls[0], 'gym-b');
-  assert.deepEqual(calls[0].orderBy, { dueDate: 'desc' });
+  assert.deepEqual(calls[0].orderBy, [{ dueDate: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }]);
+  assert.equal(calls[0].take, 201);
 });

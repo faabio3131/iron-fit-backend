@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ExerciseContentPublishingService } from '../../creator-network/exercise-content-publishing.service';
 import { AiSanitizerService } from '../security/ai-sanitizer.service';
+import { readEquipmentExerciseMappings } from '../../../common/equipment/equipment-exercise-mapping';
 
 export interface AiStudentContextRequest {
   gymId: string;
@@ -168,12 +169,49 @@ export class AiContextBuilderService {
       throw new NotFoundException('Avaliação não encontrada para o aluno no tenant');
     }
 
-    const equipment = await this.prisma.equipment.findMany({
-      where: { gymId: request.gymId, active: true },
-      select: { id: true, name: true, catalogItemId: true },
-      orderBy: { name: 'asc' },
-      take: 250,
+    // Exercise definitions are the global FM catalog (no tenant-owned Exercise
+    // model). Student and operational equipment are scoped to the authenticated gym.
+    // Keep both lists within the sanitizer's 50-item ceiling so the model and
+    // the candidate validator share exactly the same set of offered identifiers.
+    const inventory = await this.prisma.equipment.findMany({
+      where: { gymId: request.gymId, active: true, operationalStatus: 'OPERATIONAL', catalogItem: { active: true } },
+      select: { id: true, name: true, catalogItemId: true, catalogItem: { select: { metadata: true } } },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: 50,
     });
+    // Prefer canonical mappings for the actual offered inventory, even when
+    // the mapped exercise lies outside the alphabetical first 50. Metadata
+    // is used only here and never forwarded to the model.
+    const mappingOrder = { PRIMARY: 0, ALTERNATIVE: 1, OPTIONAL: 2 };
+    const mappings = inventory.flatMap(item => readEquipmentExerciseMappings(item.catalogItem?.metadata)
+      .filter(mapping => Number.isFinite(mapping.priority))
+      .sort((a, b) => mappingOrder[a.compatibility] - mappingOrder[b.compatibility] || a.priority - b.priority ||
+        a.exerciseId.localeCompare(b.exerciseId) || a.exerciseName.localeCompare(b.exerciseName))
+      .slice(0, 50))
+      .sort((a, b) => mappingOrder[a.compatibility] - mappingOrder[b.compatibility] || a.priority - b.priority ||
+        a.exerciseId.localeCompare(b.exerciseId) || a.exerciseName.localeCompare(b.exerciseName));
+    const selectedMappings = [...new Map(mappings.map(mapping => [mapping.exerciseId + '\0' + mapping.exerciseName, mapping])).values()].slice(0, 250);
+    const exerciseSelect = { id: true, name: true, muscleGroup: true, movement: true, level: true, contraindications: true } as const;
+    const preferred = selectedMappings.length ? await this.prisma.exercise.findMany({
+      where: { OR: [
+        { id: { in: [...new Set(selectedMappings.map(mapping => mapping.exerciseId))] } },
+        { name: { in: [...new Set(selectedMappings.map(mapping => mapping.exerciseName))] } },
+      ] },
+      select: exerciseSelect,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: 500,
+    }) : [];
+    const rank = (exercise: { id: string; name: string }) => selectedMappings.findIndex(mapping =>
+      mapping.exerciseId === exercise.id || mapping.exerciseName === exercise.name);
+    const mapped = preferred.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id)).slice(0, 40);
+    const rest = await this.prisma.exercise.findMany({
+      ...(mapped.length ? { where: { id: { notIn: mapped.map(exercise => exercise.id) } } } : {}),
+      select: exerciseSelect,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: 50 - mapped.length,
+    });
+    const catalog = [...mapped, ...rest];
+    const equipment = inventory.map(({ id, name, catalogItemId }) => ({ id, name, catalogItemId }));
 
     const assessment = student.assessments[0];
     const health =
@@ -204,6 +242,7 @@ export class AiContextBuilderService {
         weeklyFrequency: workout.weeklyFrequency,
         createdAt: workout.createdAt,
       })),
+      exercises: catalog.map(({ id, ...exercise }) => ({ exerciseId: id, ...exercise })),
       equipment,
       health,
     });
