@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {requireHttpsProviderUrl,requireEvolutionProviderUrl,requireEvolutionWebhookUrl,requireOAuthProviderEndpoint,
   isPublicProviderAddress,publicProviderLookup,readProviderResponse,ProviderResponseTooLarge}=require('../dist/src/common/security/provider-http-boundary.js');
-const {HttpAdmissionBudget,HTTP_ADMISSION_POLICY:p,createHttpAdmissionMiddleware,isDirectInternalPeer}=require('../dist/src/common/security/http-admission.js');
+const {HttpAdmissionBudget,HTTP_ADMISSION_POLICY:p,createHttpAdmissionMiddleware,isDirectInternalPeer,hasForwardingHeaders}=require('../dist/src/common/security/http-admission.js');
 const {StudentsController}=require('../dist/src/modules/students/students.controller.js');
 const {IntegrationOAuthHttpTransport,MetaOAuthProviderAdapter,GoogleOAuthProviderAdapter}=require('../dist/src/modules/integrations/integration-oauth-provider-adapters.js');
 const {IntegrationSecretValue}=require('../dist/src/modules/integrations/secrets/integration-secret-vault.port.js');
@@ -182,7 +182,34 @@ test('internal probe class requires a direct loopback/private peer that was not 
   middleware({method:'GET',path:'/api/v1/health/ready',ip:'172.18.0.1',socket:{remoteAddress:'172.18.0.1'}},{},()=>{});
   middleware({method:'GET',path:'/api/v1/health/ready',ip:'198.51.100.4',socket:{remoteAddress:'172.18.0.1'}},{},()=>{});
   middleware({method:'GET',path:'/api/v1/students',ip:'127.0.0.1',socket:{remoteAddress:'127.0.0.1'}},{},()=>{});
-  assert.deepEqual(seen,[true,false,false]);
+  // Proxy in front with trust proxy off (TRUST_PROXY_HOPS=0): req.ip equals the
+  // proxy peer, but any forwarding header keeps it out of the reserved pool.
+  middleware({method:'GET',path:'/api/v1/health/ready',ip:'172.18.0.1',socket:{remoteAddress:'172.18.0.1'},headers:{'x-forwarded-for':'198.51.100.4'}},{},()=>{});
+  middleware({method:'GET',path:'/api/v1/health/ready',ip:'127.0.0.1',socket:{remoteAddress:'127.0.0.1'},headers:{forwarded:'for=198.51.100.4'}},{},()=>{});
+  middleware({method:'GET',path:'/api/v1/health/ready',ip:'127.0.0.1',socket:{remoteAddress:'127.0.0.1'},headers:{'x-real-ip':'198.51.100.4'}},{},()=>{});
+  middleware({method:'GET',path:'/api/v1/health/ready',ip:'127.0.0.1',socket:{remoteAddress:'127.0.0.1'},headers:{host:'127.0.0.1:3333'}},{},()=>{});
+  assert.deepEqual(seen,[true,false,false,false,false,false,true]);
+  assert.equal(hasForwardingHeaders({'x-forwarded-for':''}),false);
+  assert.equal(hasForwardingHeaders(undefined),false);
+});
+
+test('relayed public flood with trust proxy off cannot spend the internal probe reserve',async()=>{
+  const express=require('express');
+  const app=express();app.set('trust proxy',false);
+  const b=new HttpAdmissionBudget();let reserveUses=0;
+  const allow=b.allow.bind(b);
+  b.allow=(ip,s,n,h,internal)=>{if(internal)reserveUses++;return allow(ip,s,n,h,internal);};
+  app.use(createHttpAdmissionMiddleware(b));
+  app.get('/api/v1/health/ready',(_q,r)=>r.json({ok:true}));
+  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+  const url=`http://127.0.0.1:${server.address().port}/api/v1/health/ready`;
+  try{
+    for(let i=0;i<20;i++)await fetch(url,{headers:{'x-forwarded-for':'203.0.113.'+(i+1)}});
+    assert.equal(reserveUses,0);
+    const probe=await fetch(url);
+    assert.equal(probe.status,200);
+    assert.equal(reserveUses,1);
+  }finally{server.close();}
 });
 
 test('internal probe reserve does not grant public or non-health traffic extra capacity',()=>{

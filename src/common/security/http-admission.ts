@@ -7,7 +7,9 @@ import { normalizeRequestSource, requestAdmissionRateKey } from './request-sourc
 // limits and physical-access concurrency guards remain authoritative.
 export const HTTP_ADMISSION_POLICY = Object.freeze({
   // Partition the existing hard ceiling; ordinary traffic cannot spend the
-  // reserved authentication or health capacity. No class is unlimited.
+  // reserved authentication or health capacity. No class is unlimited. The
+  // internal-probe pool below (40 burst, 4/s) sits outside this ceiling and is
+  // reachable only by direct, unforwarded loopback/private health probes.
   globalBurst: 600, globalPerSecond: 300,
   generalGlobalBurst: 400, generalGlobalPerSecond: 250,
   authGlobalBurst: 80, authGlobalPerSecond: 35,
@@ -85,6 +87,15 @@ export class HttpAdmissionBudget {
     return true;
   }
 }
+/** Any proxy forwarding header marks the request as relayed: a reverse proxy
+ * that adds X-Forwarded-For/Forwarded/X-Real-IP is never treated as an internal
+ * probe, even when trust proxy is off (TRUST_PROXY_HOPS=0) and req.ip equals
+ * the proxy's own private address. */
+export function hasForwardingHeaders(headers: unknown): boolean {
+  if(!headers||typeof headers!=='object')return false;
+  const h=headers as Record<string,unknown>;
+  return ['x-forwarded-for','forwarded','x-real-ip'].some(k=>h[k]!==undefined&&h[k]!==null&&String(h[k]).trim()!=='');
+}
 /** A request counts as an internal probe only when the trusted-proxy boundary
  * did not rewrite req.ip (no forwarded client) and the TCP peer itself is
  * loopback or a private address (host curl, compose gateway). Forwarded public
@@ -107,7 +118,7 @@ export function createHttpAdmissionMiddleware(budget=new HttpAdmissionBudget()) 
     const sensitive=!readOnly&&/^\/api\/v1\/(?:auth|student-onboarding)(?:\/|$)/i.test(req.path);
     const health=readOnly&&/^\/api\/v1\/health(?:\/(?:ready|live))?\/?$/i.test(req.path);
     const now=performance.now();
-    const internalProbe=health&&isDirectInternalPeer(req.ip,req.socket?.remoteAddress);
+    const internalProbe=health&&!hasForwardingHeaders(req.headers)&&isDirectInternalPeer(req.ip,req.socket?.remoteAddress);
     if(!budget.allow(req.ip??req.socket?.remoteAddress,sensitive,now,health,internalProbe)){
       rejected[sensitive?'auth':health?'health':'general']++;
       // Bounded, aggregate operational signal. No IP, tenant, URL or credential.
