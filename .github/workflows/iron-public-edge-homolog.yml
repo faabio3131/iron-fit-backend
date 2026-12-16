@@ -53,7 +53,7 @@ jobs:
       - name: Checkout official backend read-only public edge preflight
         uses: actions/checkout@v4
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Verify external Web/API DNS, HTTPS, health, CORS and deployed build identity
