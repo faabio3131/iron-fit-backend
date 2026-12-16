@@ -20,8 +20,10 @@ export const HTTP_ADMISSION_POLICY = Object.freeze({
   // pool empty (deploy/rollback probes). The burst still fits the Q baseline.
   healthIpBurst: 96, healthIpPerSecond: 3,
   // Reserved readiness capacity for direct internal probes (deploy, rollback,
-  // compose healthcheck). Public traffic arrives through the trusted proxy with
-  // a client req.ip and can never spend it; when it runs dry, probes fall back
+  // compose healthcheck). Requests relayed by a proxy (X-Forwarded-For,
+  // Forwarded or X-Real-IP) or with a public req.ip can never spend it. The
+  // reverse proxy must always send one of those headers. When it runs dry,
+  // probes fall back
   // to the ordinary health path above.
   probeBurst: 40, probePerSecond: 4,
   ipBurst: 240, ipPerSecond: 100,
