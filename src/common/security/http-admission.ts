@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { Logger } from '@nestjs/common';
 import { performance } from 'node:perf_hooks';
-import { requestAdmissionRateKey } from './request-source';
+import { normalizeRequestSource, requestAdmissionRateKey } from './request-source';
 
 // Ingress resource protection, not authorization. Persistent identity/step-up
 // limits and physical-access concurrency guards remain authoritative.
@@ -17,6 +17,11 @@ export const HTTP_ADMISSION_POLICY = Object.freeze({
   // Per-source health sublimit: one origin can never hold the shared readiness
   // pool empty (deploy/rollback probes). The burst still fits the Q baseline.
   healthIpBurst: 96, healthIpPerSecond: 3,
+  // Reserved readiness capacity for direct internal probes (deploy, rollback,
+  // compose healthcheck). Public traffic arrives through the trusted proxy with
+  // a client req.ip and can never spend it; when it runs dry, probes fall back
+  // to the ordinary health path above.
+  probeBurst: 40, probePerSecond: 4,
   ipBurst: 240, ipPerSecond: 100,
   authBurst: 60, authPerSecond: 2,
   maxSources: 4096, sweepMs: 1000, idleMs: 120_000,
@@ -29,6 +34,7 @@ export class HttpAdmissionBudget {
     auth: { tokens: Number(HTTP_ADMISSION_POLICY.authGlobalBurst), at: 0, burst: HTTP_ADMISSION_POLICY.authGlobalBurst, rate: HTTP_ADMISSION_POLICY.authGlobalPerSecond },
     health: { tokens: Number(HTTP_ADMISSION_POLICY.healthGlobalBurst), at: 0, burst: HTTP_ADMISSION_POLICY.healthGlobalBurst, rate: HTTP_ADMISSION_POLICY.healthGlobalPerSecond },
   };
+  private readonly probePool = { tokens: Number(HTTP_ADMISSION_POLICY.probeBurst), at: 0 };
   private lastSweep = -Infinity;
   private refill(source: Source, now: number) {
     const p=HTTP_ADMISSION_POLICY, seconds=Math.max(0,now-source.updatedAt)/1000;
@@ -37,9 +43,15 @@ export class HttpAdmissionBudget {
     source.healthTokens=Math.min(p.healthIpBurst,source.healthTokens+seconds*p.healthIpPerSecond);
     source.updatedAt=Math.max(now,source.updatedAt);
   }
-  allow(ip: unknown, sensitive: boolean, now=performance.now(), health=false): boolean {
+  allow(ip: unknown, sensitive: boolean, now=performance.now(), health=false, internalProbe=false): boolean {
     if(!Number.isFinite(now)||now<0)return false;
     const p=HTTP_ADMISSION_POLICY;
+    if(internalProbe&&health&&!sensitive){
+      const probe=this.probePool;
+      probe.tokens=Math.min(p.probeBurst,probe.tokens+Math.max(0,now-probe.at)*p.probePerSecond/1000);
+      probe.at=Math.max(now,probe.at);
+      if(probe.tokens>=1){probe.tokens--;return true;}
+    }
     if(now-this.lastSweep>=p.sweepMs){
       for(const [key,source] of this.sources)if(now-source.updatedAt>=p.idleMs)this.sources.delete(key);
       this.lastSweep=now;
@@ -73,6 +85,17 @@ export class HttpAdmissionBudget {
     return true;
   }
 }
+/** A request counts as an internal probe only when the trusted-proxy boundary
+ * did not rewrite req.ip (no forwarded client) and the TCP peer itself is
+ * loopback or a private address (host curl, compose gateway). Forwarded public
+ * clients always get their own req.ip and never qualify. */
+export function isDirectInternalPeer(ip: unknown, socketAddress: unknown): boolean {
+  const peer=normalizeRequestSource(socketAddress);
+  if(peer==='unknown'||normalizeRequestSource(ip)!==peer)return false;
+  if(peer.includes(':'))return peer==='::1'||/^f[cd][0-9a-f]{2}:/.test(peer);
+  const [a,b]=peer.split('.').map(Number);
+  return a===127||a===10||(a===172&&b>=16&&b<=31)||(a===192&&b===168);
+}
 export function createHttpAdmissionMiddleware(budget=new HttpAdmissionBudget()) {
   const logger=new Logger('HttpAdmission');
   const rejected={general:0,auth:0,health:0};
@@ -84,7 +107,8 @@ export function createHttpAdmissionMiddleware(budget=new HttpAdmissionBudget()) 
     const sensitive=!readOnly&&/^\/api\/v1\/(?:auth|student-onboarding)(?:\/|$)/i.test(req.path);
     const health=readOnly&&/^\/api\/v1\/health(?:\/(?:ready|live))?\/?$/i.test(req.path);
     const now=performance.now();
-    if(!budget.allow(req.ip??req.socket?.remoteAddress,sensitive,now,health)){
+    const internalProbe=health&&isDirectInternalPeer(req.ip,req.socket?.remoteAddress);
+    if(!budget.allow(req.ip??req.socket?.remoteAddress,sensitive,now,health,internalProbe)){
       rejected[sensitive?'auth':health?'health':'general']++;
       // Bounded, aggregate operational signal. No IP, tenant, URL or credential.
       if(now>=nextReport){

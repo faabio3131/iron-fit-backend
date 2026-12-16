@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {requireHttpsProviderUrl,requireEvolutionProviderUrl,requireEvolutionWebhookUrl,requireOAuthProviderEndpoint,
   isPublicProviderAddress,publicProviderLookup,readProviderResponse,ProviderResponseTooLarge}=require('../dist/src/common/security/provider-http-boundary.js');
-const {HttpAdmissionBudget,HTTP_ADMISSION_POLICY:p,createHttpAdmissionMiddleware}=require('../dist/src/common/security/http-admission.js');
+const {HttpAdmissionBudget,HTTP_ADMISSION_POLICY:p,createHttpAdmissionMiddleware,isDirectInternalPeer}=require('../dist/src/common/security/http-admission.js');
 const {StudentsController}=require('../dist/src/modules/students/students.controller.js');
 const {IntegrationOAuthHttpTransport,MetaOAuthProviderAdapter,GoogleOAuthProviderAdapter}=require('../dist/src/modules/integrations/integration-oauth-provider-adapters.js');
 const {IntegrationSecretValue}=require('../dist/src/modules/integrations/secrets/integration-secret-vault.port.js');
@@ -156,4 +156,41 @@ test('NOVO-BE-01: one origin flooding health cannot starve the readiness probe',
   }
   assert.equal(admitted,probes);
   assert.ok(attacker<=p.healthIpBurst+60*p.healthIpPerSecond+1,String(attacker));
+});
+
+test('NOVO-BE-01-R: many public origins flooding health cannot starve the internal deploy probe',()=>{
+  for(const origins of [5,20]){
+    const b=new HttpAdmissionBudget();
+    let probes=0,admitted=0;
+    for(let t=0;t<120_000;t+=10){
+      for(let i=0;i<origins;i++)b.allow('203.0.113.'+(i+1),false,t,true);
+      if(t%1000===0){probes++;if(b.allow('127.0.0.1',false,t+1,true,true))admitted++;}
+    }
+    assert.equal(admitted,probes,String(origins));
+  }
+});
+
+test('internal probe class requires a direct loopback/private peer that was not forwarded',()=>{
+  assert.equal(isDirectInternalPeer('127.0.0.1','127.0.0.1'),true);
+  assert.equal(isDirectInternalPeer('::ffff:172.18.0.1','172.18.0.1'),true);
+  assert.equal(isDirectInternalPeer('::1','::1'),true);
+  assert.equal(isDirectInternalPeer('203.0.113.9','172.18.0.1'),false); // forwarded public client
+  assert.equal(isDirectInternalPeer('203.0.113.9','203.0.113.9'),false); // direct public peer
+  assert.equal(isDirectInternalPeer(undefined,'127.0.0.1'),false);
+  const seen=[];
+  const middleware=createHttpAdmissionMiddleware({allow:(...args)=>{seen.push(args[4]);return true;}});
+  middleware({method:'GET',path:'/api/v1/health/ready',ip:'172.18.0.1',socket:{remoteAddress:'172.18.0.1'}},{},()=>{});
+  middleware({method:'GET',path:'/api/v1/health/ready',ip:'198.51.100.4',socket:{remoteAddress:'172.18.0.1'}},{},()=>{});
+  middleware({method:'GET',path:'/api/v1/students',ip:'127.0.0.1',socket:{remoteAddress:'127.0.0.1'}},{},()=>{});
+  assert.deepEqual(seen,[true,false,false]);
+});
+
+test('internal probe reserve does not grant public or non-health traffic extra capacity',()=>{
+  const b=new HttpAdmissionBudget();
+  let forged=0;
+  for(let i=0;i<500;i++)if(b.allow('203.0.113.50',false,0,true,false))forged++;
+  assert.equal(forged,p.healthIpBurst);
+  let general=0;
+  for(let i=0;i<500;i++)if(b.allow('127.0.0.1',false,0,false,true))general++;
+  assert.equal(general,p.ipBurst);
 });

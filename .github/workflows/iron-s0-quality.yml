@@ -342,7 +342,7 @@ jobs:
         with:
           repository: faabio3131/iron-fit-app
           ssh-key: ${{ secrets.IRON_APP_READ_DEPLOY_KEY }}
-          ref: 3bca85f474b92f49195400346b0cd7dd5064cc29
+          ref: 709f9c01acedbc081fc5e78e592ed61476ab4bf3
           path: iron-fit-app
 
       - name: Install certified IRON app dependencies
@@ -356,7 +356,7 @@ jobs:
           EXPO_PUBLIC_API_URL: http://127.0.0.1:3333/api/v1
         run: npx jest test/live-system-contract.test.ts --runInBand --ci
 
-      # Both app checkouts pin the exact App #180 head (semver fix included).
+      # Retain the earlier certified app above (N-1 compatibility) and certify the exact cumulative App #180 here.
       - name: Checkout exact IRON Web/mobile release candidate
         uses: actions/checkout@v4
         with:
