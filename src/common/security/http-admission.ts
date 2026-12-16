@@ -14,11 +14,14 @@ export const HTTP_ADMISSION_POLICY = Object.freeze({
   // Q live baseline exercises 80 concurrent/sequential readiness probes.
   // Keep bounded headroom for warmup and a subsequent physical burst probe.
   healthGlobalBurst: 120, healthGlobalPerSecond: 15,
+  // Per-source health sublimit: one origin can never hold the shared readiness
+  // pool empty (deploy/rollback probes). The burst still fits the Q baseline.
+  healthIpBurst: 96, healthIpPerSecond: 3,
   ipBurst: 240, ipPerSecond: 100,
   authBurst: 60, authPerSecond: 2,
   maxSources: 4096, sweepMs: 1000, idleMs: 120_000,
 });
-type Source = { tokens: number; authTokens: number; updatedAt: number };
+type Source = { tokens: number; authTokens: number; healthTokens: number; updatedAt: number };
 export class HttpAdmissionBudget {
   private readonly sources = new Map<string,Source>();
   private readonly globalPools = {
@@ -31,6 +34,7 @@ export class HttpAdmissionBudget {
     const p=HTTP_ADMISSION_POLICY, seconds=Math.max(0,now-source.updatedAt)/1000;
     source.tokens=Math.min(p.ipBurst,source.tokens+seconds*p.ipPerSecond);
     source.authTokens=Math.min(p.authBurst,source.authTokens+seconds*p.authPerSecond);
+    source.healthTokens=Math.min(p.healthIpBurst,source.healthTokens+seconds*p.healthIpPerSecond);
     source.updatedAt=Math.max(now,source.updatedAt);
   }
   allow(ip: unknown, sensitive: boolean, now=performance.now(), health=false): boolean {
@@ -53,17 +57,19 @@ export class HttpAdmissionBudget {
         for(const [candidate,entry] of this.sources){
           const elapsed=Math.max(0,now-entry.updatedAt)/1000;
           if(entry.updatedAt<oldest&&entry.tokens+elapsed*p.ipPerSecond>=p.ipBurst&&
-             entry.authTokens+elapsed*p.authPerSecond>=p.authBurst){reusable=candidate;oldest=entry.updatedAt;}
+             entry.authTokens+elapsed*p.authPerSecond>=p.authBurst&&
+             entry.healthTokens+elapsed*p.healthIpPerSecond>=p.healthIpBurst){reusable=candidate;oldest=entry.updatedAt;}
         }
         if(reusable===undefined)return false;
         this.sources.delete(reusable);
       }
-      source={tokens:p.ipBurst,authTokens:p.authBurst,updatedAt:now};
+      source={tokens:p.ipBurst,authTokens:p.authBurst,healthTokens:p.healthIpBurst,updatedAt:now};
       this.sources.set(key,source);
     }
     this.refill(source,now);
-    if(source.tokens<1||(sensitive&&source.authTokens<1))return false;
-    source.tokens--;if(sensitive)source.authTokens--;pool.tokens--;
+    const healthClass=!sensitive&&health;
+    if(source.tokens<1||(sensitive&&source.authTokens<1)||(healthClass&&source.healthTokens<1))return false;
+    source.tokens--;if(sensitive)source.authTokens--;if(healthClass)source.healthTokens--;pool.tokens--;
     return true;
   }
 }

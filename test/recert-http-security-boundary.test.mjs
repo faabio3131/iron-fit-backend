@@ -146,3 +146,14 @@ test('Q readiness baseline fits its reserved global budget after unrelated traff
   for(let i=0;i<81;i++)assert.equal(b.allow('192.0.2.80',false,0,true),true);
   assert.equal(b.allow('192.0.2.80',true,0),true);
 });
+
+test('NOVO-BE-01: one origin flooding health cannot starve the readiness probe',()=>{
+  const b=new HttpAdmissionBudget();
+  let probes=0,admitted=0,attacker=0;
+  for(let t=0;t<60_000;t+=10){
+    if(b.allow('203.0.113.7',false,t,true))attacker++;
+    if(t%4000===0){probes++;if(b.allow('127.0.0.1',false,t+1,true))admitted++;}
+  }
+  assert.equal(admitted,probes);
+  assert.ok(attacker<=p.healthIpBurst+60*p.healthIpPerSecond+1,String(attacker));
+});
